@@ -741,8 +741,8 @@ BasicBlockLibVectorAntiQuantCompute<xType, wType, antiQuantScaleType, yType, wqm
             CeilDiv(kWeightLowBitUbOffset, MX_GROUPSIZE) * vecConfig.ubMte2InnerSize + nWeightLowBitUbOffset;
     }
 
-    if constexpr (IsSameType<wType, int4b_t>::value || IsSameType<wType, float4_e2m1_t>::value ||
-                  IsSameType<wType, float4_e1m2_t>::value) {
+    if constexpr (IsSameType<wType, int4b_t>::value || IsSameType<wType, fp4x2_e2m1_t>::value ||
+                  IsSameType<wType, fp4x2_e1m2_t>::value) {
         weightLowBitOffset = weightLowBitOffset >> 1;
     }
 

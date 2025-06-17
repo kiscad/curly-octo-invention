@@ -498,7 +498,7 @@ __VEC_SCOPE__{
     // d=64时，为了充分利用寄存器，每次仍读取d=128的数据，前32和后32个数，nd2nz写出时地址不同
     __ubuf__ Q_T *ubDstAddr_ = ubDstAddr + 16 - (dealRowCount + 1) * 32 * 4 / 2;
     __ubuf__ Q_T *ubScalerSrcAddr = (__ubuf__ Q_T *)antiqScaleUb.GetPhyAddr();
-    MicroAPI::RegTensor<float4_e2m1_t> w_nd_f4;
+    MicroAPI::RegTensor<fp4x2_e2m1_t> w_nd_f4;
     MicroAPI::RegTensor<bfloat16_t> w_nd_bf16;
     MicroAPI::RegTensor<half> w_nd_f16;
     MicroAPI::RegTensor<half> w_nd_f16_1;
@@ -555,7 +555,7 @@ __VEC_SCOPE__{
     __ubuf__ uint8_t *ubSrcAddr = (__ubuf__ uint8_t *)(antiqInUb.GetPhyAddr());
     __ubuf__ Q_T *ubDstAddr = (__ubuf__ Q_T *)(antiqResUb.GetPhyAddr());
     __ubuf__ Q_T *ubScalerSrcAddr = (__ubuf__ Q_T *)antiqScaleUb.GetPhyAddr();
-    MicroAPI::RegTensor<float4_e2m1_t> w_nd_f4;
+    MicroAPI::RegTensor<fp4x2_e2m1_t> w_nd_f4;
     MicroAPI::RegTensor<bfloat16_t> w_nd_bf16;
     MicroAPI::RegTensor<half> w_nd_f16;
     MicroAPI::RegTensor<bfloat16_t> v_mul_res;
@@ -607,7 +607,7 @@ __VEC_SCOPE__{
     __ubuf__ uint8_t *ubSrcAddr = (__ubuf__ uint8_t *)(antiqInUb.GetPhyAddr());
     __ubuf__ Q_T *ubDstAddr = (__ubuf__ Q_T *)(antiqResUb.GetPhyAddr());
     __ubuf__ Q_T *ubScalerSrcAddr = (__ubuf__ Q_T *)antiqScaleUb.GetPhyAddr();
-    MicroAPI::RegTensor<float4_e2m1_t> w_nd_f4;
+    MicroAPI::RegTensor<fp4x2_e2m1_t> w_nd_f4;
     MicroAPI::RegTensor<bfloat16_t> w_nd_bf16;
     MicroAPI::RegTensor<half> w_nd_f16;
     MicroAPI::RegTensor<bfloat16_t> v_mul_res;
@@ -663,31 +663,31 @@ __VEC_SCOPE__{
 }
 
 template <typename Q_T, typename ANTIQ_PARAMS_T, uint32_t baseSize, bool hasOffset = false, bool isPerToken = false>
-__aicore__ inline void AntiquantVFImpl(LocalTensor<float4_e2m1_t>& antiqInUb, LocalTensor<Q_T>& antiqResUb,
+__aicore__ inline void AntiquantVFImpl(LocalTensor<fp4x2_e2m1_t>& antiqInUb, LocalTensor<Q_T>& antiqResUb,
                                        LocalTensor<Q_T>& antiqOffsetUb, LocalTensor<Q_T>& antiqScaleUb,
                                        uint32_t dealRowCount, uint32_t headDim) {
   if constexpr (baseSize == 64) {
-    AntiquantVFImplFP4_d64<Q_T, float4_e2m1_t, baseSize, hasOffset>(antiqInUb, antiqResUb, antiqOffsetUb, antiqScaleUb, dealRowCount);
+    AntiquantVFImplFP4_d64<Q_T, fp4x2_e2m1_t, baseSize, hasOffset>(antiqInUb, antiqResUb, antiqOffsetUb, antiqScaleUb, dealRowCount);
   } else {
     if (baseSize != headDim) {
-      AntiquantVFImplFP4_unalign<Q_T, float4_e2m1_t, baseSize, hasOffset>(antiqInUb, antiqResUb, antiqOffsetUb, antiqScaleUb, dealRowCount, headDim);
+      AntiquantVFImplFP4_unalign<Q_T, fp4x2_e2m1_t, baseSize, hasOffset>(antiqInUb, antiqResUb, antiqOffsetUb, antiqScaleUb, dealRowCount, headDim);
     } else {
-      AntiquantVFImplFP4_norm<Q_T, float4_e2m1_t, baseSize, hasOffset>(antiqInUb, antiqResUb, antiqOffsetUb, antiqScaleUb, dealRowCount);
+      AntiquantVFImplFP4_norm<Q_T, fp4x2_e2m1_t, baseSize, hasOffset>(antiqInUb, antiqResUb, antiqOffsetUb, antiqScaleUb, dealRowCount);
     }
   }
 }
 
 template <typename Q_T, typename ANTIQ_PARAMS_T, uint32_t baseSize, bool hasOffset = false, bool isPerToken = false>
-__aicore__ inline void AntiquantVFImpl(LocalTensor<float4_e1m2_t>& antiqInUb, LocalTensor<Q_T>& antiqResUb,
+__aicore__ inline void AntiquantVFImpl(LocalTensor<fp4x2_e1m2_t>& antiqInUb, LocalTensor<Q_T>& antiqResUb,
                                        LocalTensor<Q_T>& antiqOffsetUb, LocalTensor<Q_T>& antiqScaleUb,
                                        uint32_t dealRowCount, uint32_t headDim) {
   if constexpr (baseSize == 64) {
-    AntiquantVFImplFP4_d64<Q_T, float4_e1m2_t, baseSize, hasOffset>(antiqInUb, antiqResUb, antiqOffsetUb, antiqScaleUb, dealRowCount);
+    AntiquantVFImplFP4_d64<Q_T, fp4x2_e1m2_t, baseSize, hasOffset>(antiqInUb, antiqResUb, antiqOffsetUb, antiqScaleUb, dealRowCount);
   } else {
     if (baseSize != headDim) {
-      AntiquantVFImplFP4_unalign<Q_T, float4_e1m2_t, baseSize, hasOffset>(antiqInUb, antiqResUb, antiqOffsetUb, antiqScaleUb, dealRowCount, headDim);
+      AntiquantVFImplFP4_unalign<Q_T, fp4x2_e1m2_t, baseSize, hasOffset>(antiqInUb, antiqResUb, antiqOffsetUb, antiqScaleUb, dealRowCount, headDim);
     } else {
-      AntiquantVFImplFP4_norm<Q_T, float4_e1m2_t, baseSize, hasOffset>(antiqInUb, antiqResUb, antiqOffsetUb, antiqScaleUb, dealRowCount);
+      AntiquantVFImplFP4_norm<Q_T, fp4x2_e1m2_t, baseSize, hasOffset>(antiqInUb, antiqResUb, antiqOffsetUb, antiqScaleUb, dealRowCount);
     }
   }
 }

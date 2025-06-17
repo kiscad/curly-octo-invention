@@ -117,11 +117,11 @@ public:
     static constexpr bool ANTIQUANT = !IsSameType<Q_T, KV_T>::value;
     static constexpr bool QUANT = (IsSameType<Q_T, KV_T>::value && IsSameType<KV_T, int8_t>::value);
     // 目前只有FP4类型是pertoken伪量化，antiquant参数类型是fp16
-    static constexpr bool KVFP4 = (IsSameType<KV_T, float4_e1m2_t>::value || IsSameType<KV_T, float4_e2m1_t>::value);
+    static constexpr bool KVFP4 = (IsSameType<KV_T, fp4x2_e1m2_t>::value || IsSameType<KV_T, fp4x2_e2m1_t>::value);
 
     // 目前只有FP4支持per group,所以使用数据类型判断
-    static constexpr bool ANTIQUANT_PER_GROUP = (IsSameType<KV_T, float4_e1m2_t>::value
-        || IsSameType<KV_T, float4_e2m1_t>::value);
+    static constexpr bool ANTIQUANT_PER_GROUP = (IsSameType<KV_T, fp4x2_e1m2_t>::value
+        || IsSameType<KV_T, fp4x2_e2m1_t>::value);
 
     static constexpr bool PAGE_ATTENTION_ANTIQUANT = (IFAT::antiquantMode == ANTIQUANTMODE::PER_TOKEN_PAGE_ATTENTION
         || IFAT::antiquantMode == ANTIQUANTMODE::PER_TOKEN_HEAD_PAGE_ATTENTION

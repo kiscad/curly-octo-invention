@@ -13322,7 +13322,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
   TILING_KEY_IS(10000000015200801);
   
   #if TILING_KEY_VAR == 10000000010000801 // fp4 d=64 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13330,7 +13330,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000020000801 // fp4 d=128 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13338,7 +13338,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000030000801 // fp4 d=256 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13346,7 +13346,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000040000801 // fp4 d=512 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13354,7 +13354,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000010100801 // fp4 d=64 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13362,7 +13362,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000020100801 // fp4 d=128 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13370,7 +13370,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000030100801 // fp4 d=256 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13378,7 +13378,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000040100801 // fp4 d=512 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13386,7 +13386,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000010000800 // fp4 d=64 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13394,7 +13394,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000020000800 // fp4 d=128 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13402,7 +13402,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000030000800 // fp4 d=64 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13410,7 +13410,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000040000800 // fp4 d=128 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13418,7 +13418,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000010100800 // fp4 d=64 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13426,7 +13426,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000020100800 // fp4 d=128 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13434,7 +13434,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000030100800 // fp4 d=256 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13442,15 +13442,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000040100800 // fp4 d=512 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000011200800  // pageAttention BNSD float4_e2m1_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000011200800  // pageAttention BNSD fp4x2_e2m1_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13458,7 +13458,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000010200800
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13466,7 +13466,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000021200800
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13474,15 +13474,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000020200800
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000031200800  // pageAttention BNSD float4_e2m1_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000031200800  // pageAttention BNSD fp4x2_e2m1_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13490,7 +13490,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000030200800
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13498,7 +13498,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000041200800
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13506,15 +13506,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000040200800
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000011300800  // pageAttention + flash decoding BNSD float4_e2m1_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000011300800  // pageAttention + flash decoding BNSD fp4x2_e2m1_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13522,7 +13522,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000010300800
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13530,7 +13530,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000021300800
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13538,15 +13538,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000020300800
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000031300800  // pageAttention + flash decoding BNSD float4_e2m1_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000031300800  // pageAttention + flash decoding BNSD fp4x2_e2m1_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13554,7 +13554,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000030300800
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13562,7 +13562,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000041300800
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13570,15 +13570,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000040300800
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000011200801  // pageAttention BSH float4_e2m1_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000011200801  // pageAttention BSH fp4x2_e2m1_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13586,7 +13586,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000010200801
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13594,7 +13594,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000021200801
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13602,15 +13602,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000020200801
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000031200801  // pageAttention BSH float4_e2m1_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000031200801  // pageAttention BSH fp4x2_e2m1_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13618,7 +13618,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000030200801
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13626,7 +13626,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000041200801
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13634,15 +13634,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000040200801
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000011300801  // pageAttention + flash decoding BSH float4_e2m1_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000011300801  // pageAttention + flash decoding BSH fp4x2_e2m1_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13650,7 +13650,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000010300801
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13658,7 +13658,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000021300801
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13666,15 +13666,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000020300801
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000031300801  // pageAttention + flash decoding BSH float4_e2m1_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000031300801  // pageAttention + flash decoding BSH fp4x2_e2m1_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13682,7 +13682,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000030300801
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13690,7 +13690,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000041300801
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13698,7 +13698,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000040300801
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13706,7 +13706,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000011000801 // fp4 d=64 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13714,7 +13714,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000021000801 // fp4 d=128 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13722,7 +13722,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000031000801 // fp4 d=256 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13730,7 +13730,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000041000801 // fp4 d=512 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13738,7 +13738,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000011100801 // fp4 d=64 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13746,7 +13746,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000021100801 // fp4 d=128 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13754,7 +13754,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000031100801 // fp4 d=256 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13762,7 +13762,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000041100801 // fp4 d=512 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13770,7 +13770,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000011000800 // fp4 d=64 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13778,7 +13778,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000021000800 // fp4 d=128 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13786,7 +13786,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000031000800 // fp4 d=64 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13794,7 +13794,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000041000800 // fp4 d=128 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13802,7 +13802,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000011100800 // fp4 d=64 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13810,7 +13810,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000021100800 // fp4 d=128 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13818,7 +13818,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000031100800 // fp4 d=256 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13826,7 +13826,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000041100800 // fp4 d=512 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13834,7 +13834,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000012000801 // fp4 d=64 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13842,7 +13842,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000022000801 // fp4 d=128 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13850,7 +13850,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000032000801 // fp4 d=256 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13858,7 +13858,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000042000801 // fp4 d=512 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13866,7 +13866,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000012100801 // fp4 d=64 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13874,7 +13874,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000022100801 // fp4 d=128 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13882,7 +13882,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000032100801 // fp4 d=256 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13890,7 +13890,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000042100801 // fp4 d=512 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13898,7 +13898,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000012000800 // fp4 d=64 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13906,7 +13906,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000022000800 // fp4 d=128 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13914,7 +13914,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000032000800 // fp4 d=64 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13922,7 +13922,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000042000800 // fp4 d=128 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13930,7 +13930,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000012100800 // fp4 d=64 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13938,7 +13938,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000022100800 // fp4 d=128 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13946,7 +13946,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000032100800 // fp4 d=256 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13954,15 +13954,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000042100800 // fp4 d=512 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000013200800  // pageAttention BNSD float4_e2m1_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000013200800  // pageAttention BNSD fp4x2_e2m1_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13970,7 +13970,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000012200800
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13978,7 +13978,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000023200800
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -13986,15 +13986,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000022200800
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000033200800  // pageAttention BNSD float4_e2m1_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000033200800  // pageAttention BNSD fp4x2_e2m1_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14002,7 +14002,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000032200800
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14010,7 +14010,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000043200800
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14018,15 +14018,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000042200800
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000013300800  // pageAttention + flash decoding BNSD float4_e2m1_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000013300800  // pageAttention + flash decoding BNSD fp4x2_e2m1_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14034,7 +14034,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000012300800
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14042,7 +14042,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000023300800
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14050,15 +14050,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000022300800
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000033300800  // pageAttention + flash decoding BNSD float4_e2m1_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000033300800  // pageAttention + flash decoding BNSD fp4x2_e2m1_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14066,7 +14066,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000032300800
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14074,7 +14074,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000043300800
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14082,15 +14082,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000042300800
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000013200801  // pageAttention BSH float4_e2m1_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000013200801  // pageAttention BSH fp4x2_e2m1_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14098,7 +14098,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000012200801
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14106,7 +14106,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000023200801
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14114,15 +14114,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000022200801
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000033200801  // pageAttention BSH float4_e2m1_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000033200801  // pageAttention BSH fp4x2_e2m1_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14130,7 +14130,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000032200801
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14138,7 +14138,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000043200801
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14146,15 +14146,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000042200801
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000013300801  // pageAttention + flash decoding BSH float4_e2m1_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000013300801  // pageAttention + flash decoding BSH fp4x2_e2m1_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14162,7 +14162,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000012300801
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14170,7 +14170,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000023300801
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14178,15 +14178,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000022300801
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000033300801  // pageAttention + flash decoding BSH float4_e2m1_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000033300801  // pageAttention + flash decoding BSH fp4x2_e2m1_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14194,7 +14194,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000032300801
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14202,7 +14202,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000043300801
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14210,7 +14210,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000042300801
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14218,7 +14218,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000013000801 // fp4 d=64 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14226,7 +14226,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000023000801 // fp4 d=128 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14234,7 +14234,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000033000801 // fp4 d=256 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14242,7 +14242,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000043000801 // fp4 d=512 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14250,7 +14250,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000013100801 // fp4 d=64 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14258,7 +14258,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000023100801 // fp4 d=128 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14266,7 +14266,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000033100801 // fp4 d=256 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14274,7 +14274,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000043100801 // fp4 d=512 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14282,7 +14282,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000013000800 // fp4 d=64 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14290,7 +14290,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000023000800 // fp4 d=128 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14298,7 +14298,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000033000800 // fp4 d=64 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14306,7 +14306,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000043000800 // fp4 d=128 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14314,7 +14314,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000013100800 // fp4 d=64 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14322,7 +14322,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000023100800 // fp4 d=128 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14330,7 +14330,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000033100800 // fp4 d=256 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14338,7 +14338,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000043100800 // fp4 d=512 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14346,7 +14346,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000015000800
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14354,7 +14354,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000015000801
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14362,7 +14362,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000015200800  // pageAttention BNSD FP4E2M1
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14370,7 +14370,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000015200801  // pageAttention BSH FP4E2M1
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e2m1_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14517,7 +14517,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
   TILING_KEY_IS(10000000015200901);
   
   #if TILING_KEY_VAR == 10000000010000901 // fp4 d=64 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14525,7 +14525,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000020000901 // fp4 d=128 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14533,7 +14533,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000030000901 // fp4 d=64 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14541,7 +14541,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000040000901 // fp4 d=128 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14549,7 +14549,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000010100901 // fp4 d=64 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14557,7 +14557,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000020100901 // fp4 d=128 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14565,7 +14565,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000030100901 // fp4 d=64 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14573,7 +14573,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000040100901 // fp4 d=128 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14581,7 +14581,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000010000900 // fp4 d=64 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14589,7 +14589,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000020000900 // fp4 d=128 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14597,7 +14597,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000030000900 // fp4 d=64 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14605,7 +14605,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000040000900 // fp4 d=128 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14613,7 +14613,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000010100900 // fp4 d=64 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14621,7 +14621,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000020100900 // fp4 d=128 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14629,7 +14629,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000030100900 // fp4 d=64 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14637,15 +14637,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000040100900 // fp4 d=128 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000011200900  // pageAttention BNSD float4_e1m2_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000011200900  // pageAttention BNSD fp4x2_e1m2_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14653,7 +14653,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000010200900
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14661,7 +14661,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000021200900
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14669,15 +14669,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000020200900
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000031200900  // pageAttention BNSD float4_e1m2_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000031200900  // pageAttention BNSD fp4x2_e1m2_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14685,7 +14685,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000030200900
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14693,7 +14693,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000041200900
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14701,15 +14701,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000040200900
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000011300900  // pageAttention + flash decoding BNSD float4_e1m2_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000011300900  // pageAttention + flash decoding BNSD fp4x2_e1m2_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14717,7 +14717,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000010300900
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14725,7 +14725,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000021300900
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14733,15 +14733,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000020300900
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000031300900  // pageAttention + flash decoding BNSD float4_e1m2_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000031300900  // pageAttention + flash decoding BNSD fp4x2_e1m2_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14749,7 +14749,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000030300900
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14757,7 +14757,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000041300900
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14765,15 +14765,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000040300900
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000011200901  // pageAttention BSH float4_e1m2_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000011200901  // pageAttention BSH fp4x2_e1m2_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14781,7 +14781,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000010200901
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14789,7 +14789,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000021200901
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14797,15 +14797,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000020200901
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000031200901  // pageAttention BSH float4_e1m2_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000031200901  // pageAttention BSH fp4x2_e1m2_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14813,7 +14813,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000030200901
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14821,7 +14821,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000041200901
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14829,15 +14829,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000040200901
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000011300901  // pageAttention + flash decoding BSH float4_e1m2_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000011300901  // pageAttention + flash decoding BSH fp4x2_e1m2_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14845,7 +14845,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000010300901
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14853,7 +14853,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000021300901
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14861,15 +14861,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000020300901
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000031300901  // pageAttention + flash decoding BSH float4_e1m2_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000031300901  // pageAttention + flash decoding BSH fp4x2_e1m2_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14877,7 +14877,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000030300901
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14885,7 +14885,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000041300901
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14893,7 +14893,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000040300901
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14901,7 +14901,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000011000901 // fp4 d=64 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14909,7 +14909,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000021000901 // fp4 d=128 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14917,7 +14917,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000031000901 // fp4 d=64 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14925,7 +14925,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000041000901 // fp4 d=128 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14933,7 +14933,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000011100901 // fp4 d=64 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14941,7 +14941,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000021100901 // fp4 d=128 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14949,7 +14949,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000031100901 // fp4 d=64 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14957,7 +14957,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000041100901 // fp4 d=128 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14965,7 +14965,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000011000900 // fp4 d=64 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14973,7 +14973,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000021000900 // fp4 d=128 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14981,7 +14981,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000031000900 // fp4 d=64 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14989,7 +14989,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000041000900 // fp4 d=128 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -14997,7 +14997,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000011100900 // fp4 d=64 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15005,7 +15005,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000021100900 // fp4 d=128 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15013,7 +15013,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000031100900 // fp4 d=64 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15021,7 +15021,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000041100900 // fp4 d=128 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15029,7 +15029,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000012000901 // fp4 d=64 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15037,7 +15037,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000022000901 // fp4 d=128 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15045,7 +15045,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000032000901 // fp4 d=64 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15053,7 +15053,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000042000901 // fp4 d=128 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15061,7 +15061,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000012100901 // fp4 d=64 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15069,7 +15069,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000022100901 // fp4 d=128 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15077,7 +15077,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000032100901 // fp4 d=64 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15085,7 +15085,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000042100901 // fp4 d=128 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15093,7 +15093,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000012000900 // fp4 d=64 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15101,7 +15101,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000022000900 // fp4 d=128 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15109,7 +15109,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000032000900 // fp4 d=64 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15117,7 +15117,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000042000900 // fp4 d=128 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15125,7 +15125,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000012100900 // fp4 d=64 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15133,7 +15133,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000022100900 // fp4 d=128 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15141,7 +15141,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000032100900 // fp4 d=64 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15149,15 +15149,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000042100900 // fp4 d=128 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000013200900  // pageAttention BNSD float4_e1m2_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000013200900  // pageAttention BNSD fp4x2_e1m2_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15165,7 +15165,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000012200900
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15173,7 +15173,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000023200900
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15181,15 +15181,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000022200900
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000033200900  // pageAttention BNSD float4_e1m2_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000033200900  // pageAttention BNSD fp4x2_e1m2_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15197,7 +15197,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000032200900
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15205,7 +15205,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000043200900
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15213,15 +15213,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000042200900
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000013300900  // pageAttention + flash decoding BNSD float4_e1m2_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000013300900  // pageAttention + flash decoding BNSD fp4x2_e1m2_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15229,7 +15229,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000012300900
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15237,7 +15237,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000023300900
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15245,15 +15245,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000022300900
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000033300900  // pageAttention + flash decoding BNSD float4_e1m2_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000033300900  // pageAttention + flash decoding BNSD fp4x2_e1m2_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15261,7 +15261,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000032300900
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15269,7 +15269,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000043300900
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15277,15 +15277,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000042300900
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000013200901  // pageAttention BSH float4_e1m2_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000013200901  // pageAttention BSH fp4x2_e1m2_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15293,7 +15293,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000012200901
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15301,7 +15301,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000023200901
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15309,15 +15309,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000022200901
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000033200901  // pageAttention BSH float4_e1m2_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000033200901  // pageAttention BSH fp4x2_e1m2_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15325,7 +15325,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000032200901
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15333,7 +15333,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000043200901
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15341,15 +15341,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000042200901
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000013300901  // pageAttention + flash decoding BSH float4_e1m2_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000013300901  // pageAttention + flash decoding BSH fp4x2_e1m2_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15357,7 +15357,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000012300901
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15365,7 +15365,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000023300901
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15373,15 +15373,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000022300901
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000033300901  // pageAttention + flash decoding BSH float4_e1m2_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000033300901  // pageAttention + flash decoding BSH fp4x2_e1m2_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15389,7 +15389,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000032300901
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15397,7 +15397,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000043300901
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15405,7 +15405,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000042300901
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15413,7 +15413,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000013000901 // fp4 d=64 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15421,7 +15421,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000023000901 // fp4 d=128 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15429,7 +15429,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000033000901 // fp4 d=64 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15437,7 +15437,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000043000901 // fp4 d=128 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15445,7 +15445,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000013100901 // fp4 d=64 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15453,7 +15453,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000023100901 // fp4 d=128 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15461,7 +15461,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000033100901 // fp4 d=64 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15469,7 +15469,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000043100901 // fp4 d=128 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15477,7 +15477,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000013000900 // fp4 d=64 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15485,7 +15485,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000023000900 // fp4 d=128 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15493,7 +15493,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000033000900 // fp4 d=64 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15501,7 +15501,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000043000900 // fp4 d=128 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15509,7 +15509,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000013100900 // fp4 d=64 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15517,7 +15517,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000023100900 // fp4 d=128 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15525,7 +15525,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000033100900 // fp4 d=64 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15533,7 +15533,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000043100900 // fp4 d=128 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15541,7 +15541,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000015000900
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15549,7 +15549,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000015000901
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15557,7 +15557,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000015200900  // pageAttention BNSD FP4E1M2
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -15565,7 +15565,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000015200901  // pageAttention BSH FP4E1M2
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, float4_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<half, fp4x2_e1m2_t, half, half, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -27781,7 +27781,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
   TILING_KEY_IS(10000000015222821);
   
   #if TILING_KEY_VAR == 10000000010022821 // fp4 d=64 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -27789,7 +27789,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000020022821 // fp4 d=128 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -27797,7 +27797,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000030022821 // fp4 d=256 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -27805,7 +27805,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000040022821 // fp4 d=512 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -27813,7 +27813,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000010122821 // fp4 d=64 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -27821,7 +27821,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000020122821 // fp4 d=128 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -27829,7 +27829,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000030122821 // fp4 d=256 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -27837,7 +27837,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000040122821 // fp4 d=512 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -27845,7 +27845,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000010022820 // fp4 d=64 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -27853,7 +27853,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000020022820 // fp4 d=128 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -27861,7 +27861,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000030022820 // fp4 d=64 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -27869,7 +27869,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000040022820 // fp4 d=128 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -27877,7 +27877,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000010122820 // fp4 d=64 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -27885,7 +27885,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000020122820 // fp4 d=128 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -27893,7 +27893,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000030122820 // fp4 d=256 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -27901,15 +27901,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000040122820 // fp4 d=512 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000011222820  // pageAttention BNSD float4_e2m1_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000011222820  // pageAttention BNSD fp4x2_e2m1_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -27917,7 +27917,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000010222820
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -27925,7 +27925,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000021222820
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -27933,15 +27933,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000020222820
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000031222820  // pageAttention BNSD float4_e2m1_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000031222820  // pageAttention BNSD fp4x2_e2m1_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -27949,7 +27949,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000030222820
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -27957,7 +27957,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000041222820
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -27965,15 +27965,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000040222820
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000011322820  // pageAttention + flash decoding BNSD float4_e2m1_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000011322820  // pageAttention + flash decoding BNSD fp4x2_e2m1_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -27981,7 +27981,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000010322820
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -27989,7 +27989,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000021322820
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -27997,15 +27997,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000020322820
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000031322820  // pageAttention + flash decoding BNSD float4_e2m1_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000031322820  // pageAttention + flash decoding BNSD fp4x2_e2m1_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28013,7 +28013,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000030322820
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28021,7 +28021,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000041322820
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28029,15 +28029,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000040322820
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000011222821  // pageAttention BSH float4_e2m1_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000011222821  // pageAttention BSH fp4x2_e2m1_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28045,7 +28045,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000010222821
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28053,7 +28053,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000021222821
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28061,15 +28061,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000020222821
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000031222821  // pageAttention BSH float4_e2m1_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000031222821  // pageAttention BSH fp4x2_e2m1_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28077,7 +28077,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000030222821
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28085,7 +28085,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000041222821
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28093,15 +28093,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000040222821
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000011322821  // pageAttention + flash decoding BSH float4_e2m1_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000011322821  // pageAttention + flash decoding BSH fp4x2_e2m1_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28109,7 +28109,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000010322821
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28117,7 +28117,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000021322821
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28125,15 +28125,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000020322821
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000031322821  // pageAttention + flash decoding BSH float4_e2m1_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000031322821  // pageAttention + flash decoding BSH fp4x2_e2m1_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28141,7 +28141,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000030322821
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28149,7 +28149,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000041322821
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28157,7 +28157,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000040322821
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28165,7 +28165,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000011022821 // fp4 d=64 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28173,7 +28173,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000021022821 // fp4 d=128 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28181,7 +28181,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000031022821 // fp4 d=256 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28189,7 +28189,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000041022821 // fp4 d=512 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28197,7 +28197,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000011122821 // fp4 d=64 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28205,7 +28205,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000021122821 // fp4 d=128 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28213,7 +28213,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000031122821 // fp4 d=256 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28221,7 +28221,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000041122821 // fp4 d=512 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28229,7 +28229,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000011022820 // fp4 d=64 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28237,7 +28237,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000021022820 // fp4 d=128 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28245,7 +28245,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000031022820 // fp4 d=64 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28253,7 +28253,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000041022820 // fp4 d=128 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28261,7 +28261,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000011122820 // fp4 d=64 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28269,7 +28269,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000021122820 // fp4 d=128 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28277,7 +28277,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000031122820 // fp4 d=256 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28285,7 +28285,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000041122820 // fp4 d=512 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28293,7 +28293,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000043122820 // fp4 d=512 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28301,7 +28301,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000012022821 // fp4 d=64 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28309,7 +28309,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000022022821 // fp4 d=128 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28317,7 +28317,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000032022821 // fp4 d=256 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28325,7 +28325,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000042022821 // fp4 d=512 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28333,7 +28333,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000012122821 // fp4 d=64 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28341,7 +28341,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000022122821 // fp4 d=128 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28349,7 +28349,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000032122821 // fp4 d=256 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28357,7 +28357,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000042122821 // fp4 d=512 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28365,7 +28365,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000012022820 // fp4 d=64 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28373,7 +28373,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000022022820 // fp4 d=128 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28381,7 +28381,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000032022820 // fp4 d=64 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28389,7 +28389,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000042022820 // fp4 d=128 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28397,7 +28397,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000012122820 // fp4 d=64 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28405,7 +28405,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000022122820 // fp4 d=128 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28413,7 +28413,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000032122820 // fp4 d=256 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28421,15 +28421,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000042122820 // fp4 d=512 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000013222820  // pageAttention BNSD float4_e2m1_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000013222820  // pageAttention BNSD fp4x2_e2m1_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28437,7 +28437,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000012222820
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28445,7 +28445,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000023222820
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28453,15 +28453,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000022222820
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000033222820  // pageAttention BNSD float4_e2m1_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000033222820  // pageAttention BNSD fp4x2_e2m1_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28469,7 +28469,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000032222820
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28477,7 +28477,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000043222820
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28485,15 +28485,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000042222820
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000013322820  // pageAttention + flash decoding BNSD float4_e2m1_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000013322820  // pageAttention + flash decoding BNSD fp4x2_e2m1_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28501,7 +28501,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000012322820
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28509,7 +28509,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000023322820
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28517,15 +28517,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000022322820
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000033322820  // pageAttention + flash decoding BNSD float4_e2m1_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000033322820  // pageAttention + flash decoding BNSD fp4x2_e2m1_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28533,7 +28533,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000032322820
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28541,7 +28541,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000043322820
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28549,15 +28549,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000042322820
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000013222821  // pageAttention BSH float4_e2m1_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000013222821  // pageAttention BSH fp4x2_e2m1_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28565,7 +28565,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000012222821
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28573,7 +28573,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000023222821
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28581,15 +28581,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000022222821
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000033222821  // pageAttention BSH float4_e2m1_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000033222821  // pageAttention BSH fp4x2_e2m1_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28597,7 +28597,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000032222821
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28605,7 +28605,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000043222821
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28613,15 +28613,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000042222821
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000013322821  // pageAttention + flash decoding BSH float4_e2m1_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000013322821  // pageAttention + flash decoding BSH fp4x2_e2m1_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28629,7 +28629,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000012322821
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28637,7 +28637,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000023322821
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28645,15 +28645,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000022322821
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000033322821  // pageAttention + flash decoding BSH float4_e2m1_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000033322821  // pageAttention + flash decoding BSH fp4x2_e2m1_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28661,7 +28661,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000032322821
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28669,7 +28669,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000043322821
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28677,7 +28677,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000042322821
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28685,7 +28685,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000013022821 // fp4 d=64 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28693,7 +28693,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000023022821 // fp4 d=128 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28701,7 +28701,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000033022821 // fp4 d=256 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28709,7 +28709,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000043022821 // fp4 d=512 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28717,7 +28717,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000013122821 // fp4 d=64 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28725,7 +28725,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000023122821 // fp4 d=128 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28733,7 +28733,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000033122821 // fp4 d=256 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28741,7 +28741,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000043122821 // fp4 d=512 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28749,7 +28749,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000013022820 // fp4 d=64 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28757,7 +28757,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000023022820 // fp4 d=128 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28765,7 +28765,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000033022820 // fp4 d=64 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28773,7 +28773,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000043022820 // fp4 d=128 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D512, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28781,7 +28781,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000013122820 // fp4 d=64 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28789,7 +28789,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000023122820 // fp4 d=128 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D128, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28797,7 +28797,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000033122820 // fp4 d=256 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D256, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28805,7 +28805,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000015022820
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28813,7 +28813,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000015022821
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28821,7 +28821,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000015222820  // pageAttention BNSD FP4E2M1
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28829,7 +28829,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000015222821  // pageAttention BSH FP4E2M1
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e2m1_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E2M1, IFA_PROFILE_D64_PSE_OR_BAND, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28976,7 +28976,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
   TILING_KEY_IS(10000000015222921);
   
   #if TILING_KEY_VAR == 10000000010022921 // fp4 d=64 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28984,7 +28984,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000020022921 // fp4 d=128 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -28992,7 +28992,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000030022921 // fp4 d=64 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29000,7 +29000,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000040022921 // fp4 d=128 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29008,7 +29008,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000010122921 // fp4 d=64 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29016,7 +29016,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000020122921 // fp4 d=128 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29024,7 +29024,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000030122921 // fp4 d=64 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29032,7 +29032,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000040122921 // fp4 d=128 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29040,7 +29040,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000010022920 // fp4 d=64 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29048,7 +29048,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000020022920 // fp4 d=128 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29056,7 +29056,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000030022920 // fp4 d=64 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29064,7 +29064,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000040022920 // fp4 d=128 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29072,7 +29072,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000010122920 // fp4 d=64 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29080,7 +29080,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000020122920 // fp4 d=128 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29088,7 +29088,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000030122920 // fp4 d=64 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29096,15 +29096,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000040122920 // fp4 d=128 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000011222920  // pageAttention BNSD float4_e1m2_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000011222920  // pageAttention BNSD fp4x2_e1m2_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29112,7 +29112,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000010222920
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29120,7 +29120,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000021222920
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29128,15 +29128,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000020222920
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000031222920  // pageAttention BNSD float4_e1m2_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000031222920  // pageAttention BNSD fp4x2_e1m2_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29144,7 +29144,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000030222920
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29152,7 +29152,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000041222920
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29160,15 +29160,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000040222920
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000011322920  // pageAttention + flash decoding BNSD float4_e1m2_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000011322920  // pageAttention + flash decoding BNSD fp4x2_e1m2_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29176,7 +29176,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000010322920
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29184,7 +29184,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000021322920
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29192,15 +29192,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000020322920
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000031322920  // pageAttention + flash decoding BNSD float4_e1m2_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000031322920  // pageAttention + flash decoding BNSD fp4x2_e1m2_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29208,7 +29208,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000030322920
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29216,7 +29216,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000041322920
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29224,15 +29224,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000040322920
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000011222921  // pageAttention BSH float4_e1m2_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000011222921  // pageAttention BSH fp4x2_e1m2_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29240,7 +29240,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000010222921
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29248,7 +29248,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000021222921
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29256,15 +29256,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000020222921
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000031222921  // pageAttention BSH float4_e1m2_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000031222921  // pageAttention BSH fp4x2_e1m2_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29272,7 +29272,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000030222921
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29280,7 +29280,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000041222921
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29288,15 +29288,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000040222921
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000011322921  // pageAttention + flash decoding BSH float4_e1m2_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000011322921  // pageAttention + flash decoding BSH fp4x2_e1m2_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29304,7 +29304,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000010322921
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29312,7 +29312,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000021322921
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29320,15 +29320,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000020322921
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000031322921  // pageAttention + flash decoding BSH float4_e1m2_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000031322921  // pageAttention + flash decoding BSH fp4x2_e1m2_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29336,7 +29336,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000030322921
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29344,7 +29344,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000041322921
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29352,7 +29352,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000040322921
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29360,7 +29360,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000011022921 // fp4 d=64 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29368,7 +29368,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000021022921 // fp4 d=128 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29376,7 +29376,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000031022921 // fp4 d=64 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29384,7 +29384,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000041022921 // fp4 d=128 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29392,7 +29392,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000011122921 // fp4 d=64 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29400,7 +29400,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000021122921 // fp4 d=128 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29408,7 +29408,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000031122921 // fp4 d=64 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29416,7 +29416,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000041122921 // fp4 d=128 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29424,7 +29424,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000011022920 // fp4 d=64 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29432,7 +29432,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000021022920 // fp4 d=128 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29440,7 +29440,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000031022920 // fp4 d=64 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29448,7 +29448,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000041022920 // fp4 d=128 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29456,7 +29456,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000011122920 // fp4 d=64 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29464,7 +29464,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000021122920 // fp4 d=128 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29472,7 +29472,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000031122920 // fp4 d=64 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29480,7 +29480,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000041122920 // fp4 d=128 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29488,7 +29488,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000012022921 // fp4 d=64 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29496,7 +29496,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000022022921 // fp4 d=128 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29504,7 +29504,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000032022921 // fp4 d=64 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29512,7 +29512,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000042022921 // fp4 d=128 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29520,7 +29520,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000012122921 // fp4 d=64 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29528,7 +29528,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000022122921 // fp4 d=128 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29536,7 +29536,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000032122921 // fp4 d=64 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29544,7 +29544,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000042122921 // fp4 d=128 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29552,7 +29552,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000012022920 // fp4 d=64 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29560,7 +29560,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000022022920 // fp4 d=128 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29568,7 +29568,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000032022920 // fp4 d=64 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29576,7 +29576,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000042022920 // fp4 d=128 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29584,7 +29584,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000012122920 // fp4 d=64 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29592,7 +29592,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000022122920 // fp4 d=128 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29600,7 +29600,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000032122920 // fp4 d=64 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29608,15 +29608,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000042122920 // fp4 d=128 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000013222920  // pageAttention BNSD float4_e1m2_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000013222920  // pageAttention BNSD fp4x2_e1m2_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29624,7 +29624,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000012222920
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29632,7 +29632,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000023222920
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29640,15 +29640,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000022222920
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000033222920  // pageAttention BNSD float4_e1m2_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000033222920  // pageAttention BNSD fp4x2_e1m2_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29656,7 +29656,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000032222920
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29664,7 +29664,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000043222920
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29672,15 +29672,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000042222920
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000013322920  // pageAttention + flash decoding BNSD float4_e1m2_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000013322920  // pageAttention + flash decoding BNSD fp4x2_e1m2_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29688,7 +29688,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000012322920
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29696,7 +29696,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000023322920
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29704,15 +29704,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000022322920
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000033322920  // pageAttention + flash decoding BNSD float4_e1m2_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000033322920  // pageAttention + flash decoding BNSD fp4x2_e1m2_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29720,7 +29720,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000032322920
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29728,7 +29728,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000043322920
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29736,15 +29736,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000042322920
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000013222921  // pageAttention BSH float4_e1m2_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000013222921  // pageAttention BSH fp4x2_e1m2_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29752,7 +29752,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000012222921
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29760,7 +29760,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000023222921
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29768,15 +29768,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000022222921
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000033222921  // pageAttention BSH float4_e1m2_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000033222921  // pageAttention BSH fp4x2_e1m2_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29784,7 +29784,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000032222921
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29792,7 +29792,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000043222921
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29800,15 +29800,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000042222921
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000013322921  // pageAttention + flash decoding BSH float4_e1m2_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000013322921  // pageAttention + flash decoding BSH fp4x2_e1m2_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29816,7 +29816,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000012322921
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29824,7 +29824,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000023322921
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29832,15 +29832,15 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000022322921
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
     op.InitQuant(deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
-  #elif TILING_KEY_VAR == 10000000033322921  // pageAttention + flash decoding BSH float4_e1m2_t
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true, true>> op(*tiling_data);
+  #elif TILING_KEY_VAR == 10000000033322921  // pageAttention + flash decoding BSH fp4x2_e1m2_t
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29848,7 +29848,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000032322921
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29856,7 +29856,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000043322921
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29864,7 +29864,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000042322921
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, false, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29872,7 +29872,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000013022921 // fp4 d=64 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29880,7 +29880,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000023022921 // fp4 d=128 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29888,7 +29888,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000033022921 // fp4 d=64 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29896,7 +29896,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000043022921 // fp4 d=128 bsh
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29904,7 +29904,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000013122921 // fp4 d=64 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29912,7 +29912,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000023122921 // fp4 d=128 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29920,7 +29920,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000033122921 // fp4 d=64 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29928,7 +29928,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000043122921 // fp4 d=128 bsh fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29936,7 +29936,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000013022920 // fp4 d=64 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29944,7 +29944,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000023022920 // fp4 d=128 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29952,7 +29952,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000033022920 // fp4 d=64 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29960,7 +29960,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000043022920 // fp4 d=128 bnsd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29968,7 +29968,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000013122920 // fp4 d=64 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29976,7 +29976,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000023122920 // fp4 d=128 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D128, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29984,7 +29984,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000033122920 // fp4 d=64 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D256, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -29992,7 +29992,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000043122920 // fp4 d=128 bnsd fd
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, true, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D512, true, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -30000,7 +30000,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000015022920
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -30008,7 +30008,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000015022921
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, false, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -30016,7 +30016,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000015222920  // pageAttention BNSD FP4E1M2
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BNSD, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
@@ -30024,7 +30024,7 @@ inline __aicore__ void incre_flash_attention_FIAS_regbase(__gm__ uint8_t *query,
       keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale, valueAntiquantOffset, user);
     op.Process();
   #elif TILING_KEY_VAR == 10000000015222921  // pageAttention BSH FP4E1M2
-    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, float4_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true>> op(*tiling_data);
+    IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAType<bfloat16_t, fp4x2_e1m2_t, bfloat16_t, bfloat16_t, true, false, LAYOUT::BSH, 0, INPUTKVTYPE::FP4E1M2, IFA_PROFILE_D64_PSE_OR_BAND, true>> op(*tiling_data);
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), MM1_OBJ, (TCubeTiling*)nullptr, MM2_OBJ, (TCubeTiling*)nullptr);
     op.Init(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, blocktable, queryPaddingSize, kvPaddingSize, attentionOut, softmaxLse, user,
       tiling_data, &tPipe);
