@@ -1551,6 +1551,10 @@ MlaS1s2Bn2gs1SameABBaseApi<TILING_TYPE, implMode, layOutType, hasAtten, INPUT_T,
         dataCopyParams.srcStride = 0;
         dataCopyParams.dstStride = (this->n2G - 1) * sizeof(T);
         DataCopyPad(this->softmaxLseGm[extraInfo.softmaxLseOffset], softmaxTemp, dataCopyParams);
+
+        event_t lseEventMte3ToV = static_cast<event_t>(GetTPipePtr() -> FetchEventID(HardEvent::MTE3_V));
+        SetFlag<HardEvent::MTE3_V>(lseEventMte3ToV);
+        WaitFlag<HardEvent::MTE3_V>(lseEventMte3ToV);
     }
 }
 
