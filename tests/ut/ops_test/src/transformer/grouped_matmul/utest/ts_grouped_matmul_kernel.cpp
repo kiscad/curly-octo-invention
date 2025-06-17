@@ -15,6 +15,7 @@
 
 #include "ts_grouped_matmul.h"
 
+using gmmTestParam::Ts_GroupedMatmul_WithParam_Ascend910B2;
 using gmmTestParam::Ts_GroupedMatmul_WithParam_Ascend910B3;
 
 namespace {
@@ -791,4 +792,65 @@ const auto Tc_GroupedMatmul_Kernel_Case = ::testing::Values(
     );
 
 INSTANTIATE_TEST_SUITE_P(GroupedMatmul, Ts_GroupedMatmul_WithParam_Ascend910B3, Tc_GroupedMatmul_Kernel_Case);
+
+TEST_P(Ts_GroupedMatmul_WithParam_Ascend910B2, Tc_Kernel_910b2_GroupedMatmul)
+{
+    ASSERT_TRUE(case_->Init());
+    ASSERT_EQ(case_->Run(), case_->mOpInfo.mExp.mSuccess);
+}
+
+const auto Tc_GroupedMatmul_Kernel910B2_Case = ::testing::Values(
+    GroupedMatmulCase( /* a8w8 preTiling */
+        "GroupedMatmul_Pretiling_Case_0", true, "", /* CaseName, Enable, DebugInfo */
+        OpInfo(ControlInfo(true, true),
+               ExpectInfo(true, 0,
+                          ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
+        Param({GenTensorList("x", {{576, 7168}}, ge::DataType::DT_INT8),
+               GenTensorList("weight", {{1, 7168, 4096}}, ge::DataType::DT_INT8, ge::FORMAT_FRACTAL_NZ),
+               GenTensorList("bias", {{0}}, ge::DataType::DT_INT32),
+               GenTensorList("scale", {{1, 4096}}, ge::DataType::DT_BF16),
+               GenTensorList("offset", {{0}}, ge::DataType::DT_FLOAT),
+               GenTensorList("antiquant_scale", {{0}}, ge::DataType::DT_FLOAT16),
+               GenTensorList("antiquant_offset", {{0}}, ge::DataType::DT_FLOAT16),
+               GenTensorList("y", {{576, 4096}}, ge::DataType::DT_BF16)},
+              GenTensor("per_token_scale", {}, ge::DataType::DT_FLOAT),
+              GenTensor("grouped_list", {1}, ge::DataType::DT_INT64),
+              {576}, 3, 1, false, false, 0, 1, 0),
+        0),
+    GroupedMatmulCase( /* a8w8 preTiling */
+        "GroupedMatmul_Pretiling_Case_1", true, "", /* CaseName, Enable, DebugInfo */
+        OpInfo(ControlInfo(true, true),
+               ExpectInfo(true, 0,
+                          ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
+        Param({GenTensorList("x", {{228, 7168}}, ge::DataType::DT_INT8),
+               GenTensorList("weight", {{1, 7168, 4096}}, ge::DataType::DT_INT8, ge::FORMAT_FRACTAL_NZ),
+               GenTensorList("bias", {{0}}, ge::DataType::DT_INT32),
+               GenTensorList("scale", {{1, 4096}}, ge::DataType::DT_BF16),
+               GenTensorList("offset", {{0}}, ge::DataType::DT_FLOAT),
+               GenTensorList("antiquant_scale", {{0}}, ge::DataType::DT_FLOAT16),
+               GenTensorList("antiquant_offset", {{0}}, ge::DataType::DT_FLOAT16),
+               GenTensorList("y", {{228, 4096}}, ge::DataType::DT_BF16)},
+              GenTensor("per_token_scale", {}, ge::DataType::DT_FLOAT),
+              GenTensor("grouped_list", {1}, ge::DataType::DT_INT64),
+              {228}, 3, 1, false, false, 0, 1, 0),
+        0),
+    GroupedMatmulCase( /* a8w8 preTiling */
+        "GroupedMatmul_Pretiling_Case_2", true, "", /* CaseName, Enable, DebugInfo */
+        OpInfo(ControlInfo(true, true),
+               ExpectInfo(true, 0,
+                          ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
+        Param({GenTensorList("x", {{228, 2048}}, ge::DataType::DT_INT8),
+               GenTensorList("weight", {{1, 2048, 7168}}, ge::DataType::DT_INT8),
+               GenTensorList("bias", {{0}}, ge::DataType::DT_INT32),
+               GenTensorList("scale", {{1, 7168}}, ge::DataType::DT_BF16),
+               GenTensorList("offset", {{0}}, ge::DataType::DT_FLOAT),
+               GenTensorList("antiquant_scale", {{0}}, ge::DataType::DT_FLOAT16),
+               GenTensorList("antiquant_offset", {{0}}, ge::DataType::DT_FLOAT16),
+               GenTensorList("y", {{228, 7168}}, ge::DataType::DT_BF16)},
+              GenTensor("per_token_scale", {}, ge::DataType::DT_FLOAT),
+              GenTensor("grouped_list", {1}, ge::DataType::DT_INT64),
+              {228}, 3, 1, false, false, 0, 1, 0),
+        0));
+
+INSTANTIATE_TEST_SUITE_P(GroupedMatmul, Ts_GroupedMatmul_WithParam_Ascend910B2, Tc_GroupedMatmul_Kernel910B2_Case);
 } // namespace
