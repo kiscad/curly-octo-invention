@@ -93,6 +93,12 @@ protected:
         inputDtype = context_->GetInputDesc(INPUT_INPUT_INDEX)->GetDataType();
         inputDtypeBytes = ge::GetSizeByDataType(inputDtype);
         calcTypeSize = ge::GetSizeByDataType(ge::DT_FLOAT);
+        if (!inputDtypeBytes || !calcTypeSize) {
+            return false;
+        }
+        ubBlockHalfNum = MIN_COPY_UINT_SIZE / inputDtypeBytes; // 当前输入的Dtype下(fp16/bf16),对齐32B所需的元素个数
+        ubBlockFloatNum = MIN_COPY_UINT_SIZE / calcTypeSize;   // 当前计算的Dtype下(fp32),对齐32B所需的元素个数
+
         switch (inputDtype) {
             case ge::DT_FLOAT16:
                 break;
@@ -165,14 +171,20 @@ protected:
             aivNum = ascendcPlatform.GetCoreNumAiv();
             ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubSize);
         }
-        OPS_LOG_W(context_, "get platform from compileInfo.aivNum(%u)" " ubSize(%lu).", aivNum, ubSize);
+        OPS_LOG_I(context_,
+                  "get platform from compileInfo.aivNum(%u)"
+                  " ubSize(%lu).",
+                  aivNum, ubSize);
         return ge::GRAPH_SUCCESS;
     };
     // 2、获取INPUT/OUTPUT/ATTR信息
     ge::graphStatus GetShapeAttrsInfo() override
     {
         opName = context_->GetNodeName();
-        OPS_LOG_W_FULL(opName, "TilingContext:" " %s.", GetTilingContextDebugStr().c_str());
+        OPS_LOG_D_FULL(opName,
+                       "TilingContext:"
+                       " %s.",
+                       GetTilingContextDebugStr().c_str());
         OPS_ERR_IF(CheckContext() != ge::GRAPH_SUCCESS, OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid context."),
                    return ge::GRAPH_FAILED);
         OPS_ERR_IF(!AnalyzeInputShape() || !AnalyzeAttrs() || !AnalyzeDtype() || !AnalyzeOptionalInput(),
@@ -198,25 +210,35 @@ protected:
         std::sort(divisorNums.begin(), divisorNums.end());
     }
 
-    void GetSplitInfo()
+    uint32_t CeilDiv(uint32_t a, uint32_t b)
     {
-        uint32_t unitKVTokenMemory;    // Core处理sub_seqlen=1, head_num=1时，kv所需的ub大小
-        uint32_t unitKVWeightMemory;   // Core处理head_num=1时，weight所需的ub大小
-        uint32_t unitCompressKvMemory; // Core的输出compress_kv所需的ub大小
-        uint32_t unitSubResultMemory;  // Core处理head_num=1时, 中间结果subresult所需的ub大小
-        uint32_t unitOverlapMemory;    // Core处理head_num=1时, 中间结果overlap所需的ub大小
+        if (b == 0u) {
+            return b;
+        }
+        return (a + b - 1u) / b;
+    }
 
-        uint32_t ubBlockHalfNum =
-            MIN_COPY_UINT_SIZE / inputDtypeBytes; // 当前输入的Dtype下(fp16/bf16),对齐32B所需的元素个数
-        uint32_t ubBlockFloatNum = MIN_COPY_UINT_SIZE / calcTypeSize; // 当前计算的Dtype下(fp32),对齐32B所需的元素个数
+    bool GetSplitInfo()
+    {
+        // 单位kv所需ub大小
+        uint32_t unitKvFp16Memory = headDim * inputDtypeBytes; // 需要补乘subSeqlen 与 maxHeadPerCore
+        uint32_t unitKvFp32Memory = headDim * calcTypeSize;    // 需要补乘subSeqlen 与 maxHeadPerCore
 
-        unitKVTokenMemory = headDim * (inputDtypeBytes + calcTypeSize);
-        unitKVWeightMemory = compressBlockSize * ubBlockHalfNum * (inputDtypeBytes + calcTypeSize) +
-                             compressBlockSize * ubBlockHalfNum * ubBlockFloatNum * calcTypeSize +
-                             compressBlockSize * ubBlockFloatNum * calcTypeSize;
-        unitCompressKvMemory = headDim * (inputDtypeBytes + calcTypeSize);
-        unitSubResultMemory = headDim * calcTypeSize;
-        unitOverlapMemory = maxOverlap * headDim * calcTypeSize;
+        // weight总共所需ub大小
+        uint32_t unitWeightPadFp16Memory =
+            compressBlockSize * inputDtypeBytes; // 需要补乘ceil(maxHeadPerCore, ubBlockHalfNum) *ubBlockHalfNum
+        uint32_t unitWeightPadFp32Memory =
+            compressBlockSize * calcTypeSize; // 需要补乘ceil(maxHeadPerCore, ubBlockHalfNum) *ubBlockHalfNum
+        uint32_t unitWeightBroadCastFp32Memory =
+            compressBlockSize * ubBlockFloatNum *
+            calcTypeSize; // 需要补乘ceil(maxHeadPerCore, ubBlockHalfNum) *ubBlockHalfNum
+        uint32_t unitWeightFp32Memory = compressBlockSize * ubBlockFloatNum * calcTypeSize; // 需要补乘maxHeadPerCore
+
+        uint32_t unitSubResultMemory =
+            headDim * calcTypeSize; // 单位中间结果subresult所需的ub大小， 需要补乘subSeqlen 与 maxHeadPerCore
+        uint32_t unitOverlapMemory =
+            maxOverlap * headDim * calcTypeSize;                   // 单位overlap所需ub大小, 需要补乘maxHeadPerCore
+        uint32_t unitCompressKvMemory = headDim * inputDtypeBytes; // 单位输出所需的ub大小, 需要补乘maxHeadPerCore
 
         // 递增，先从能不切开始
         for (auto i = divisorNums.begin(); i != divisorNums.end(); i++) {
@@ -233,21 +255,24 @@ protected:
             singleSeqPerCore = totalOutSeqLen / divSeqNum;
             resSeqNum = totalOutSeqLen - singleSeqPerCore * divSeqNum;
 
-            NeedUBMemory = maxHeadPerCore * (unitKVWeightMemory + unitCompressKvMemory + unitOverlapMemory);
-            maxCopyKVTokensNums = compressBlockSize;
-            while (NeedUBMemory + maxCopyKVTokensNums * maxHeadPerCore * (unitKVTokenMemory + unitSubResultMemory) >
-                       static_cast<uint32_t>(ubSize) &&
-                   maxCopyKVTokensNums > 1) {
-                maxCopyKVTokensNums--;
-            }
-            NeedUBMemory += maxCopyKVTokensNums * maxHeadPerCore * (unitKVTokenMemory + unitSubResultMemory);
-
+            NeedUBMemory = CeilDiv(maxHeadPerCore, ubBlockHalfNum) * ubBlockHalfNum *
+                               (unitWeightPadFp16Memory + unitWeightPadFp32Memory + unitWeightBroadCastFp32Memory) +
+                           maxHeadPerCore * unitWeightFp32Memory;
+            NeedUBMemory += maxHeadPerCore * (unitOverlapMemory + unitCompressKvMemory);
             if (NeedUBMemory > static_cast<uint32_t>(ubSize)) {
                 continue;
+            }
+
+            maxCopyKVTokensNums = (static_cast<uint32_t>(ubSize) - NeedUBMemory) /
+                                  (maxHeadPerCore * (unitKvFp16Memory + unitKvFp32Memory + unitSubResultMemory));
+            if (maxCopyKVTokensNums == 0) {
+                continue;
             } else {
-                break;
+                maxCopyKVTokensNums = std::min(maxCopyKVTokensNums, compressBlockSize);
+                return true;
             }
         }
+        return false;
     }
 
     void GetTilingDataInfo()
@@ -307,8 +332,8 @@ protected:
     ge::graphStatus DoOpTiling() override
     {
         GetDivisors(aivNum); // 求解aivNum的因子
-        GetSplitInfo();
-        OPS_LOG_E_IF(NeedUBMemory > static_cast<uint32_t>(ubSize), context_, return ge::GRAPH_FAILED, "Unable to process current input size and parameters.");
+        OPS_LOG_E_IF(!GetSplitInfo(), context_, return ge::GRAPH_FAILED,
+                     "Unable to process current input size and parameters.");
         GetTilingDataInfo();
 
         tilingData.set_InputDtype(inputDtype);
@@ -406,6 +431,9 @@ protected:
     uint32_t curSampleIdx = 0;
     uint32_t startTokens = 0;
     uint32_t overOutputTokens = 0;
+
+    uint32_t ubBlockHalfNum;  // 当前输入的Dtype下(fp16/bf16),对齐32B所需的元素个数
+    uint32_t ubBlockFloatNum; // 当前计算的Dtype下(fp32),对齐32B所需的元素个数
 
     std::vector<uint32_t> actualSeqLen;                    // 各batch的seq_len长度，前缀和方式
     std::vector<uint32_t> actualOutputSeqLen;              // 各batch可以输出的token数，前缀和方式
