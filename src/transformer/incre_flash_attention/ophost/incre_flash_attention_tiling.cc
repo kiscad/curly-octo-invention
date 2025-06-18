@@ -73,7 +73,7 @@ void IFATiling::SetCoreNum()
     if (socVersion_ == IfaSocVersion::SOC_ASCEND_310P) {
         coreNum_ = aicNum_; // use aic num in 310p
     } else {
-        if (inputLayout_ == IfaLayout::TND) {
+        if (balanceModeFlag_) {
             coreNum_ = aicNum_;
             return;
         }
@@ -130,9 +130,34 @@ ge::graphStatus IFATiling::PreProcess()
     }
 
     SetupPerfMode();
+    balanceModeFlag_ = IsBalanceSplitCore();
     SetCoreNum();
 
     return ge::GRAPH_SUCCESS;
+}
+
+bool IFATiling::IsBalanceSplitCore() {
+    if (perfMode_ != IfaPerfMode::CUBE_VIEW_MM_MLA) {
+        return false;
+    }
+
+    if (inputLayout_ == IfaLayout::TND) {
+        return true;
+    }
+
+    if (antiQuantFlag_ || quantFlag_) {
+        return false;
+    }
+
+    if (inputLayout_ == IfaLayout::BNSD) {
+        return false;
+    }
+
+    if (isWorkspace_) {  // tiling下沉不走balance
+        return false;
+    }
+
+    return !DealSameSeqEachBatch();
 }
 
 uint32_t IFATiling::GetTypeSize(ge::DataType dtype)
@@ -1481,7 +1506,7 @@ ge::graphStatus IFATiling::ProcessMlaRope()
 ge::graphStatus IFATiling::Split()
 {
     amlaMode_ = GetAmlaMode();
-    if (inputLayout_ == IfaLayout::TND) {
+    if (balanceModeFlag_) {
         if (isWorkspace_) {
             CalcInnerSize(seqSize_);
             OPS_LOG_I(context_->opName, "aicNum_(use for usedCoreNum_ and kvSplitPart_):%u\n", aicNum_);
@@ -1490,40 +1515,53 @@ ge::graphStatus IFATiling::Split()
             kvSplit_++;
             kvSplitPart_ = aicNum_;
             return ge::GRAPH_SUCCESS;
+        } else {
+            return SplitBalanced();
         }
+    } else {
+        return SplitUnbalanced();
+    }
+}
 
-        CalcInnerSize(seqSize_);
+ge::graphStatus IFATiling::SplitBalanced() {
+    CalcInnerSize(seqSize_);
 
-        uint32_t s1gBasicSize = FIA_TND_SG_BASIC_SIZE;
-        uint32_t s2BasicSize = sInnerSize_;
-        // coreNum_ = 24;      // 这里确认下核数，是不是按照cube分核的
+    uint32_t s1gBasicSize = FIA_BALANCE_SG_BASIC_SIZE;
+    uint32_t s2BasicSize = sInnerSize_;
+    // coreNum_ = 24;      // 这里确认下核数，是不是按照cube分核的
 
-        uint32_t bSize = batchSize_;
-        uint32_t gSize = nNumOfQInOneGroup_;
-        uint32_t n2Size = numKvHeads_;
-        s1SplitSize_ = s1gBasicSize / gSize;               // QS的切分
-        uint32_t souter = s1SplitSize_;
+    uint32_t bSize = batchSize_;
+    uint32_t gSize = nNumOfQInOneGroup_;
+    uint32_t n2Size = numKvHeads_;
+    s1SplitSize_ = s1gBasicSize / gSize;               // QS的切分
+    uint32_t souter = s1SplitSize_;
 
-        // TND场景G轴不切
-        groupSplitSize_ = nNumOfQInOneGroup_;
-        gOuter_ = (nNumOfQInOneGroup_ + groupSplitSize_ - 1) / groupSplitSize_;
+    // 负载均衡场景G轴不切
+    groupSplitSize_ = nNumOfQInOneGroup_;
+    gOuter_ = (nNumOfQInOneGroup_ + groupSplitSize_ - 1) / groupSplitSize_;
 
-        std::vector<uint32_t> s1OuterNum(bSize);                           // S1方向，切了多少个基本块
-        std::vector<uint32_t> s2OuterNum(bSize);                           // S2方向，切了多少个基本块
-        std::vector<uint64_t> coreLoad(coreNum_);
-        uint64_t totalS2Length = 0;
+    std::vector<uint32_t> s1OuterNum(bSize);                           // S1方向，切了多少个基本块
+    std::vector<uint32_t> s2OuterNum(bSize);                           // S2方向，切了多少个基本块
+    std::vector<uint64_t> coreLoad(coreNum_);
+    uint64_t totalS2Length = 0;
 
+    const int64_t *actual_seq_kv = context_->actualSeqLengths.tensor->GetData<int64_t>();
+    std::vector<int64_t> actual_seq_q(bSize);
+    int64_t maxActualseqkv = actual_seq_kv[0];
+    if (inputLayout_ == IfaLayout::TND) {
         // TND格式，actual_seq_q定义为累积长度，这里做转化再分核
         const int64_t *actual_seq_q_tnd = context_->actualSeqLengthsQ.tensor->GetData<int64_t>();
-        const int64_t *actual_seq_kv = context_->actualSeqLengths.tensor->GetData<int64_t>();
-        std::vector<int64_t> actual_seq_q(bSize);
-        int64_t maxActualseqkv = actual_seq_kv[0];
         actual_seq_q[0] = actual_seq_q_tnd[0];
-        for (int b = 1; b < (int)bSize; b++) {
+        for (int b = 1; b < static_cast<int>(bSize); b++) {
             actual_seq_q[b] = actual_seq_q_tnd[b] - actual_seq_q_tnd[b - 1];
             maxActualseqkv = std::max(maxActualseqkv, actual_seq_kv[b]);
         }
-    
+    } else {
+        for (int b = 0; b < static_cast<int>(bSize); b++) {
+            actual_seq_q[b] = qSeqSize_; // 需要检查
+        }
+    }
+
         OPS_LOG_I(context_->opName, "bSize:%u, gSize:%u, n2Size:%u, souter:%u\n", bSize, gSize, n2Size, souter);
 
         // 分核主流程
@@ -1552,18 +1590,18 @@ ge::graphStatus IFATiling::Split()
             avgS2Length = (totalS2Length + coreNum_ - 1) / coreNum_;   // 平均长度向上取整
         }
 
-        // 启动分核
-        uint64_t accumS2Length = 0;       // 当前累积的权重
-        uint32_t currCoreIdx = 0;
-        uint32_t *coreBEnd = tilingDataMla_.increFlashAttentionCoreParams.get_coreBEnd();
-        uint32_t *coreS1OuterEnd = tilingDataMla_.increFlashAttentionCoreParams.get_coreS1OuterEnd();
-        uint32_t *coreS2End = tilingDataMla_.increFlashAttentionCoreParams.get_coreS2End();
-        uint32_t *tndFDCoreBArr = tilingDataMla_.tndSplitCoreParams.get_tndFDCoreBArr();
-        uint32_t *tndFDCoreS1Arr = tilingDataMla_.tndSplitCoreParams.get_tndFDCoreS1Arr();
-        uint32_t *tndFDCoreKVSplitArr = tilingDataMla_.tndSplitCoreParams.get_tndFDCoreKVSplitArr();
-        uint32_t *tndFDCoreStartKVSplitNum = tilingDataMla_.tndSplitCoreParams.get_tndFDCoreStartKVSplitNum();
-        tndFDCoreStartKVSplitNum[0] = 0;
-        bool needUpdate = false;
+    // 启动分核
+    uint64_t accumS2Length = 0;       // 当前累积的权重
+    uint32_t currCoreIdx = 0;
+    uint32_t *coreBEnd = tilingDataMla_.increFlashAttentionCoreParams.get_coreBEnd();
+    uint32_t *coreS1OuterEnd = tilingDataMla_.increFlashAttentionCoreParams.get_coreS1OuterEnd();
+    uint32_t *coreS2End = tilingDataMla_.increFlashAttentionCoreParams.get_coreS2End();
+    uint32_t *balanceFDCoreBArr = tilingDataMla_.tndSplitCoreParams.get_balanceFDCoreBArr();
+    uint32_t *balanceFDCoreS1Arr = tilingDataMla_.tndSplitCoreParams.get_balanceFDCoreS1Arr();
+    uint32_t *balanceFDCoreKVSplitArr = tilingDataMla_.tndSplitCoreParams.get_balanceFDCoreKVSplitArr();
+    uint32_t *balanceFDCoreStartKVSplitNum = tilingDataMla_.tndSplitCoreParams.get_balanceFDCoreStartKVSplitNum();
+    balanceFDCoreStartKVSplitNum[0] = 0;
+    bool needUpdate = false;
 
         OPS_LOG_I(context_->opName, "totalS2Length:%lu, avgS2Length:%lu, coreNum_:%u\n", totalS2Length, avgS2Length, coreNum_);
 
@@ -1588,9 +1626,9 @@ ge::graphStatus IFATiling::Split()
                             currCoreIdx += 1;
                             if (s2Idx < s2OuterNum[bIdx] - 1) {    // 只有切到S2的中间位置，才涉及规约，将currKvSplitPart加1
                                 currKvSplitPart += 1;
-                                tndFDCoreStartKVSplitNum[currCoreIdx] = currKvSplitPart - 1;
+                                balanceFDCoreStartKVSplitNum[currCoreIdx] = currKvSplitPart - 1;
                             } else {
-                                tndFDCoreStartKVSplitNum[currCoreIdx] = 0;
+                                balanceFDCoreStartKVSplitNum[currCoreIdx] = 0;
                              }
                             needUpdate = false;
                         } else {
@@ -1601,9 +1639,9 @@ ge::graphStatus IFATiling::Split()
                     maxKvSplitPart_ = std::max(maxKvSplitPart_, currKvSplitPart);
                     if (currKvSplitPart > 1) {
                         // S2被切过了，需要规约，记录[B,N,S1]三根轴的idx和切分份数，用于规约
-                        tndFDCoreBArr[tndFDCoreArrLen] = bIdx;
-                        tndFDCoreS1Arr[tndFDCoreArrLen] = s1OuterIdx;
-                        tndFDCoreKVSplitArr[tndFDCoreArrLen] = currKvSplitPart;
+                        balanceFDCoreBArr[tndFDCoreArrLen] = bIdx;
+                        balanceFDCoreS1Arr[tndFDCoreArrLen] = s1OuterIdx;
+                        balanceFDCoreKVSplitArr[tndFDCoreArrLen] = currKvSplitPart;
                         tndFDCoreArrLen += 1;
                     }
                 }
@@ -1620,23 +1658,25 @@ ge::graphStatus IFATiling::Split()
 
         usedCoreNum_ = currCoreIdx;
         tilingDataMla_.tndSplitCoreParams.set_tndFDCoreArrLen(tndFDCoreArrLen);
-        OPS_LOG_I(context_->opName, "usedCoreNum_:%u\n", usedCoreNum_);
-        OPS_LOG_I(context_->opName, "tndFDCoreArrLen:%u\n", tndFDCoreArrLen);
-        OPS_LOG_I(context_->opName, "maxKvSplitPart_:%u\n", maxKvSplitPart_);
-        OPS_LOG_I(context_->opName, "avgS2Length:%lu\n", avgS2Length);
-        OPS_LOG_I(context_->opName, "sInnerSize_:%u\n", sInnerSize_);
+        OPS_LOG_I(context_->opName, "usedCoreNum_:%u", usedCoreNum_);
+        OPS_LOG_I(context_->opName, "tndFDCoreArrLen:%u", tndFDCoreArrLen);
+        OPS_LOG_I(context_->opName, "maxKvSplitPart_:%u", maxKvSplitPart_);
+        OPS_LOG_I(context_->opName, "avgS2Length:%lu", avgS2Length);
+        OPS_LOG_I(context_->opName, "sInnerSize_:%u", sInnerSize_);
 
-        if (IsFlashDecode(coreNum_, perfMode_)) {
-            splitKVFlag_ = true;
-            kvSplit_++;
-            kvSplitPart_ = maxKvSplitPart_;
-        }
-
-        // 这里后续可以加个check
-        return ge::GRAPH_SUCCESS;
+    if (IsFlashDecode(coreNum_, perfMode_)) {
+        splitKVFlag_ = true;
+        kvSplit_++;
+        kvSplitPart_ = maxKvSplitPart_;
     }
+
+    // 这里后续可以加个check
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus IFATiling::SplitUnbalanced() {
     if (amlaMode_ == IfaAmlaMode::AMLA_3BUF) {
-        gMax_ = 512;  // 3BUF模式下，gMax_为512
+        gMax_ = 512;  // 3buf场景下切512
     }
     if (ropeFlag_) {
         if (inputLayout_ == IfaLayout::BSH_BSND) {
@@ -1992,7 +2032,7 @@ bool IFATiling::CalcUbBmm()
 {
     uint32_t cubeMSize = nNumOfQInOneGroup_ * qSeqSize_;
     if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM_MLA) {
-        uint32_t maxMSize = (inputLayout_ == IfaLayout::TND) ? FIA_TND_SG_BASIC_SIZE : gMax_;
+        uint32_t maxMSize = (inputLayout_ == IfaLayout::TND) ? FIA_BALANCE_SG_BASIC_SIZE : gMax_;
         if (cubeMSize > maxMSize) {
             cubeMSize = maxMSize;
         }
@@ -2116,21 +2156,9 @@ ge::graphStatus IFATiling::CalcWorkSpace()
             workspaceSize_ += preLoadNum * (size_t)((float)(actCoreNum * dealBN2Num_ * nNumOfQInOneGroup_ * 32)); // SoftmaxSumGm
         }
     }
-    if (splitKVFlag_) {
-        uint32_t accumOutSize = 0;
-        uint32_t logSumExpSize = 0;
-        if (inputLayout_ == IfaLayout::TND) {
-            accumOutSize = actCoreNum * 2 * numKvHeads_ * FIA_TND_SG_BASIC_SIZE * headDimAlign_;  // 每个核可能有头规约和尾规约，一共两份规约信息
-            logSumExpSize = 2 * actCoreNum * 2 * numKvHeads_ * FIA_TND_SG_BASIC_SIZE * (BYTE_BLOCK / blockTypeSize_);  // log和sum的存储空间一致，共需要2份内存
-        } else {
-            accumOutSize = batchSizeQ_ * numHeads_ * kvSplitPart_ * headDimAlign_;
-            logSumExpSize = 2 * batchSizeQ_ * numHeads_ * kvSplitPart_ * (BYTE_BLOCK / blockTypeSize_);
-        }
-        workspaceSize_ += (accumOutSize + logSumExpSize) * blockTypeSize_;
-        if (socVersion_ == IfaSocVersion::SOC_ASCEND_310P) {
-            workspaceSize_ += static_cast<size_t>(actCoreNum) * 32; // 每个核SyncAll软同步需要32Byte记录状态
-        }
-    }
+
+    CalcFDWorkSpace(actCoreNum);
+
     if (pageAttentionFlag_) {
         workspaceSize_ += actCoreNum * mmPACallBackDataSize * 2; // bmm1 bmm2 2份
     }
@@ -2153,6 +2181,67 @@ ge::graphStatus IFATiling::CalcWorkSpace()
         context_->workSpaces[0] = workspaceSize_;
     }
     return ge::GRAPH_SUCCESS;
+}
+
+void IFATiling::CalcFDWorkSpace(const uint32_t actCoreNum) {
+    if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM_MLA) {
+        MLACalcFDWorkSpace(actCoreNum);
+    } else {
+        NormalCalcFDWorkSpace(actCoreNum);
+    }
+}
+
+void IFATiling::NormalCalcFDWorkSpace(const uint32_t actCoreNum) {
+    if (splitKVFlag_) {
+        uint32_t accumOutSize = 0;
+        uint32_t logSumExpSize = 0;
+        uint32_t FDParamNums = balanceModeFlag_ ? CalcBalanceFDParamNums(actCoreNum) : CalcUnbalanceFDParamNums();
+        accumOutSize = FDParamNums * headDimAlign_;
+        logSumExpSize = 2 * FDParamNums * (BYTE_BLOCK / blockTypeSize_);  // log和sum的存储空间一致，共需要2份内存
+        workspaceSize_ += (accumOutSize + logSumExpSize) * blockTypeSize_;
+        if (socVersion_ == IfaSocVersion::SOC_ASCEND_310P) {
+            workspaceSize_ += static_cast<size_t>(actCoreNum) * 32; // 每个核SyncAll软同步需要32Byte记录状态
+        }
+    }
+}
+
+void IFATiling::MLACalcFDWorkSpace(const uint32_t actCoreNum) {
+    uint32_t accumOutSize = 0;
+    uint32_t logSumExpSize = 0;
+    
+    // BALANCE
+    uint32_t FDParamNumsBalance = CalcBalanceFDParamNums(actCoreNum);
+    uint32_t accumOutSizeBalance = FDParamNumsBalance * headDimAlign_;
+    uint32_t logSumExpSizeBalance = 2 * FDParamNumsBalance * (BYTE_BLOCK / blockTypeSize_);
+
+    // UNBALANCE
+    uint32_t FDParamNumsUnbalance = CalcUnbalanceFDParamNums();
+    uint32_t accumOutSizeUnbalance = FDParamNumsUnbalance * headDimAlign_;
+    uint32_t logSumExpSizeUnbalance = 2 * FDParamNumsUnbalance * (BYTE_BLOCK / blockTypeSize_);
+
+    if (isWorkspace_) {  // tiling下沉场景，无法通过actual_seq_kv判断走哪种分核，针对不同layout采取不同workspace分配策略
+        if (inputLayout_ == IfaLayout::TND) {
+            accumOutSize = accumOutSizeBalance;
+            logSumExpSize = logSumExpSizeBalance;
+        } else if (inputLayout_ == IfaLayout::BSH_BSND) {
+            accumOutSize = std::max(accumOutSizeBalance, accumOutSizeUnbalance);
+            logSumExpSize = std::max(logSumExpSizeBalance, logSumExpSizeUnbalance);
+        } else {
+            accumOutSize = accumOutSizeUnbalance;
+            logSumExpSize = logSumExpSizeUnbalance;
+        }
+        workspaceSize_ += (accumOutSize + logSumExpSize) * blockTypeSize_;
+    } else {
+        NormalCalcFDWorkSpace(actCoreNum);
+    }
+}
+
+uint32_t IFATiling::CalcBalanceFDParamNums(const uint32_t actCoreNum) {
+    return actCoreNum * 2 * numKvHeads_ * FIA_BALANCE_SG_BASIC_SIZE;  // 每个核可能有头规约和尾规约，一共两份规约信息
+}
+
+uint32_t IFATiling::CalcUnbalanceFDParamNums() {
+    return batchSizeQ_ * numHeads_ * kvSplitPart_;
 }
 
 ge::graphStatus IFATiling::FillTiling()
@@ -2453,9 +2542,9 @@ void IFATiling::FillTilingSplitKVMla()
         sInnerLoopSize_ = Align(sInnerLoopSize_, 2U);
     }
     tilingDataMla_.splitKVParams.set_sInnerLoopSize(sInnerLoopSize_);
-    if (inputLayout_ == IfaLayout::TND) {
-        tilingDataMla_.splitKVParams.set_accumOutSize(aicNum_ * 2 * numKvHeads_ * FIA_TND_SG_BASIC_SIZE * headDimAlign_);   // 每个核可能有头规约和尾规约，一共两份规约信息
-        tilingDataMla_.splitKVParams.set_logSumExpSize(2 * aicNum_ * 2 * numKvHeads_ * FIA_TND_SG_BASIC_SIZE *  // 每个核可能有头规约和尾规约，一共两份规约信息;sum + max
+    if (balanceModeFlag_) {
+        tilingDataMla_.splitKVParams.set_accumOutSize(aicNum_ * 2 * numKvHeads_ * FIA_BALANCE_SG_BASIC_SIZE * headDimAlign_);   // 每个核可能有头规约和尾规约，一共两份规约信息
+        tilingDataMla_.splitKVParams.set_logSumExpSize(2 * aicNum_ * 2 * numKvHeads_ * FIA_BALANCE_SG_BASIC_SIZE *  // 每个核可能有头规约和尾规约，一共两份规约信息;sum + max
                                                     (BYTE_BLOCK / blockTypeSize_));
     } else {
         tilingDataMla_.splitKVParams.set_accumOutSize(batchSizeQ_ * numHeads_ * kvSplitPart_ * headDimAlign_);
@@ -2535,6 +2624,7 @@ ge::graphStatus IFATiling::GenTilingKey()
     uint64_t modeVal = sysPrefixFlag_ ? 2 : 1;
     uint8_t kvLayoutVal = 0;
     uint8_t amlaMode = 0;
+    uint8_t balanceMode = static_cast<uint8_t>(balanceModeFlag_);
 
     if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM_MLA) {
         switch (inputKvLayout_) {
@@ -2628,10 +2718,10 @@ ge::graphStatus IFATiling::GenTilingKey()
         modeVal * IFA_TILINGKEYOFFSET + (static_cast<uint64_t>(perfMode_)) * IFA_PERF_MODE_TILINGKEYOFFSET;
     if (antiquantMode_ == PER_TOKEN_MODE || antiquantMode_ == PER_CHANNEL_MODE){
         context_->tilingKey = baseOffset + IFA_GET_TILINGKEY(layoutVal, inputQVal, inputKvVal, outputVal, originVal,
-                                                            (paVal + splitKvVal + antiquantModeVal), 0, kvLayoutVal, amlaMode);
+                                                            (paVal + splitKvVal + antiquantModeVal), 0, kvLayoutVal, amlaMode, balanceMode);
     } else {
         context_->tilingKey = baseOffset + IFA_GET_TILINGKEY(layoutVal, inputQVal, inputKvVal, outputVal, originVal,
-                                                            (paVal + splitKvVal), antiquantMode_, kvLayoutVal, amlaMode);
+                                                            (paVal + splitKvVal), antiquantMode_, kvLayoutVal, amlaMode, balanceMode);
     }
 
     OPS_LOG_I(context_->opName, "IFA tilingKey: %lu.", context_->tilingKey);
@@ -2648,7 +2738,7 @@ ge::graphStatus IFATiling::CalcBlockDim()
     if (socVersion_ == IfaSocVersion::SOC_ASCEND_310P) {
         aivNum = aicNum;
     } else {
-        if (!splitKVFlag_) {
+        if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM_MLA || !splitKVFlag_) {
             if (perfMode_ == IfaPerfMode::C1_V1) { // 2:bn数不超过vector core一半时，CV开启CV 1:1
                 aivNum = usedCoreNum_;             // CV 1:1时,GetTaskRation()的结果为1,所以aivNum与aicNum相等
                 aicNum = aivNum;

@@ -74,10 +74,10 @@ REGISTER_TILING_DATA_CLASS(IncreFlashAttentionSplitKVParamsMlaOp, IncreFlashAtte
 BEGIN_TILING_DATA_DEF(IncreFlashAttentionTNDSplitCoreParamsMla) // TND flashDecode相关
 TILING_DATA_FIELD_DEF(uint32_t, tndFDCoreArrLen);
 TILING_DATA_FIELD_DEF(uint32_t, reserve);
-TILING_DATA_FIELD_DEF_ARR(uint32_t, MAX_AIC_CORE_NUM, tndFDCoreBArr);  // Bidx
-TILING_DATA_FIELD_DEF_ARR(uint32_t, MAX_AIC_CORE_NUM, tndFDCoreS1Arr); // s1Idx  BS1 考虑和轴，删掉一个数组
-TILING_DATA_FIELD_DEF_ARR(uint32_t, MAX_AIC_CORE_NUM, tndFDCoreKVSplitArr); // 规约任务对应的切分份数
-TILING_DATA_FIELD_DEF_ARR(uint32_t, MAX_AIC_CORE_NUM, tndFDCoreStartKVSplitNum); // 当前核的第一个块对应的S2外切索引
+TILING_DATA_FIELD_DEF_ARR(uint32_t, MAX_AIC_CORE_NUM, balanceFDCoreBArr);  // Bidx
+TILING_DATA_FIELD_DEF_ARR(uint32_t, MAX_AIC_CORE_NUM, balanceFDCoreS1Arr); // s1Idx  BS1 考虑和轴，删掉一个数组
+TILING_DATA_FIELD_DEF_ARR(uint32_t, MAX_AIC_CORE_NUM, balanceFDCoreKVSplitArr); // 规约任务对应的切分份数
+TILING_DATA_FIELD_DEF_ARR(uint32_t, MAX_AIC_CORE_NUM, balanceFDCoreStartKVSplitNum); // 当前核的第一个块对应的S2外切索引
 END_TILING_DATA_DEF
 REGISTER_TILING_DATA_CLASS(IncreFlashAttentionTNDSplitCoreParamsMlaOp, IncreFlashAttentionTNDSplitCoreParamsMla)
 
