@@ -1517,11 +1517,13 @@ ge::graphStatus IFATiling::Split()
         const int64_t *actual_seq_q_tnd = context_->actualSeqLengthsQ.tensor->GetData<int64_t>();
         const int64_t *actual_seq_kv = context_->actualSeqLengths.tensor->GetData<int64_t>();
         std::vector<int64_t> actual_seq_q(bSize);
+        int64_t maxActualseqkv = actual_seq_kv[0];
         actual_seq_q[0] = actual_seq_q_tnd[0];
         for (int b = 1; b < (int)bSize; b++) {
             actual_seq_q[b] = actual_seq_q_tnd[b] - actual_seq_q_tnd[b - 1];
+            maxActualseqkv = std::max(maxActualseqkv, actual_seq_kv[b]);
         }
-
+    
         OPS_LOG_I(context_->opName, "bSize:%u, gSize:%u, n2Size:%u, souter:%u\n", bSize, gSize, n2Size, souter);
 
         // 分核主流程
@@ -1529,8 +1531,14 @@ ge::graphStatus IFATiling::Split()
         uint32_t lastValidBIdx = 0;
         for (uint32_t bIdx=0; bIdx<bSize; bIdx++) {
             uint32_t s1 = actual_seq_q[bIdx];
-            s2OuterNum[bIdx] = (actual_seq_kv[bIdx] + s2BasicSize - 1) / s2BasicSize;       // 线段长度
-            s1OuterNum[bIdx] = (s1 + (souter - 1)) / souter;                                // s1总共切多少分，即线段个数
+            if (maxActualseqkv <= 0) {    //kv actseq全为0
+                s1OuterNum[bIdx] = 1;     //kv actseq全为0时，s1不切
+                s2OuterNum[bIdx] = 1;     //kv actseq全为0时，每个batch s2份数强制为1
+            } else {
+                s1OuterNum[bIdx] = (s1 + (souter - 1)) / souter;                                // s1总共切多少分，即线段个数
+                s2OuterNum[bIdx] = (actual_seq_kv[bIdx] + s2BasicSize - 1) / s2BasicSize;       // 线段长度
+            }
+            
             uint32_t bTotalS2Length = s1OuterNum[bIdx] * s2OuterNum[bIdx] * n2Size;         // 线段个数*线段长度*N2=当前batch线段总长度
 
             totalS2Length += bTotalS2Length;                                 // 更新一次总长度

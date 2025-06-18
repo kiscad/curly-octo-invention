@@ -661,58 +661,42 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::InitActualSeqLe
 template <typename IFAT>
 __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::InitAllZeroOutput(uint32_t bIdx, uint32_t n2Idx)
 {
-    if (outputLayout == LAYOUT::NTD) {
-        uint32_t tSize = actualSeqLengthsGmQ.GetValue(batchSize - 1);
-        uint32_t tBase = bIdx == 0 ? 0 : actualSeqLengthsGmQ.GetValue(bIdx - 1);
-        uint32_t s1Count = actS1Size;
-        for (int gIdx = 0; gIdx < gSize; gIdx++) {
-            for (int s1Idx = 0; s1Idx < s1Count; s1Idx++) {
-                uint64_t attenOutOffset = n2Idx * gSize * tSize * headDim + gIdx * tSize * headDim + // N2轴、G轴的偏移
-                                        tBase * headDim + s1Idx * headDim;                           // B轴、S1轴的偏移
-                matmul::InitOutput<OUT_T>(attentionOutGm[attenOutOffset], headDim, 0);
-            }
-        }
-    }
-    if (outputLayout == LAYOUT::NBSD) {
-        if constexpr (LAYOUT_T == LAYOUT::BNSD) {
-            for (int gIdx = 0; gIdx < gSize; gIdx++) {
-                uint64_t attenOutOffset = n2Idx * gSize * batchSize * qSeqSize * headDim +  // N2轴的偏移
-                                    gIdx * batchSize * qSeqSize * headDim + bIdx * qSeqSize * headDim; // G轴、B轴的偏移
-                matmul::InitOutput<OUT_T>(attentionOutGm[attenOutOffset], qSeqSize * headDim, 0);
-            }
-        }
-        else {
-            uint32_t tSize = batchSize * qSeqSize;
-            uint32_t tBase = bIdx * qSeqSize;
-            uint64_t attenOutOffset = n2Idx * batchSize * qSeqSize * gSize * headDim +
-                                    bIdx * qSeqSize * gSize * headDim;
-            matmul::InitOutput<OUT_T>(attentionOutGm[attenOutOffset], gSize * qSeqSize * headDim, 0);
-        }
-    }
     if (outputLayout == LAYOUT::TND) {
         uint32_t tSize = actualSeqLengthsGmQ.GetValue(batchSize - 1);
         uint32_t tBase = bIdx == 0 ? 0 : actualSeqLengthsGmQ.GetValue(bIdx - 1);
         uint32_t s1Count = actS1Size;
+
+        for (int s1Idx = 0; s1Idx < s1Count; s1Idx++) {
+            uint64_t attenOutOffset = (tBase + s1Idx) * kvHeadNum * gSize * headDim +       //T轴、s1轴偏移
+                                      n2Idx * gSize * headDim;                     //N2轴偏移
+            matmul::InitOutput<OUT_T>(attentionOutGm[attenOutOffset], gSize * headDim, 0);
+        }
+    } else if (outputLayout == LAYOUT::NTD) {
+        uint32_t tSize = actualSeqLengthsGmQ.GetValue(batchSize - 1);
+        uint32_t tBase = bIdx == 0 ? 0 : actualSeqLengthsGmQ.GetValue(bIdx - 1);
+        uint32_t s1Count = actS1Size;
+
         for (int gIdx = 0; gIdx < gSize; gIdx++) {
-            for (int s1Idx = 0; s1Idx < s1Count; s1Idx++) {
-                uint64_t attenOutOffset = n2Idx * gSize * tSize * headDim + tBase * gSize * headDim + // N2轴、B轴的偏移
-                                        gIdx * headDim + s1Idx * headDim;            // G轴、S1轴的偏移
-                matmul::InitOutput<OUT_T>(attentionOutGm[attenOutOffset], headDim, 0);
-            }
+            uint64_t attenOutOffset = n2Idx * gSize * tSize * headDim + gIdx * tSize * headDim +    //N2轴偏移，G轴偏移
+                                      tBase * headDim;
+            matmul::InitOutput<OUT_T>(attentionOutGm[attenOutOffset], s1Count * headDim, 0);
         }
-    }
-    if (outputLayout == LAYOUT::BNSD || outputLayout == LAYOUT::BSND || outputLayout == LAYOUT::BSH) {
-        uint64_t copySize = qSeqSize * gSize * headDim;
-        uint64_t outputOffset = 0;
-        if constexpr (LAYOUT_T == LAYOUT::BNSD) {
-            outputOffset = bIdx * qHeadNum * qSeqSize * headDim + n2Idx * gSize * qSeqSize * headDim + 
-                        gIdx * gSizeSub * qSeqSize * headDim;
+    } else if (outputLayout == LAYOUT::BNSD) {
+        uint64_t attenOutOffset = bIdx *kvHeadNum * gSize * qSeqSize * headDim +           //B轴偏移
+                                  n2Idx * gSize * qSeqSize * headDim;     //N2轴偏移
+        matmul::InitOutput<OUT_T>(attentionOutGm[attenOutOffset], gSize * qSeqSize * headDim, 0);
+    } else if (outputLayout == LAYOUT::BSND || outputLayout == LAYOUT::BSH) {
+        for (int s1Idx = 0; s1Idx < qSeqSize; s1Idx++) {
+            uint64_t attenOutOffset = bIdx * qSeqSize * kvHeadNum * gSize * headDim + s1Idx * kvHeadNum * gSize * headDim +     //B轴、S1轴偏移
+                                      n2Idx * gSize * headDim;    //N2轴偏移
+            matmul::InitOutput<OUT_T>(attentionOutGm[attenOutOffset], gSize * headDim, 0);
         }
-        if constexpr (LAYOUT_T == LAYOUT::BSND || LAYOUT_T == LAYOUT::BSH) {
-            outputOffset = bIdx * qSeqSize * qHeadNum * headDim + s1Idx * s1SizeSub * qHeadNum * headDim + 
-                        n2Idx * gSize * headDim;
+    } else if (outputLayout == LAYOUT::NBSD) {
+        for (int gIdx = 0; gIdx < gSize; gIdx++) {
+            uint64_t attenOutOffset = n2Idx * gSize * batchSize * qSeqSize * headDim +        //N2轴偏移
+                                      gIdx * batchSize * qSeqSize * headDim + bIdx * qSeqSize * headDim; //G轴、B轴偏移
+            matmul::InitOutput<OUT_T>(attentionOutGm[attenOutOffset], qSeqSize * headDim, 0);
         }
-        matmul::InitOutput<OUT_T>(attentionOutGm[outputOffset], copySize, 0);
     }
 }
 
@@ -973,19 +957,6 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::Init(
         matmulService.InitPageAttentionInfo(blockTableGm, kvCacheBlockSize, maxBlockNumPerBatch);
         if constexpr (AMLA != AMLAMODE::NORMAL) {
             matmulService.InitNUpdateGlobalTensor(nUpdateGm);
-        }
-    }
-    if constexpr (LAYOUT_T == LAYOUT::TND) {
-        if ((aiCoreIdx == (usedCoreNum - 1)) && (bEnd < (batchSize - 1))) {
-            for (int bIdx = bEnd; bIdx < batchSize; bIdx++) {
-                GetActualSeqLen(bIdx);
-                if ((curActualSeqLen != 0) && (actS1Size != 0)) {
-                    continue;
-                }
-                for (int n2Idx = 0; n2Idx <= n2EndPrev; n2Idx++) {
-                    DealActSeqLenIsZero(bIdx, n2Idx);
-                }
-            }
         }
     }
 }
