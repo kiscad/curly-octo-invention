@@ -89,7 +89,7 @@
 
   - value（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入V，数据类型支持 BFLOAT16，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
 
-  - dy（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入dY，数据类型支持、 BFLOAT16，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
+  - dy（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入dY，数据类型支持 BFLOAT16，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
 
   - pseShiftOptional（aclTensor\*，计算输入）：公式中的输入pse, 必须为nullptr。
 
