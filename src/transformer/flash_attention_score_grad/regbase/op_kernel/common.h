@@ -31,13 +31,11 @@ namespace commondef {
 // 是否开启自主管理L1
 #define IS_TSCM_REUSE(HEAD_DIM_ALIGN, T1, IS_DETER)                                                                              \
     (((!IS_DETER && HEAD_DIM_ALIGN <= (uint32_t)DTemplateType::Aligned256) ||                                           \
-     (IS_DETER && HEAD_DIM_ALIGN <= (uint32_t)DTemplateType::Aligned192)) && (!IsSameType<T1, float>::value) &&                     \
-     (!(IsSameType<T1, float8_e5m2_t>::value || IsSameType<T1, float8_e4m3_t>::value)))
+     (IS_DETER && HEAD_DIM_ALIGN <= (uint32_t)DTemplateType::Aligned192)) && (!IsSameType<T1, float>::value))
 // 是否开启L1 preload，限制条件为D <= 192，非BN2模板，非确定性计算，非TND
 #define IS_TSCM_PRELOAD(HEAD_DIM_ALIGN, T1, SPLIT_AXIS, IS_DETER, IS_TND)                                              \
     (((HEAD_DIM_ALIGN) <= (uint32_t)DTemplateType::Aligned192) && (((SPLIT_AXIS) == 0) || ((SPLIT_AXIS) == 5)) && ((IS_DETER) == 0) &&    \
-     (!IsSameType<T1, float>::value) && (IS_TND == 0) &&                                                               \
-     (!(IsSameType<T1, float8_e5m2_t>::value || IsSameType<T1, float8_e4m3_t>::value)))
+     (!IsSameType<T1, float>::value) && (IS_TND == 0))
 // 计算所需要的L0C空间大小
 #define GET_SHARED_C1_BUFFER_SZIE(CUBE_BASEM, CUBE_BASEN, HEAD_DIM_ALIGN)                                              \
     ((CUBE_BASEN) > (HEAD_DIM_ALIGN)                                                                                   \
@@ -191,8 +189,18 @@ struct FagConstInfo {
     int64_t mm2Kb;
 };
 
+// fp8反量化因子
+struct QuantScaleInfo {
+	float deqScaleQValue = 1.0f;
+	float deqScaleKValue = 1.0f;
+	float deqScaleVValue = 1.0f;
+	float deqScaleDyValue = 1.0f;
+	float deqScaleOValue = 1.0f;
+};
+
 struct FagRunInfo {
     RunInfo commonRunInfo{0};
+	QuantScaleInfo quantScaleInfo;
     int64_t s2oIdx;
     int64_t s2CvBegin;
     int64_t s2CvEnd;

@@ -172,14 +172,10 @@ public:
     constexpr static MatmulConfig MM1_CFG_SAMEAB =
         GetMm1Cfg<T1>(IS_ATTEN_MASK, IS_PSE, IS_DROP, HAS_TAIL, CUBE_BASEM, CUBE_BASEN, HEAD_DIM_ALIGN, IS_TSCM_REUSE,
                       IS_L0DB, IS_L0C_REUSE, SHARED_C1_BUFFER_SZIE, MM1_MAX_BASE_RATIO);
-    constexpr static MatmulConfig MM2_CFG_SAMEB = IS_FP8_INPUT ? 
-        GetMm2Cfg<T1>(IS_ATTEN_MASK, IS_PSE, IS_DROP, HAS_TAIL, CUBE_BASEM / CV_CORE_RATIO, CUBE_BASEN, HEAD_DIM_ALIGN, IS_TSCM_REUSE,
-                      IS_L0DB, IS_L0C_REUSE, SHARED_C1_BUFFER_SZIE, MM2_MAX_BASE_RATIO) :
+    constexpr static MatmulConfig MM2_CFG_SAMEB =
         GetMm2Cfg<T1>(IS_ATTEN_MASK, IS_PSE, IS_DROP, HAS_TAIL, CUBE_BASEM, CUBE_BASEN, HEAD_DIM_ALIGN, IS_TSCM_REUSE,
                       IS_L0DB, IS_L0C_REUSE, SHARED_C1_BUFFER_SZIE, MM2_MAX_BASE_RATIO);
-    constexpr static MatmulConfig MM3_CFG_SAMEB = IS_FP8_INPUT ? 
-        GetMm3Cfg<T1>(IS_ATTEN_MASK, IS_PSE, IS_DROP, HAS_TAIL, CUBE_BASEM / CV_CORE_RATIO, CUBE_BASEN, HEAD_DIM_ALIGN, IS_TSCM_REUSE,
-                      IS_L0DB, IS_L0C_REUSE, SHARED_C1_BUFFER_SZIE, MM3_MAX_BASE_RATIO) :
+    constexpr static MatmulConfig MM3_CFG_SAMEB =
         GetMm3Cfg<T1>(IS_ATTEN_MASK, IS_PSE, IS_DROP, HAS_TAIL, CUBE_BASEM, CUBE_BASEN, HEAD_DIM_ALIGN, IS_TSCM_REUSE,
                       IS_L0DB, IS_L0C_REUSE, SHARED_C1_BUFFER_SZIE, MM3_MAX_BASE_RATIO);
     constexpr static uint32_t L0C_BUF_NUM = GET_L0C_BUF_NUM(CUBE_BASEM, CUBE_BASEN, HEAD_DIM_ALIGN);
@@ -188,9 +184,9 @@ public:
     using bType1 = MatmulType<TPosition::GM, CubeFormat::ND, T1, true, LayoutMode::NONE, true>;
     using cType1 = MatmulType<TPosition::VECCALC, CubeFormat::ND, T2>;
     using biasType1 = MatmulType<TPosition::GM, CubeFormat::ND, float>;
-    using aType2 = MatmulType<TPosition::TSCM, CubeFormat::NZ, T1, true, LayoutMode::NONE, !IS_FP8_INPUT, TPosition::VECOUT>;
+    using aType2 = MatmulType<TPosition::TSCM, CubeFormat::NZ, T1, true, LayoutMode::NONE, true, TPosition::VECOUT>;
     using bType2 = MatmulType<TPosition::GM, CubeFormat::ND, T1, true, LayoutMode::NONE, true>;
-    using bType3 = MatmulType<TPosition::GM, CubeFormat::ND, T1, true, LayoutMode::NONE, !IS_FP8_INPUT>;
+    using bType3 = MatmulType<TPosition::GM, CubeFormat::ND, T1, true, LayoutMode::NONE, true>;
     using cType2 = MatmulType<TPosition::GM, CubeFormat::ND, float>;
     using biasType2 = MatmulType<TPosition::GM, CubeFormat::ND, float>;
     constexpr static auto MM1_TILING_CFG_SAMEAB = GetMatmulApiTiling<aType1, bType1, cType1, biasType1>(MM1_CFG_SAMEAB);
@@ -224,7 +220,7 @@ protected:
     TQueBind<TPosition::VECIN, TPosition::VECOUT, 1> deterInOutQue;
     TBuf<> deterOffsetBuf;
     TBuf<> vselrIndexesBuf;
-    TBuf<> dsAmaxBuf;
+    TQue<QuePosition::VECOUT, 1> dsAmaxOutQue;
     __gm__ uint8_t *prefixNAddr;
     __gm__ uint8_t *actualSeqQlenAddr;
     __gm__ uint8_t *actualSeqKvlenAddr;
@@ -252,6 +248,7 @@ protected:
     // output
     GlobalTensor<float> dqWorkSpaceGm, dkWorkSpaceGm, dvWorkSpaceGm;
     GlobalTensor<uint8_t> dropMaskWorkspaceGm;
+	GlobalTensor<float> dsAmaxWorkSpaceGm;
     GlobalTensor<T1> dkGm, dvGm;
     GlobalTensor<float> deterGm;
     GlobalTensor<int64_t> deterOffsetGm;
@@ -358,6 +355,9 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
             deterGm.SetGlobalBuffer((__gm__ float *)workspace + tilingData->postTilingData.deterGmOffset / sizeof(T2));
             deterOffsetGm.SetGlobalBuffer((__gm__ int64_t *)workspace + tilingData->postTilingData.deterWorkSpaceOffset / sizeof(int64_t));
         }
+		if constexpr (IS_FP8_INPUT) {
+			dsAmaxWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace + tilingData->postTilingData.vScaleDsWorkSpaceOffset / sizeof(T2));
+		}
     } else {
         // input type fp32, dq dk dv write to output gm directly
         dqWorkSpaceGm.SetGlobalBuffer((__gm__ T1 *)dq);
@@ -413,7 +413,7 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
         for (int i = 0; i < VECTOR_BASEN; i++) {
             selrIndexesTensor.SetValue(i, i * 2);
         }
-        pipe->InitBuffer(dsAmaxBuf, VREG_SIZE / 2);
+        pipe->InitBuffer(dsAmaxOutQue, 1, VREG_SIZE / 2);
     }
     if constexpr (!IS_FP32_INPUT) {
         pipe->InitBuffer(dSOutQue, 1, VECTOR_BASEM * VREG_SIZE + VREG_SIZE);
@@ -759,6 +759,15 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
         lastBdimIdx = runInfo.commonRunInfo.boIdx;
         lastN2dimIdx = runInfo.commonRunInfo.n2oIdx;
     }
+	if constexpr (IS_FP8_INPUT) {
+		int64_t deqScaleQGmOffset = GetDeqScaleQOffset(runInfo);
+		int64_t deqScaleKGmOffset = GetDeqScaleKOffset(runInfo);
+		runInfo.quantScaleInfo.deqScaleQValue = deqScaleQGm.GetValue(deqScaleQGmOffset);
+		runInfo.quantScaleInfo.deqScaleKValue = deqScaleKGm.GetValue(deqScaleKGmOffset);
+		runInfo.quantScaleInfo.deqScaleVValue = deqScaleVGm.GetValue(deqScaleKGmOffset);
+		runInfo.quantScaleInfo.deqScaleDyValue = deqScaleDyGm.GetValue(deqScaleQGmOffset);
+		runInfo.quantScaleInfo.deqScaleOValue = deqScaleOGm.GetValue(deqScaleQGmOffset);
+	}
 }
 
 FAG_FUNCTION_TEMPLATE
@@ -1310,19 +1319,13 @@ FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>
         return;
     }
     LocalTensor<T2> softmaxGradResTensor = softmaxGradResBuf.Get<T2>();
-    float deqScaleDyValue = 0.0;
-    float deqScaleOValue = 0.0;
-    if constexpr (IS_FP8_INPUT) {
-        int64_t deqScaleDyGmOffset = GetDeqScaleQOffset(runInfo);
-        deqScaleDyValue = deqScaleDyGm.GetValue(deqScaleDyGmOffset);
-        deqScaleOValue = deqScaleOGm.GetValue(deqScaleDyGmOffset);
-    }
     if constexpr (HEAD_DIM_ALIGN <= VECTOR_BASEN) {
         CopyInSoftmaxGrad<T1, T2, VECTOR_BASEM, HEAD_DIM_ALIGN, IS_D_NO_EQUAL>(
             constInfo, runInfo, 0, runInfo.commonRunInfo.halfS1RealSize, runInfo.commonRunInfo.halfS1RealSize,
             attenMaskOrYInQue, pseOrDyInQue, dxGm, yGm);
         CalculateCastSoftmaxGrad<T1, T2, VECTOR_BASEM, HEAD_DIM_ALIGN>(
-            constInfo, runInfo.commonRunInfo.halfS1RealSize, attenMaskOrYInQue, pseOrDyInQue, softmaxGradResTensor, deqScaleOValue, deqScaleDyValue);
+            constInfo, runInfo.commonRunInfo.halfS1RealSize, attenMaskOrYInQue, pseOrDyInQue, softmaxGradResTensor, 
+			runInfo.quantScaleInfo.deqScaleOValue, runInfo.quantScaleInfo.deqScaleDyValue);
     } else {
         uint32_t loopNum = Ceil<uint32_t>(runInfo.commonRunInfo.halfS1RealSize, constInfo.sfmgMaxLoopSize);
         uint32_t loopSize = Ceil<uint32_t>(runInfo.commonRunInfo.halfS1RealSize, loopNum);
@@ -1335,7 +1338,8 @@ FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>
             CopyInSoftmaxGrad<T1, T2, VECTOR_BASEM, HEAD_DIM_ALIGN, IS_D_NO_EQUAL>(constInfo, runInfo, loopIdx, curLoopSize, loopSize,
                                                                     attenMaskOrYInQue, pseOrDyInQue, dxGm, yGm);
             CalculateCastSoftmaxGrad<T1, T2, VECTOR_BASEM, HEAD_DIM_ALIGN>(
-                constInfo, curLoopSize, attenMaskOrYInQue, pseOrDyInQue, softmaxGradResTensor[loopSize * loopIdx], deqScaleOValue, deqScaleDyValue);
+                constInfo, curLoopSize, attenMaskOrYInQue, pseOrDyInQue, softmaxGradResTensor[loopSize * loopIdx], 
+				runInfo.quantScaleInfo.deqScaleOValue, runInfo.quantScaleInfo.deqScaleDyValue);
         }
     }
 }
@@ -1350,17 +1354,8 @@ FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>
     LocalTensor<T2> mm2ResQueInTensor = mm2ResBuf[runInfo.commonRunInfo.taskIdMod2].Get<T2>();
     LocalTensor<T2> mm1ResQueInTensor = mm1ResBuf[runInfo.commonRunInfo.taskIdMod2].Get<T2>();
     if constexpr (IS_FP8_INPUT) {
-        // 获取量化因子
-        int64_t deqScaleQGmOffset = GetDeqScaleQOffset(runInfo);
-        int64_t deqScaleKGmOffset = GetDeqScaleKOffset(runInfo);
-        int64_t deqScaleDyGmOffset = deqScaleQGmOffset;
-        int64_t deqScaleVGmOffset = deqScaleKGmOffset;
-        float deqScaleQValue = deqScaleQGm.GetValue(deqScaleQGmOffset);
-        float deqScaleKValue = deqScaleKGm.GetValue(deqScaleKGmOffset);
-        float deqScaleDyValue = deqScaleDyGm.GetValue(deqScaleDyGmOffset);
-        float deqScaleVValue = deqScaleVGm.GetValue(deqScaleVGmOffset);
-        Muls(mm1ResQueInTensor, mm1ResQueInTensor, deqScaleDyValue * deqScaleVValue, VECTOR_BASEM * VECTOR_BASEN);
-        Muls(mm2ResQueInTensor, mm2ResQueInTensor, deqScaleQValue * deqScaleKValue, VECTOR_BASEM * VECTOR_BASEN);
+        Muls(mm1ResQueInTensor, mm1ResQueInTensor, runInfo.quantScaleInfo.deqScaleDyValue * runInfo.quantScaleInfo.deqScaleVValue, VECTOR_BASEM * VECTOR_BASEN);
+        Muls(mm2ResQueInTensor, mm2ResQueInTensor, runInfo.quantScaleInfo.deqScaleQValue * runInfo.quantScaleInfo.deqScaleKValue, VECTOR_BASEM * VECTOR_BASEN);
     }
     CopyInAttenMask<IS_ATTEN_MASK, VECTOR_BASEM, VECTOR_BASEN>(constInfo, runInfo, attenMaskInfo, attenMaskOrYInQue,
                                                                pseOrDyInQue, attenMaskU8Gm);
@@ -1426,8 +1421,7 @@ FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>
     LocalTensor<uint8_t> selrIndexesTensor;
     float qScaleDs = 1.0;
     if constexpr (IS_FP8_INPUT) {
-        selrIndexesTensor = vselrIndexesBuf.Get<uint8_t>();
-        LocalTensor<float> dsAmaxTensor = dsAmaxBuf.Get<float>();
+        LocalTensor<float> dsAmaxTensor = dsAmaxOutQue.AllocTensor<float>();
         if (runInfo.commonRunInfo.s2RealSize > 64) {
             DsAbsReduceMax<T2, 128>(dsAmaxTensor, mm1ResQueInTensor, runInfo.commonRunInfo.halfS1RealSize, 
                                     runInfo.commonRunInfo.s2RealSize);
@@ -1438,9 +1432,26 @@ FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>
         event_t eventIDVToS = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_S));
         SetFlag<HardEvent::V_S>(eventIDVToS);
         WaitFlag<HardEvent::V_S>(eventIDVToS);
-        float dsAmax = dsAmaxTensor.GetValue(0);
+        float curDsMax = dsAmaxTensor.GetValue(0);
+
+		dsAmaxOutQue.EnQue(dsAmaxTensor);
+		dsAmaxOutQue.DeQue<float>();
+		DataCopyPad(dsAmaxWorkSpaceGm[vBlockIdx * 128], dsAmaxTensor, {1, 4, 0, 0});
+
+		CrossCoreSetFlag<1, PIPE_MTE3>(10);
+		CrossCoreWaitFlag<1, PIPE_MTE3>(10);
+		event_t eventIDMTE3ToS = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_S));
+        SetFlag<HardEvent::MTE3_S>(eventIDMTE3ToS);
+        WaitFlag<HardEvent::MTE3_S>(eventIDMTE3ToS);
+
+		int64_t anotherVBlockIdx = vSubBlockIdx == 0 ? (vBlockIdx + 1) : (vBlockIdx - 1);
+		DataCacheCleanAndInvalid<float, CacheLine::SINGLE_CACHE_LINE, DcciDst::CACHELINE_OUT>(dsAmaxWorkSpaceGm[anotherVBlockIdx * 128]);
+		float dsAmax = Max<float>(curDsMax, dsAmaxWorkSpaceGm.GetValue(anotherVBlockIdx * 128));
+
         qScaleDs = FP8_MAX / dsAmax;
         Muls(mm1ResQueInTensor, mm1ResQueInTensor, qScaleDs, VECTOR_BASEM * VECTOR_BASEN);
+		dsAmaxOutQue.FreeTensor(dsAmaxTensor);
+		selrIndexesTensor = vselrIndexesBuf.Get<uint8_t>();
     }
 
     CastTransdataDeconflict<T1, T2, VECTOR_BASEN>(vecOutBuffer, mm1ResQueInTensor, selrIndexesTensor, VECTOR_BASEM);
@@ -1605,32 +1616,16 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
     dsScm.EnQue(dsScmTensor);
     dsScm.DeQue<T1>();
     if constexpr (HAS_TAIL) {
-        if constexpr (IS_FP8_INPUT) {
-            mm2.SetTail(runInfo.commonRunInfo.halfS1RealSize, constInfo.commonConstInfo.dSize,
-                    runInfo.commonRunInfo.s2RealSize);
-        } else {
-            mm2.SetTail(runInfo.commonRunInfo.s1RealSize, constInfo.commonConstInfo.dSize,
-                    runInfo.commonRunInfo.s2RealSize);
-        }
+		mm2.SetTail(runInfo.commonRunInfo.s1RealSize, constInfo.commonConstInfo.dSize,
+				runInfo.commonRunInfo.s2RealSize);
     }
 
-    uint64_t scmOffset = 0;
     if constexpr (IS_FP8_INPUT) {
-        int64_t deqScaleKGmOffset = GetDeqScaleKOffset(runInfo);
-        float deqScaleK = deqScaleKGm.GetValue(deqScaleKGmOffset);
-        float tmp = deqScaleK / qScaleDs;
+        float tmp = runInfo.quantScaleInfo.deqScaleKValue / qScaleDs;
         uint64_t ans = static_cast<uint64_t>(*reinterpret_cast<int32_t*>(&tmp));
         mm2.SetQuantScalar(ans);
-        scmOffset = vSubBlockIdx * VECTOR_BASEM * VECTOR_BASEN;
-        if (constInfo.commonConstInfo.layoutType == BNGSD) {
-            dxOrQueryGmOffset += runInfo.commonRunInfo.vecCoreOffset * constInfo.commonConstInfo.dSize;
-        } else if (constInfo.commonConstInfo.layoutType == SBNGD) {
-            dxOrQueryGmOffset += runInfo.commonRunInfo.vecCoreOffset * constInfo.commonConstInfo.bN2GD;
-        } else if (constInfo.commonConstInfo.layoutType == BSNGD) {
-            dxOrQueryGmOffset += runInfo.commonRunInfo.vecCoreOffset * constInfo.commonConstInfo.n2GD;
-        }
     }
-    mm2.SetTensorA(dsScmTensor[scmOffset]);
+    mm2.SetTensorA(dsScmTensor);
     mm2.SetTensorB(keyGm[keyOrValueGmOffset]);
     mm2.template IterateAll<false>(dqWorkSpaceGm[dxOrQueryGmOffset], true, false, false);
     mm2.End();
@@ -1723,33 +1718,17 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
     dsScm.EnQue(dsScmTensordq);
     dsScm.DeQue<T1>();
     if constexpr (HAS_TAIL) {
-        if constexpr (IS_FP8_INPUT) {
-            mm3.SetTail(runInfo.commonRunInfo.s2RealSize, constInfo.commonConstInfo.dSize,
-                    runInfo.commonRunInfo.halfS1RealSize);
-        } else {
-            mm3.SetTail(runInfo.commonRunInfo.s2RealSize, constInfo.commonConstInfo.dSize,
-                    runInfo.commonRunInfo.s1RealSize);
-        }  
+		mm3.SetTail(runInfo.commonRunInfo.s2RealSize, constInfo.commonConstInfo.dSize,
+				runInfo.commonRunInfo.s1RealSize);
     }
 
-    uint64_t scmOffset = 0;
     if constexpr (IS_FP8_INPUT) {
-        int64_t deqScaleQGmOffset = GetDeqScaleQOffset(runInfo);
-        float deqScaleQValue = deqScaleQGm.GetValue(deqScaleQGmOffset);
-        float tmp = deqScaleQValue / qScaleDs;
+        float tmp = runInfo.quantScaleInfo.deqScaleQValue / qScaleDs;
         uint64_t ans = static_cast<uint64_t>(*reinterpret_cast<int32_t*>(&tmp));
         mm3.SetQuantScalar(ans);
-        if (constInfo.commonConstInfo.layoutType == BNGSD) {
-            dxOrQueryGmOffset += runInfo.commonRunInfo.vecCoreOffset * constInfo.commonConstInfo.dSize;
-        } else if (constInfo.commonConstInfo.layoutType == SBNGD) {
-            dxOrQueryGmOffset += runInfo.commonRunInfo.vecCoreOffset * constInfo.commonConstInfo.bN2GD;
-        } else if (constInfo.commonConstInfo.layoutType == BSNGD) {
-            dxOrQueryGmOffset += runInfo.commonRunInfo.vecCoreOffset * constInfo.commonConstInfo.n2GD;
-        }
-        scmOffset = vSubBlockIdx * VECTOR_BASEM * VECTOR_BASEN;
     }
 
-    mm3.SetTensorA(dsScmTensordq[scmOffset], true);
+    mm3.SetTensorA(dsScmTensordq, true);
     mm3.SetTensorB(queryGm[dxOrQueryGmOffset]); // sameB
     if constexpr (!IS_L0C_REUSE) {
         mm3.SetSelfDefineData(flag);
@@ -1849,32 +1828,16 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
     pScm.EnQue(pScmTensor);
     pScm.DeQue<T1>();
     if constexpr (HAS_TAIL && IS_D_NO_EQUAL) {
-        if constexpr (IS_FP8_INPUT) {
-            mm3.SetTail(runInfo.commonRunInfo.s2RealSize, constInfo.commonConstInfo.dSizeV,
-                        runInfo.commonRunInfo.halfS1RealSize);
-        } else {
-            mm3.SetTail(runInfo.commonRunInfo.s2RealSize, constInfo.commonConstInfo.dSizeV,
-                        runInfo.commonRunInfo.s1RealSize);
-        }
+		mm3.SetTail(runInfo.commonRunInfo.s2RealSize, constInfo.commonConstInfo.dSizeV,
+					runInfo.commonRunInfo.s1RealSize);
     }
     
-    uint64_t scmOffset = 0;
     if constexpr (IS_FP8_INPUT) {
-        int64_t deqScaleDyGmOffset = GetDeqScaleQOffset(runInfo);
-        float tmp = deqScaleDyGm.GetValue(deqScaleDyGmOffset);
-        uint64_t ans = static_cast<uint64_t>(*reinterpret_cast<int32_t*>(&tmp));
+        uint64_t ans = static_cast<uint64_t>(*reinterpret_cast<int32_t*>(&runInfo.quantScaleInfo.deqScaleDyValue));
         mm3.SetQuantScalar(ans);
-        if (constInfo.commonConstInfo.layoutType == BNGSD) {
-            dxOrQueryGmOffset += runInfo.commonRunInfo.vecCoreOffset * constInfo.commonConstInfo.dSizeV;
-        } else if (constInfo.commonConstInfo.layoutType == SBNGD) {
-            dxOrQueryGmOffset += runInfo.commonRunInfo.vecCoreOffset * constInfo.commonConstInfo.bN2GDv;
-        } else if (constInfo.commonConstInfo.layoutType == BSNGD) {
-            dxOrQueryGmOffset += runInfo.commonRunInfo.vecCoreOffset * constInfo.commonConstInfo.n2GDv;
-        }
-        scmOffset = vSubBlockIdx * VECTOR_BASEM * VECTOR_BASEN;
     }
 
-    mm3.SetTensorA(pScmTensor[scmOffset], true);
+    mm3.SetTensorA(pScmTensor, true);
     mm3.SetTensorB(dxGm[dxOrQueryGmOffset]); // sameB or norm
     if constexpr (!IS_L0C_REUSE) {
         mm3.SetSelfDefineData(flag);
@@ -1926,12 +1889,7 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
     if (runInfo.commonRunInfo.halfS1RealSize == 0) {
         return;
     }
-    uint32_t scmOffset = 0;
-    if constexpr (IS_FP8_INPUT) {
-        scmOffset = (vSubBlockIdx == 0 ? 0 : VECTOR_BASEM * VECTOR_BASEN);
-    } else {
-        scmOffset = (vSubBlockIdx == 0 ? 0 : runInfo.commonRunInfo.firstHalfS1RealSize * FRACTAL_NZ_C0_SIZE);
-    }
+    uint32_t scmOffset = vSubBlockIdx == 0 ? 0 : runInfo.commonRunInfo.firstHalfS1RealSize * FRACTAL_NZ_C0_SIZE;
     DataCopyParams dataCopyParams;
     dataCopyParams.blockCount = VECTOR_BASEN / FRACTAL_NZ_C0_SIZE;
     dataCopyParams.blockLen = (uint16_t)(runInfo.commonRunInfo.halfS1RealSize * FRACTAL_NZ_C0_SIZE / INPUT_BLOCK_NUM);
@@ -1939,13 +1897,13 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
         (uint16_t)((VECTOR_BASEM + 1 - runInfo.commonRunInfo.halfS1RealSize) * FRACTAL_NZ_C0_SIZE / INPUT_BLOCK_NUM);
     if constexpr (IS_FP8_INPUT) {
         if constexpr (IS_DQ) {
-            uint32_t halfS1RealSizeAlignTo16 = AlignTo16(runInfo.commonRunInfo.halfS1RealSize);
+            uint32_t s1RealSizeAlignTo16 = AlignTo16(runInfo.commonRunInfo.s1RealSize);
             dataCopyParams.dstStride =
-                (halfS1RealSizeAlignTo16 - runInfo.commonRunInfo.halfS1RealSize) * FRACTAL_NZ_C0_SIZE / INPUT_BLOCK_NUM;
+                (s1RealSizeAlignTo16 - runInfo.commonRunInfo.halfS1RealSize) * FRACTAL_NZ_C0_SIZE / INPUT_BLOCK_NUM;
         } else {
-            uint32_t halfS1RealSizeAlignTo32 = AlignTo32(runInfo.commonRunInfo.halfS1RealSize);
+            uint32_t s1RealSizeAlignTo32 = AlignTo32(runInfo.commonRunInfo.s1RealSize);
             dataCopyParams.dstStride =
-                (halfS1RealSizeAlignTo32 - runInfo.commonRunInfo.halfS1RealSize) * FRACTAL_NZ_C0_SIZE / INPUT_BLOCK_NUM;
+                (s1RealSizeAlignTo32 - runInfo.commonRunInfo.halfS1RealSize) * FRACTAL_NZ_C0_SIZE / INPUT_BLOCK_NUM;
         }
     } else {
         uint32_t s1RealSizeAlignTo16 = AlignTo16(runInfo.commonRunInfo.s1RealSize);

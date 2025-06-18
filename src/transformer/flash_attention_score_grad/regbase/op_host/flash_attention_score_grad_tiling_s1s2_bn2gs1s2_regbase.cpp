@@ -1235,6 +1235,11 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetWorkspaceSize()
             // matmal3 v
             workspaceSize = (workspaceSize + static_cast<size_t>(vSize) * FP32_BYTES + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
         }
+		// fp8 vScaleDs
+		if (fBaseParams.queryType == ge::DT_FLOAT8_E5M2 || fBaseParams.queryType == ge::DT_FLOAT8_E4M3FN) {
+			tilingData.postTilingData.set_vScaleDsWorkSpaceOffset(workspaceSize);
+			workspaceSize = (workspaceSize + fBaseParams.coreNum * ALIGN128 * FP32_BYTES + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
+		}
     }
     // mask bool workspace size
     if (fBaseParams.dropoutIsDivisibleBy8 == 0) {

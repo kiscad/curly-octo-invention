@@ -4492,6 +4492,86 @@ inline __aicore__ void RegbaseFAG(__gm__ uint8_t *query, __gm__ uint8_t *key, __
     TILING_KEY_IS(11000300006441110400UL);
     TILING_KEY_IS(11000201006441110400UL);
     TILING_KEY_IS(11000301006441110400UL);
+	TILING_KEY_IS(11000211012440000400UL);
+	TILING_KEY_IS(11000311012440000400UL);
+	TILING_KEY_IS(11000211003440000400UL);
+	TILING_KEY_IS(11000311003440000400UL);
+	TILING_KEY_IS(11000211004440000400UL);
+	TILING_KEY_IS(11000311004440000400UL);
+	TILING_KEY_IS(11000211005440000400UL);
+	TILING_KEY_IS(11000311005440000400UL);
+	TILING_KEY_IS(11000211006440000400UL);
+	TILING_KEY_IS(11000311006440000400UL);
+	TILING_KEY_IS(11000211012441000400UL);
+	TILING_KEY_IS(11000311012441000400UL);
+	TILING_KEY_IS(11000211003441000400UL);
+	TILING_KEY_IS(11000311003441000400UL);
+	TILING_KEY_IS(11000211004441000400UL);
+	TILING_KEY_IS(11000311004441000400UL);
+	TILING_KEY_IS(11000211005441000400UL);
+	TILING_KEY_IS(11000311005441000400UL);
+	TILING_KEY_IS(11000211006441000400UL);
+	TILING_KEY_IS(11000311006441000400UL);
+	TILING_KEY_IS(11000211012440100400UL);
+	TILING_KEY_IS(11000311012440100400UL);
+	TILING_KEY_IS(11000211003440100400UL);
+	TILING_KEY_IS(11000311003440100400UL);
+	TILING_KEY_IS(11000211004440100400UL);
+	TILING_KEY_IS(11000311004440100400UL);
+	TILING_KEY_IS(11000211005440100400UL);
+	TILING_KEY_IS(11000311005440100400UL);
+	TILING_KEY_IS(11000211006440100400UL);
+	TILING_KEY_IS(11000311006440100400UL);
+	TILING_KEY_IS(11000211012441100400UL);
+	TILING_KEY_IS(11000311012441100400UL);
+	TILING_KEY_IS(11000211003441100400UL);
+	TILING_KEY_IS(11000311003441100400UL);
+	TILING_KEY_IS(11000211004441100400UL);
+	TILING_KEY_IS(11000311004441100400UL);
+	TILING_KEY_IS(11000211005441100400UL);
+	TILING_KEY_IS(11000311005441100400UL);
+	TILING_KEY_IS(11000211006441100400UL);
+	TILING_KEY_IS(11000311006441100400UL);
+	TILING_KEY_IS(11000211012440010400UL);
+	TILING_KEY_IS(11000311012440010400UL);
+	TILING_KEY_IS(11000211003440010400UL);
+	TILING_KEY_IS(11000311003440010400UL);
+	TILING_KEY_IS(11000211004440010400UL);
+	TILING_KEY_IS(11000311004440010400UL);
+	TILING_KEY_IS(11000211005440010400UL);
+	TILING_KEY_IS(11000311005440010400UL);
+	TILING_KEY_IS(11000211006440010400UL);
+	TILING_KEY_IS(11000311006440010400UL);
+	TILING_KEY_IS(11000211012441010400UL);
+	TILING_KEY_IS(11000311012441010400UL);
+	TILING_KEY_IS(11000211003441010400UL);
+	TILING_KEY_IS(11000311003441010400UL);
+	TILING_KEY_IS(11000211004441010400UL);
+	TILING_KEY_IS(11000311004441010400UL);
+	TILING_KEY_IS(11000211005441010400UL);
+	TILING_KEY_IS(11000311005441010400UL);
+	TILING_KEY_IS(11000211006441010400UL);
+	TILING_KEY_IS(11000311006441010400UL);
+	TILING_KEY_IS(11000211012440110400UL);
+	TILING_KEY_IS(11000311012440110400UL);
+	TILING_KEY_IS(11000211003440110400UL);
+	TILING_KEY_IS(11000311003440110400UL);
+	TILING_KEY_IS(11000211004440110400UL);
+	TILING_KEY_IS(11000311004440110400UL);
+	TILING_KEY_IS(11000211005440110400UL);
+	TILING_KEY_IS(11000311005440110400UL);
+	TILING_KEY_IS(11000211006440110400UL);
+	TILING_KEY_IS(11000311006440110400UL);
+	TILING_KEY_IS(11000211012441110400UL);
+	TILING_KEY_IS(11000311012441110400UL);
+	TILING_KEY_IS(11000211003441110400UL);
+	TILING_KEY_IS(11000311003441110400UL);
+	TILING_KEY_IS(11000211004441110400UL);
+	TILING_KEY_IS(11000311004441110400UL);
+	TILING_KEY_IS(11000211005441110400UL);
+	TILING_KEY_IS(11000311005441110400UL);
+	TILING_KEY_IS(11000211006441110400UL);
+	TILING_KEY_IS(11000311006441110400UL);
 #endif
 
 #if (ORIG_DTYPE_QUERY == DT_FLOAT8_E4M3FN) // float8_e4m3
@@ -4655,6 +4735,86 @@ inline __aicore__ void RegbaseFAG(__gm__ uint8_t *query, __gm__ uint8_t *key, __
     TILING_KEY_IS(11000300006441110500UL);
     TILING_KEY_IS(11000201006441110500UL);
     TILING_KEY_IS(11000301006441110500UL);
+	TILING_KEY_IS(11000211012440000500UL);
+	TILING_KEY_IS(11000311012440000500UL);
+	TILING_KEY_IS(11000211003440000500UL);
+	TILING_KEY_IS(11000311003440000500UL);
+	TILING_KEY_IS(11000211004440000500UL);
+	TILING_KEY_IS(11000311004440000500UL);
+	TILING_KEY_IS(11000211005440000500UL);
+	TILING_KEY_IS(11000311005440000500UL);
+	TILING_KEY_IS(11000211006440000500UL);
+	TILING_KEY_IS(11000311006440000500UL);
+	TILING_KEY_IS(11000211012441000500UL);
+	TILING_KEY_IS(11000311012441000500UL);
+	TILING_KEY_IS(11000211003441000500UL);
+	TILING_KEY_IS(11000311003441000500UL);
+	TILING_KEY_IS(11000211004441000500UL);
+	TILING_KEY_IS(11000311004441000500UL);
+	TILING_KEY_IS(11000211005441000500UL);
+	TILING_KEY_IS(11000311005441000500UL);
+	TILING_KEY_IS(11000211006441000500UL);
+	TILING_KEY_IS(11000311006441000500UL);
+	TILING_KEY_IS(11000211012440100500UL);
+	TILING_KEY_IS(11000311012440100500UL);
+	TILING_KEY_IS(11000211003440100500UL);
+	TILING_KEY_IS(11000311003440100500UL);
+	TILING_KEY_IS(11000211004440100500UL);
+	TILING_KEY_IS(11000311004440100500UL);
+	TILING_KEY_IS(11000211005440100500UL);
+	TILING_KEY_IS(11000311005440100500UL);
+	TILING_KEY_IS(11000211006440100500UL);
+	TILING_KEY_IS(11000311006440100500UL);
+	TILING_KEY_IS(11000211012441100500UL);
+	TILING_KEY_IS(11000311012441100500UL);
+	TILING_KEY_IS(11000211003441100500UL);
+	TILING_KEY_IS(11000311003441100500UL);
+	TILING_KEY_IS(11000211004441100500UL);
+	TILING_KEY_IS(11000311004441100500UL);
+	TILING_KEY_IS(11000211005441100500UL);
+	TILING_KEY_IS(11000311005441100500UL);
+	TILING_KEY_IS(11000211006441100500UL);
+	TILING_KEY_IS(11000311006441100500UL);
+	TILING_KEY_IS(11000211012440010500UL);
+	TILING_KEY_IS(11000311012440010500UL);
+	TILING_KEY_IS(11000211003440010500UL);
+	TILING_KEY_IS(11000311003440010500UL);
+	TILING_KEY_IS(11000211004440010500UL);
+	TILING_KEY_IS(11000311004440010500UL);
+	TILING_KEY_IS(11000211005440010500UL);
+	TILING_KEY_IS(11000311005440010500UL);
+	TILING_KEY_IS(11000211006440010500UL);
+	TILING_KEY_IS(11000311006440010500UL);
+	TILING_KEY_IS(11000211012441010500UL);
+	TILING_KEY_IS(11000311012441010500UL);
+	TILING_KEY_IS(11000211003441010500UL);
+	TILING_KEY_IS(11000311003441010500UL);
+	TILING_KEY_IS(11000211004441010500UL);
+	TILING_KEY_IS(11000311004441010500UL);
+	TILING_KEY_IS(11000211005441010500UL);
+	TILING_KEY_IS(11000311005441010500UL);
+	TILING_KEY_IS(11000211006441010500UL);
+	TILING_KEY_IS(11000311006441010500UL);
+	TILING_KEY_IS(11000211012440110500UL);
+	TILING_KEY_IS(11000311012440110500UL);
+	TILING_KEY_IS(11000211003440110500UL);
+	TILING_KEY_IS(11000311003440110500UL);
+	TILING_KEY_IS(11000211004440110500UL);
+	TILING_KEY_IS(11000311004440110500UL);
+	TILING_KEY_IS(11000211005440110500UL);
+	TILING_KEY_IS(11000311005440110500UL);
+	TILING_KEY_IS(11000211006440110500UL);
+	TILING_KEY_IS(11000311006440110500UL);
+	TILING_KEY_IS(11000211012441110500UL);
+	TILING_KEY_IS(11000311012441110500UL);
+	TILING_KEY_IS(11000211003441110500UL);
+	TILING_KEY_IS(11000311003441110500UL);
+	TILING_KEY_IS(11000211004441110500UL);
+	TILING_KEY_IS(11000311004441110500UL);
+	TILING_KEY_IS(11000211005441110500UL);
+	TILING_KEY_IS(11000311005441110500UL);
+	TILING_KEY_IS(11000211006441110500UL);
+	TILING_KEY_IS(11000311006441110500UL);
 #endif
 
 #if (ORIG_DTYPE_QUERY == DT_HIFLOAT8) // hi_float8
@@ -36633,6 +36793,1126 @@ inline __aicore__ void RegbaseFAG(__gm__ uint8_t *query, __gm__ uint8_t *key, __
         half, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2S2,
         S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned512, half);
     return;
+#elif TILING_KEY_VAR == 11000211012440000400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128, 
+	// s2_base:128, d_align:192, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned192, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311012440000400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:192, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned192, half);
+    return;
+#elif TILING_KEY_VAR == 11000211003440000400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:64, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned64, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311003440000400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:64, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned64, half);
+    return;
+#elif TILING_KEY_VAR == 11000211004440000400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:128, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned128, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311004440000400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:128, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned128, half);
+    return;
+#elif TILING_KEY_VAR == 11000211005440000400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:256, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned256, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311005440000400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:256, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned256, half);
+    return;
+#elif TILING_KEY_VAR == 11000211006440000400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:512, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned512, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311006440000400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:512, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned512, half);
+    return;
+#elif TILING_KEY_VAR == 11000211012441000400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:192, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned192, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311012441000400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:192, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned192, half);
+    return;
+#elif TILING_KEY_VAR == 11000211003441000400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:64, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned64, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311003441000400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:64, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned64, half);
+    return;
+#elif TILING_KEY_VAR == 11000211004441000400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:128, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned128, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311004441000400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:128, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned128, half);
+    return;
+#elif TILING_KEY_VAR == 11000211005441000400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:256, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned256, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311005441000400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:256, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned256, half);
+    return;
+#elif TILING_KEY_VAR == 11000211006441000400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:512, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned512, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311006441000400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:512, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned512, half);
+    return;
+#elif TILING_KEY_VAR == 11000211012440100400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:192, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned192, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311012440100400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:192, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned192, half);
+    return;
+#elif TILING_KEY_VAR == 11000211003440100400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:64, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned64, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311003440100400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:64, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned64, half);
+    return;
+#elif TILING_KEY_VAR == 11000211004440100400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:128, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned128, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311004440100400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:128, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned128, half);
+    return;
+#elif TILING_KEY_VAR == 11000211005440100400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:256, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned256, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311005440100400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:256, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned256, half);
+    return;
+#elif TILING_KEY_VAR == 11000211006440100400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:512, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned512, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311006440100400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:512, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned512, half);
+    return;
+#elif TILING_KEY_VAR == 11000211012441100400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:192, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned192, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311012441100400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:192, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned192, half);
+    return;
+#elif TILING_KEY_VAR == 11000211003441100400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:64, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned64, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311003441100400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:64, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned64, half);
+    return;
+#elif TILING_KEY_VAR == 11000211004441100400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:128, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned128, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311004441100400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:128, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned128, half);
+    return;
+#elif TILING_KEY_VAR == 11000211005441100400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:256, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned256, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311005441100400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:256, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned256, half);
+    return;
+#elif TILING_KEY_VAR == 11000211006441100400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:512, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned512, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311006441100400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:512, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned512, half);
+    return;
+#elif TILING_KEY_VAR == 11000211012440010400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:192, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned192, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311012440010400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:192, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned192, half);
+    return;
+#elif TILING_KEY_VAR == 11000211003440010400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:64, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned64, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311003440010400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:64, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned64, half);
+    return;
+#elif TILING_KEY_VAR == 11000211004440010400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:128, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned128, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311004440010400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:128, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned128, half);
+    return;
+#elif TILING_KEY_VAR == 11000211005440010400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:256, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned256, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311005440010400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:256, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned256, half);
+    return;
+#elif TILING_KEY_VAR == 11000211006440010400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:512, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned512, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311006440010400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:512, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned512, half);
+    return;
+#elif TILING_KEY_VAR == 11000211012441010400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:192, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned192, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311012441010400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:192, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned192, half);
+    return;
+#elif TILING_KEY_VAR == 11000211003441010400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:64, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned64, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311003441010400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:64, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned64, half);
+    return;
+#elif TILING_KEY_VAR == 11000211004441010400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:128, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned128, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311004441010400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:128, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned128, half);
+    return;
+#elif TILING_KEY_VAR == 11000211005441010400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:256, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned256, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311005441010400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:256, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned256, half);
+    return;
+#elif TILING_KEY_VAR == 11000211006441010400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:512, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned512, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311006441010400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:512, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned512, half);
+    return;
+#elif TILING_KEY_VAR == 11000211012440110400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:192, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned192, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311012440110400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:192, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned192, half);
+    return;
+#elif TILING_KEY_VAR == 11000211003440110400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:64, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned64, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311003440110400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:64, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned64, half);
+    return;
+#elif TILING_KEY_VAR == 11000211004440110400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:128, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned128, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311004440110400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:128, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned128, half);
+    return;
+#elif TILING_KEY_VAR == 11000211005440110400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:256, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned256, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311005440110400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:256, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned256, half);
+    return;
+#elif TILING_KEY_VAR == 11000211006440110400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:512, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned512, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311006440110400UL
+    // dtype:fp8_e5m2, atten_mask:0, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:512, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned512, half);
+    return;
+#elif TILING_KEY_VAR == 11000211012441110400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:192, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned192, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311012441110400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:192, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned192, half);
+    return;
+#elif TILING_KEY_VAR == 11000211003441110400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:64, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned64, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311003441110400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:64, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned64, half);
+    return;
+#elif TILING_KEY_VAR == 11000211004441110400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:128, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned128, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311004441110400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:128, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned128, half);
+    return;
+#elif TILING_KEY_VAR == 11000211005441110400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:256, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned256, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311005441110400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:256, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned256, half);
+    return;
+#elif TILING_KEY_VAR == 11000211006441110400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:512, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned512, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311006441110400UL
+    // dtype:fp8_e5m2, atten_mask:1, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:512, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e5m2_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned512, half);
+    return;
+#elif TILING_KEY_VAR == 11000211012440000500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:192, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned192, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311012440000500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:192, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned192, half);
+    return;
+#elif TILING_KEY_VAR == 11000211003440000500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:64, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned64, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311003440000500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:64, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned64, half);
+    return;
+#elif TILING_KEY_VAR == 11000211004440000500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:128, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned128, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311004440000500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:128, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned128, half);
+    return;
+#elif TILING_KEY_VAR == 11000211005440000500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:256, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned256, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311005440000500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:256, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned256, half);
+    return;
+#elif TILING_KEY_VAR == 11000211006440000500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:512, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned512, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311006440000500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:512, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned512, half);
+    return;
+#elif TILING_KEY_VAR == 11000211012441000500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:192, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned192, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311012441000500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:192, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned192, half);
+    return;
+#elif TILING_KEY_VAR == 11000211003441000500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:64, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned64, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311003441000500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:64, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned64, half);
+    return;
+#elif TILING_KEY_VAR == 11000211004441000500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:128, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned128, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311004441000500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:128, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned128, half);
+    return;
+#elif TILING_KEY_VAR == 11000211005441000500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:256, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned256, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311005441000500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:256, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned256, half);
+    return;
+#elif TILING_KEY_VAR == 11000211006441000500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:512, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned512, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311006441000500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:0, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:512, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned512, half);
+    return;
+#elif TILING_KEY_VAR == 11000211012440100500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:192, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned192, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311012440100500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:192, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned192, half);
+    return;
+#elif TILING_KEY_VAR == 11000211003440100500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:64, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned64, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311003440100500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:64, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned64, half);
+    return;
+#elif TILING_KEY_VAR == 11000211004440100500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:128, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned128, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311004440100500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:128, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned128, half);
+    return;
+#elif TILING_KEY_VAR == 11000211005440100500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:256, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned256, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311005440100500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:256, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned256, half);
+    return;
+#elif TILING_KEY_VAR == 11000211006440100500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:512, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned512, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311006440100500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:512, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned512, half);
+    return;
+#elif TILING_KEY_VAR == 11000211012441100500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:192, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned192, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311012441100500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:192, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned192, half);
+    return;
+#elif TILING_KEY_VAR == 11000211003441100500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:64, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned64, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311003441100500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:64, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned64, half);
+    return;
+#elif TILING_KEY_VAR == 11000211004441100500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:128, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned128, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311004441100500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:128, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned128, half);
+    return;
+#elif TILING_KEY_VAR == 11000211005441100500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:256, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned256, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311005441100500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:256, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned256, half);
+    return;
+#elif TILING_KEY_VAR == 11000211006441100500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:512, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned512, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311006441100500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:1, drop:0, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:512, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned512, half);
+    return;
+#elif TILING_KEY_VAR == 11000211012440010500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:192, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned192, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311012440010500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:192, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned192, half);
+    return;
+#elif TILING_KEY_VAR == 11000211003440010500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:64, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned64, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311003440010500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:64, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned64, half);
+    return;
+#elif TILING_KEY_VAR == 11000211004440010500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:128, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned128, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311004440010500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:128, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned128, half);
+    return;
+#elif TILING_KEY_VAR == 11000211005440010500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:256, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned256, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311005440010500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:256, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned256, half);
+    return;
+#elif TILING_KEY_VAR == 11000211006440010500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:512, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned512, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311006440010500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:512, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned512, half);
+    return;
+#elif TILING_KEY_VAR == 11000211012441010500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:192, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned192, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311012441010500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:192, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned192, half);
+    return;
+#elif TILING_KEY_VAR == 11000211003441010500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:64, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned64, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311003441010500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:64, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned64, half);
+    return;
+#elif TILING_KEY_VAR == 11000211004441010500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:128, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned128, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311004441010500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:128, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned128, half);
+    return;
+#elif TILING_KEY_VAR == 11000211005441010500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:256, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned256, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311005441010500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:256, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned256, half);
+    return;
+#elif TILING_KEY_VAR == 11000211006441010500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:512, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned512, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311006441010500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:0, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:512, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned512, half);
+    return;
+#elif TILING_KEY_VAR == 11000211012440110500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:192, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned192, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311012440110500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:192, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned192, half);
+    return;
+#elif TILING_KEY_VAR == 11000211003440110500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:64, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned64, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311003440110500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:64, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned64, half);
+    return;
+#elif TILING_KEY_VAR == 11000211004440110500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:128, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned128, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311004440110500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:128, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned128, half);
+    return;
+#elif TILING_KEY_VAR == 11000211005440110500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:256, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned256, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311005440110500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:256, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned256, half);
+    return;
+#elif TILING_KEY_VAR == 11000211006440110500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:512, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned512, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311006440110500UL
+    // dtype:fp8_e4m3, atten_mask:0, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:512, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_DISABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned512, half);
+    return;
+#elif TILING_KEY_VAR == 11000211012441110500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:192, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned192, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311012441110500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:192, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned192, half);
+    return;
+#elif TILING_KEY_VAR == 11000211003441110500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:64, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned64, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311003441110500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:64, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned64, half);
+    return;
+#elif TILING_KEY_VAR == 11000211004441110500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:128, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned128, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311004441110500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:128, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned128, half);
+    return;
+#elif TILING_KEY_VAR == 11000211005441110500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:256, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned256, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311005441110500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:256, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned256, half);
+    return;
+#elif TILING_KEY_VAR == 11000211006441110500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:512, out_dtype:bf16
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned512, bfloat16_t);
+    return;
+#elif TILING_KEY_VAR == 11000311006441110500UL
+    // dtype:fp8_e4m3, atten_mask:1, pse:1, drop:1, isTnd:0, hasTail:1, deter: 0, dNoEqual: 1, split_axis: BN2GS1S2, s1_base:128,
+	// s2_base:128, d_align:512, out_dtype:half
+    INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
+		float8_e4m3_t, INPUT_ENABLE, INPUT_ENABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, INPUT_DISABLE, INPUT_ENABLE, BN2GS1S2,
+		S1TemplateType::Aligned128, S2TemplateType::Aligned128, DTemplateType::Aligned512, half);
+	return;
 #endif
 }
 #endif // _FLASH_ATTENTION_SCORE_GRAD_ENTRY_REGBASE_H_

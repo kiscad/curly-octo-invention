@@ -82,25 +82,21 @@ __aicore__ inline void DsAbsReduceMax(const LocalTensor<T> &dstTensor, const Loc
             MaskReg pregTailExe = UpdateMask<T>(tailSize);
             MaskReg pregLen1 = CreateMask<T, MicroAPI::MaskPattern::VL1>();
             UnalignReg uregReduceSum;
-            for (uint16_t i = 0; i < static_cast<uint16_t>(srcM); i++) {
-                Duplicate(vregInputMax, 0.0f, pregFullExe);
-                for (uint16_t j = 0; j < repeatTimes; j++) {
-                    DataCopy<T, MicroAPI::PostLiteral::POST_MODE_UPDATE>(vregInput, ((__ubuf__ T *&)srcLocalInt), srcN);
-                    Abs(vregInputAbs, vregInput, pregFullExe);
-                    ReduceMax<T, MicroAPI::MaskMergeMode::ZEROING>(vregInputMax, vregInputAbs, pregFullExe);
-                }
-                // tailLoop
-                DataCopy<T, MicroAPI::PostLiteral::POST_MODE_UPDATE>(vregInputTail,
-                    ((__ubuf__ T *&)srcLocalIntTail), srcN);
-                Abs(vregInputTailAbs, vregInputTail, pregTailExe);
-                ReduceMax<T, MicroAPI::MaskMergeMode::ZEROING>(vregInputTailMax, vregInputTailAbs, pregTailExe);
-                if (unlikely(i == 0)) {
-                    Max<T, MicroAPI::MaskMergeMode::ZEROING>(vregMax, vregInputMax, vregInputTailMax, pregLen1);
-                } else {
-                    Max<T, MicroAPI::MaskMergeMode::ZEROING>(vregMaxTmp, vregInputMax, vregInputTailMax, pregLen1);
-                    Max<T, MicroAPI::MaskMergeMode::ZEROING>(vregMax, vregMax, vregMaxTmp, pregLen1);
-                }
-            }
+			Duplicate(vregInputMax, 0.0f, pregFullExe);
+			Duplicate(vregMax, 0.0f, pregFullExe);
+			for (uint16_t i = 0; i < static_cast<uint16_t>(srcM); i++) {
+				for (uint16_t j = 0; j < repeatTimes; j++) {
+					DataCopy<T, MicroAPI::PostLiteral::POST_MODE_UPDATE>(vregInput, ((__ubuf__ T *&)srcLocalInt), srcN);
+					Abs(vregInputAbs, vregInput, pregFullExe);
+				}
+				// tailLoop
+				DataCopy<T, MicroAPI::PostLiteral::POST_MODE_UPDATE>(vregInputTail, ((__ubuf__ T *&)srcLocalIntTail), srcN);
+				Abs(vregInputTailAbs, vregInputTail, pregTailExe);
+				Max<T, MicroAPI::MaskMergeMode::ZEROING>(vregMaxTmp, vregInputAbs, vregInputTailAbs, pregFullExe);
+				Max<T, MicroAPI::MaskMergeMode::ZEROING>(vregInputMax, vregMaxTmp, vregInputMax, pregFullExe);
+			}
+			ReduceMax<T, MicroAPI::MaskMergeMode::ZEROING>(vregMax, vregInputMax, pregFullExe);
+			
             vstus(uregReduceSum, 1, vregMax, ((__ubuf__ T *&)dstLocalInt), POST_UPDATE);
             vstas(uregReduceSum, ((__ubuf__ T *&)dstLocalInt), 0, POST_UPDATE);
         }
