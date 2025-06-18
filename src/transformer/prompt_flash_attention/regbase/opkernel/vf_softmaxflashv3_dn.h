@@ -117,8 +117,9 @@ __aicore__ inline void ProcessVec1DnNoUpdate(
             MicroAPI::DataCopy<T, MicroAPI::StoreDist::DIST_NORM_B32>
                     ((__ubuf__ float*) input_x_local_UB + i * m, vreg_min, preg_135);
         } // 用最小值覆盖行方向（sInner方向）的脏数据
+        MicroAPI::LocalMemBar<MicroAPI::MemType::VEC_STORE, MicroAPI::MemType::VEC_LOAD>();
 
-        preg_108 = pge_b16(PAT_ALL); // 为什么是对16B而不是32B
+        preg_108 = MicroAPI::CreateMask<uint16_t, MicroAPI::MaskPattern::ALL>();
         for (uint16_t iter_m = 0; iter_m < uint16_t(ubN / 8); ++iter_m) {
             auto aReg = AscendC::MicroAPI::CreateAddrReg<T>(iter_m, m * 8);
             MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>
@@ -344,8 +345,9 @@ __aicore__ inline void ProcessVec1DnUpdate(
             MicroAPI::DataCopy<T, MicroAPI::StoreDist::DIST_NORM_B32>
                     ((__ubuf__ float*) input_x_local_UB + i * m, vreg_min, preg_135);
         }
+        MicroAPI::LocalMemBar<MicroAPI::MemType::VEC_STORE, MicroAPI::MemType::VEC_LOAD>();
 
-        preg_108 = pge_b16(PAT_ALL);
+        preg_108 = MicroAPI::CreateMask<uint16_t, MicroAPI::MaskPattern::ALL>();
         for (uint16_t iter_m = 0; iter_m < uint16_t(ubN / 8); ++iter_m) {
             auto aReg = AscendC::MicroAPI::CreateAddrReg<T>(iter_m, m * 8);
             MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>
