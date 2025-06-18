@@ -561,6 +561,8 @@ FlashAttentionScoreGradUs1s2Bbn2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>::Set
         runInfo.dAlign16 = AlignTo16(constInfo.commonConstInfo.dSize);
         runInfo.commonRunInfo.vecCoreOffset = vSubBlockIdx * runInfo.commonRunInfo.firstHalfS1RealSize;
         runInfo.s1RealSizeAlign2 = ((runInfo.commonRunInfo.s1RealSize + 1) >> 1 << 1);
+        runInfo.commonRunInfo.b1SSOffsetAlign = runInfo.commonRunInfo.boIdx * constInfo.commonConstInfo.s1Size *
+                                                AlignTo16(constInfo.commonConstInfo.s2Size);
     }
 }
 
