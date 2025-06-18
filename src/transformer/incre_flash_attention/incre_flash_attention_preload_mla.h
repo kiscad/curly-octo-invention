@@ -1850,6 +1850,11 @@ IncreFlashAttentionAttenPreloadMla<IFAT>::IsSkipAttenMask(const ExtraInfoMla &in
         actualSeqQ = info.actS1Size;
     }
 
+    // s2<s1时，必然走mask
+    if (info.s2Size < actualSeqQ) {
+        return false;
+    }
+
     // 当前的s2位置不超过需要打标记的位置时，不需要mask
     uint32_t s2EndPos = info.s2Idx * singleProcessSInnerSize + info.actualSingleProcessSInnerSize;
     if (s2EndPos <= (info.s2Size - actualSeqQ + 1)) {
