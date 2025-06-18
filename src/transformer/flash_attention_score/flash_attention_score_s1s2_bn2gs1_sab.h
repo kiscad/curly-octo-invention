@@ -802,6 +802,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType,
 
             if (taskId > 0 && notLast) {
                 if ASCEND_IS_AIV {
+                    pipe_barrier(PIPE_ALL);
                     this->ProcessVec1(extraInfo[(taskId + 2) % 3]);
                     SetFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);                
                     CrossCoreSetFlag<SYNC_MODE2, PIPE_MTE3>(SYNC_V1_C2_FLAG[(taskId + 2) % 3]);

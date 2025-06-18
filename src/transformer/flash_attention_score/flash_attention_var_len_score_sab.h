@@ -486,6 +486,7 @@ __aicore__ inline void FlashAttentionVarLenScoreSameAB<layOutType, hasPse, hasAt
 
             if (taskId > 0) {
                 if ASCEND_IS_AIV {
+                    pipe_barrier(PIPE_ALL);
                     this->ProcessVec1(extraInfo[(taskId + 2) % 3]);
                     SetFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);                
                     CrossCoreSetFlag<SYNC_MODE2, PIPE_MTE3>(SYNC_V1_C2_FLAG[(taskId + 2) % 3]);
@@ -788,7 +789,7 @@ __aicore__ inline void FlashAttentionVarLenScoreSameAB<layOutType, hasPse, hasAt
         WaitFlag<HardEvent::MTE2_MTE1>(KV_EVENT0 + (kvL1BufIter % 2));
 
         bmm2.SetTensorB(vTensor);
-        bmm2.SetTail(extraInfo.cubeS1RealSize, this->d2Size, subKSizeActAligned);
+        bmm2.SetTail(extraInfo.cubeS1RealSize, this->d2Size, subKSizeAct);
         if(k==0){
             bmm2.template IterateAll<false>(this->mm2Res[extraInfo.taskIdMod2], 0);
         }else {
