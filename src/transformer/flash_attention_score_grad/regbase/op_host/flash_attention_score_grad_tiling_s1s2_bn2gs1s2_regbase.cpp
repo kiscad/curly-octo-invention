@@ -367,10 +367,24 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::ProcessOptionalInp
             fBaseParams.isBn2 = false;
         }
     }
+    SetSplitAxis(queryType);
 
     return fBaseParams.layoutType == INPUT_FROAMT_TND ?
                CheckTndShapeValid(context_, fBaseParams.t1, fBaseParams.n1, fBaseParams.d) :
                CheckShapeValid(context_, fBaseParams.b, fBaseParams.n1, fBaseParams.s1, fBaseParams.d);
+}
+
+void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::SetSplitAxis(uint32_t queryType)
+{
+    if (!fBaseParams.isDeterministic && fBaseParams.d <= BN2_MAX_D && fBaseParams.layoutType == INPUT_FROAMT_TND &&
+        fBaseParams.n1 == fBaseParams.n2 &&
+        (queryType != ge::DT_FLOAT) && !(queryType == ge::DT_FLOAT8_E5M2 || queryType == ge::DT_FLOAT8_E4M3FN)) {
+        fBaseParams.splitAxis = SplitAxisEnum::BN2S2;
+    } else if (fBaseParams.isBn2) {
+        fBaseParams.splitAxis = SplitAxisEnum::BN2;
+    } else {
+        fBaseParams.splitAxis = SplitAxisEnum::BN2GS1S2;
+    }
 }
 
 ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::QuantScaleShapeValidCheck()
@@ -656,9 +670,50 @@ void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::DoSplit()
     fBaseParams.sfmgdInner = sfmgdInner;
 }
 
+bool FlashAttentionScoreGradTilingUs1s2Bs2Regbase::DoBn2s2Sparse() {
+    if (fBaseParams.splitAxis != SplitAxisEnum::BN2S2) {
+        return false;
+    }
+    if (fBaseParams.isSparse) {
+        if (fBaseParams.layoutType == INPUT_FROAMT_TND) {
+            return GetBlockInfoOfBNS4TND();
+        }
+    } else {
+        int64_t blockStarts[CORE_LIST_NUM];
+        int64_t blockEnds[CORE_LIST_NUM];
+        // block split
+        int64_t fusedOuter = fBaseParams.b * fBaseParams.n2 * fBaseParams.g * fBaseParams.s2Outer;
+        int64_t bns2Factor = (fusedOuter + fBaseParams.aicNum - 1) / fBaseParams.aicNum;
+        int64_t blockOuter = (fusedOuter + bns2Factor - 1) / bns2Factor;
+        int64_t totalBlock = fusedOuter * fBaseParams.s1Outer;
+        int64_t blockFactor = bns2Factor * fBaseParams.s1Outer;
+
+        for (int64_t i = 0; i < blockOuter; i++) {
+            blockStarts[i] = blockFactor * i;
+            blockEnds[i] = std::min(blockFactor * (i + 1), totalBlock);
+        }
+        for (uint32_t i = static_cast<uint32_t>(blockOuter); i < CORE_LIST_NUM; i++) {
+            blockStarts[i] = 0;
+            blockEnds[i] = 0;
+        }
+
+        std::copy(std::begin(blockStarts), std::end(blockStarts), std::begin(fBaseParams.blockStarts));
+        std::copy(std::begin(blockEnds), std::end(blockEnds), std::begin(fBaseParams.blockEnds));
+
+        fBaseParams.blockOuter = blockOuter;
+        fBaseParams.blockFactor = blockFactor;
+        fBaseParams.maxValidBBLen = blockFactor;
+        return true;
+    }
+    return false;
+}
 
 ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::DoSparse()
 {
+    if (DoBn2s2Sparse() && fBaseParams.blockOuter >= fBaseParams.aicNum) {
+        return ge::GRAPH_SUCCESS;
+    }
+    fBaseParams.splitAxis = fBaseParams.isBn2 ? SplitAxisEnum::BN2 : SplitAxisEnum::BN2GS1S2;
     if (fBaseParams.isSparse) {
         if (fBaseParams.layoutType == INPUT_FROAMT_TND) {
             GetSparseUnpadBlockInfo();
@@ -1149,14 +1204,24 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetWorkspaceSize()
     size_t *workspaces = context_->GetWorkspaceSizes(1);
     size_t workspaceSize = 0;
     workspaceSize = RESERVED_WORKSPACE_SIZE;
-    if (fBaseParams.isBn2) {
-        workspaceSize += (fBaseParams.s1Inner * S1CV_RATIO_DEFAULT + fBaseParams.s2Inner) * fBaseParams.sfmgdInner *
-                         CORE_LIST_NUM * FP32_BYTES;
+    int64_t qSize = ((fBaseParams.b * fBaseParams.n2 * fBaseParams.g - 1) * fBaseParams.s1 +
+                         AlignTo(fBaseParams.s1, ALIGN128)) *
+                        fBaseParams.d;
+    if (fBaseParams.splitAxis == SplitAxisEnum::BN2S2) {
+        tilingData.postTilingData.set_dqWorkSpaceOffset(workspaceSize);
+        // matmal3 q
+        workspaceSize += (static_cast<size_t>(qSize) * FP32_BYTES + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
+        tilingData.postTilingData.set_dkWorkSpaceOffset(workspaceSize);
+        // matmal3 k
+        workspaceSize += (fBaseParams.s2Inner * fBaseParams.sfmgdInner * CORE_LIST_NUM * FP32_BYTES + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
+        tilingData.postTilingData.set_dvWorkSpaceOffset(workspaceSize);
+        // matmal3 v
+        workspaceSize += (fBaseParams.s2Inner * fBaseParams.sfmgdInner * CORE_LIST_NUM * FP32_BYTES + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
+    } else if (fBaseParams.isBn2) {
+        tilingData.postTilingData.set_dqWorkSpaceOffset(workspaceSize);
     } else {
         if (fBaseParams.queryType != ge::DT_FLOAT) {
             tilingData.postTilingData.set_dqWorkSpaceOffset(workspaceSize);
-            int64_t qSize = ((fBaseParams.b * fBaseParams.n2 * fBaseParams.g - 1) * fBaseParams.s1 +
-                         AlignTo(fBaseParams.s1, ALIGN128)) * fBaseParams.d;
             int64_t kSize =
                 ((fBaseParams.b * fBaseParams.n2 - 1) * fBaseParams.s2 + AlignTo(fBaseParams.s2, ALIGN128)) * fBaseParams.d;
             int64_t vSize =
@@ -1230,10 +1295,7 @@ uint64_t FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetTilingKey() const
         }
     }
     auto reserved = 0;
-    auto splitAxis = SplitAxisEnum::BN2GS1S2;
-    if (fBaseParams.isBn2) {
-        splitAxis = SplitAxisEnum::BN2;
-    }
+    auto splitAxis = fBaseParams.splitAxis;
     auto dNoEqual = (fBaseParams.d1 != fBaseParams.d);
     OPS_LOG_I(context_, "splitAxis[%d], fBaseParams.inputDtype[%d], isTnd[%d], dropValue[%d], pseValue[%d], attenMaskCfg[%d], fBaseParams.s1TemplateType[%d], fBaseParams.s2TemplateType[%d], fBaseParams.dTemplateType[%u], fBaseParams.isDeterministic[%d], hasTail[%d], dNoEqual[%d], fBaseParams.outDtype[%d],isRegbasePlatformValue[%d]",
                     static_cast<int>(splitAxis), static_cast<int>(fBaseParams.inputDtype), isTnd, static_cast<int>(dropValue), static_cast<int>(pseValue), static_cast<int>(attenMaskCfg), 
@@ -1682,6 +1744,7 @@ void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetParseS1S2OuterInfo(int64_t
             int64_t(std::min(std::max(0L, int64_t(fBaseParams.cvS2Inner * i + cvBlockTail) + fBaseParams.s1Token),
                              int64_t(fBaseParams.s1)) +
                     fBaseParams.s1CvInner - 1) /
+
             fBaseParams.s1CvInner;
         int64_t tmpSize =
             (parseInfo[i][END_IDX] > parseInfo[i][BEGIN_IDX]) ? parseInfo[i][END_IDX] - parseInfo[i][BEGIN_IDX] : 0;
@@ -1699,6 +1762,7 @@ void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetParseS1S2OuterInfo(int64_t
         fBaseParams.d == fBaseParams.d1) {
         fBaseParams.isBn2 = true;
         fBaseParams.isDeterministic = false;
+        fBaseParams.splitAxis = SplitAxisEnum::BN2;
     }
 }
 
@@ -2104,6 +2168,71 @@ void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::CalValidUnpadBlockInfo(int64_
     }
 }
 
+void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::FillBlockInfoLoadBalance(
+    std::vector<std::vector<int64_t>> &totalBlockInfo,
+    std::vector<std::vector<float>> &acturalBlockInfo)
+{
+    acturalBlockInfo[fBaseParams.b][0] = 0;
+    acturalBlockInfo[fBaseParams.b + 1][0] = 0;
+    OPS_LOG_D("FillBlockInfoLoadBalance", "SparseMode %u, find band index %u", fBaseParams.sparseMode, fBaseParams.bandIdx);
+
+    for (int64_t i = 0; i < fBaseParams.b; i++) {
+        int64_t actualS1Len = fBaseParams.actualSeqQlen[i];
+        int64_t actualS2Len = fBaseParams.actualSeqKvlen[i];
+
+        auto actualS1Outer = (actualS1Len + fBaseParams.s1CvInner - 1) / fBaseParams.s1CvInner;
+        auto actualS2Outer = (actualS2Len + fBaseParams.cvS2Inner - 1) / fBaseParams.cvS2Inner;
+        totalBlockInfo[i][0] = actualS1Outer * actualS2Outer;
+
+        // 对unpad场景的token值做二次校正
+        // sparse_mode =4 (band)时 或者sparse_mode ==3 (RIGHT_DOWN_CAUSAL) 时，token以右下角为基准，需要校正
+        int64_t actualCalcS1Token = fBaseParams.s1Token;
+        int64_t actualCalcS2Token = fBaseParams.s2Token;
+        if ((fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::RIGHT_DOWN_CASUAL_BAND) && i != fBaseParams.bandIdx) ||
+            (fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::BAND_LEFT_UP_CASUAL) && i != fBaseParams.bandIdx)) {
+            actualCalcS1Token = INT32_MAX;
+            actualCalcS2Token = 0;
+        }
+        if (fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::RIGHT_DOWN_CAUSAL) || fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::BAND) ||
+            fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::RIGHT_DOWN_CASUAL_BAND) ||
+            (fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::BAND_LEFT_UP_CASUAL) && i == fBaseParams.bandIdx)) {
+            actualCalcS1Token = actualCalcS1Token + actualS1Len - actualS2Len;
+            actualCalcS2Token = actualCalcS2Token - actualS1Len + actualS2Len;
+        }
+
+        OPS_LOG_D("FillBlockInfoLoadBalance",
+                  " b idx = %d: actualS1Len = %d, actualS2Len = %d, actualCalcS1Token = %ld, actualCalcS2Token = %ld",
+                  i, actualS1Len, actualS2Len, actualCalcS1Token, actualCalcS2Token);
+
+        // unpad 场景下s2Outer是按照最大的s2计算得到的
+        for (int64_t j = 0; j < fBaseParams.s2Outer; j++) {
+            if (fBaseParams.cvS2Inner * j >= actualS2Len) {
+                acturalBlockInfo[i][j] = 0;
+            } else {
+                int64_t leftIntersectionPoint = std::max(int64_t(fBaseParams.cvS2Inner * j) - actualCalcS2Token, 0L);
+                int64_t cvBlockTail = fBaseParams.cvS2Inner * (j + 1) > actualS2Len ?
+                                          actualS2Len - fBaseParams.cvS2Inner * j :
+                                          fBaseParams.cvS2Inner;
+
+                float acturalS1Begin = static_cast<float>(leftIntersectionPoint > int64_t(actualS1Len) ? actualS1Len : leftIntersectionPoint);
+                float acturalS1End = static_cast<float>(std::min(int64_t(actualS1Len), std::max(fBaseParams.cvS2Inner * j + cvBlockTail + actualCalcS1Token, 0L)));
+                float acturalS1Num = acturalS1Begin > acturalS1End ? 0 : acturalS1End - acturalS1Begin;
+                float acturalS2Num = static_cast<float>(cvBlockTail);
+                acturalBlockInfo[i][j] = acturalS1Num / static_cast<float>(fBaseParams.s1CvInner) + acturalS2Num / static_cast<float>(fBaseParams.cvS2Inner);
+
+                acturalBlockInfo[fBaseParams.b][0] += acturalBlockInfo[i][j] * fBaseParams.n2 * fBaseParams.g;
+                acturalBlockInfo[fBaseParams.b + 1][0] = acturalBlockInfo[fBaseParams.b + 1][0] < acturalBlockInfo[i][j] ? acturalBlockInfo[i][j] : acturalBlockInfo[fBaseParams.b + 1][0];
+            }
+        }
+
+        if (i == 0) {
+            totalBlockInfo[0][1] = fBaseParams.n2 * fBaseParams.g * totalBlockInfo[0][0];
+        } else {
+            totalBlockInfo[i][1] = fBaseParams.n2 * fBaseParams.g * totalBlockInfo[i][0] + totalBlockInfo[i - 1][1];
+        }
+    }
+}
+
 void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::FillBlockInfo(
     std::vector<std::vector<std::vector<int64_t>>> &calculatedBlockInfo,
     std::vector<std::vector<int64_t>> &totalBlockInfo)
@@ -2134,6 +2263,120 @@ void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::FillBlockInfo(
         OPS_LOG_D("FillBlockInfo", "Up to b idx = %ld , a total of %ld blocks that need to be calculated", i,
                   calculatedBlockInfo[i][0][SUM_ALL]);
     }
+}
+
+bool FlashAttentionScoreGradTilingUs1s2Bs2Regbase::isPossible(
+    const std::vector<std::vector<float>> &acturalBlockInfo, const float possibleMax)
+{
+    float currentSum = 0;
+    int64_t needCoreNum = 1;
+    int64_t n2g = fBaseParams.n2 * fBaseParams.g;
+    int64_t bn2g = fBaseParams.b * n2g;
+    for (int64_t i = 0; i < bn2g; i++) {
+        int64_t b = i / n2g;
+        for (int64_t j = 0; j < fBaseParams.s2Outer; j++) {
+            float num = acturalBlockInfo[b][j];
+            if (currentSum + num > possibleMax) {
+                needCoreNum += 1;
+                currentSum = num;
+            } else {
+                currentSum += num;
+            }
+            if (needCoreNum > fBaseParams.aicNum) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+float FlashAttentionScoreGradTilingUs1s2Bs2Regbase::binarySearchMaxBlockNumPerCore(
+    const std::vector<std::vector<float>> &acturalBlockInfo)
+{
+    float left = acturalBlockInfo[fBaseParams.b + 1][0];
+    float right = acturalBlockInfo[fBaseParams.b][0];
+    float mid = 0;
+    while (left < right - 1) {
+        mid = (left + right) / NUM_TWO;
+        if (isPossible(acturalBlockInfo, mid)) {
+            right = mid;
+        } else {
+            left = mid + 1;
+        }
+    }
+    return right;
+}
+
+bool FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetBlockInfoOfBNS4TND()
+{
+    std::vector<std::vector<int64_t>> totalBlockInfo(fBaseParams.b, std::vector<int64_t>(TOTAL_BLOCK_DIMENSION));
+    std::vector<std::vector<float>> acturalBlockInfo(fBaseParams.b + NUM_TWO, std::vector<float>(fBaseParams.s2Outer));
+    FillBlockInfoLoadBalance(totalBlockInfo, acturalBlockInfo);
+
+    float maxBlockNumPerCore = binarySearchMaxBlockNumPerCore(
+        acturalBlockInfo);
+
+    int64_t blockStarts[CORE_LIST_NUM];
+    int64_t blockEnds[CORE_LIST_NUM];
+
+    if (!CaclePerCoreBlockInfo(totalBlockInfo, acturalBlockInfo, maxBlockNumPerCore, blockStarts, blockEnds)) {
+        return false;
+    }
+
+    for (int64_t c = 0; c < fBaseParams.blockOuter; c++) {
+        OPS_LOG_D("GetBlockInfoOfBNS4TND", "blockNum[%ld], blockStarts = %ld , blockEnds = %ld", c, blockStarts[c],
+                  blockEnds[c]);
+    }
+
+    for (uint32_t c = fBaseParams.blockOuter; c < CORE_LIST_NUM; c++) {
+        blockStarts[c] = 0;
+        blockEnds[c] = 0;
+    }
+    std::copy(std::begin(blockStarts), std::end(blockStarts), std::begin(fBaseParams.blockStarts));
+    std::copy(std::begin(blockEnds), std::end(blockEnds), std::begin(fBaseParams.blockEnds));
+
+    return true;
+}
+
+bool FlashAttentionScoreGradTilingUs1s2Bs2Regbase::CaclePerCoreBlockInfo(
+    const std::vector<std::vector<int64_t>> &totalBlockInfo, const std::vector<std::vector<float>> &acturalBlockInfo,
+    const float maxBlockNumPerCore, int64_t (&blockStarts)[CORE_LIST_NUM], int64_t (&blockEnds)[CORE_LIST_NUM])
+{
+    float currentSum = 0;
+    int64_t coreIdx = 0;
+    int64_t n2g = fBaseParams.n2 * fBaseParams.g;
+    int64_t bn2g = fBaseParams.b * n2g;
+    for (int64_t i = 0; i < bn2g; i++) {
+        int64_t b = i / n2g;
+        int64_t n = i % n2g;
+        int64_t actualS1Outer = (fBaseParams.actualSeqQlen[b] + fBaseParams.s1CvInner - 1) / fBaseParams.s1CvInner;
+        for (int64_t j = 0; j < fBaseParams.s2Outer; j++) {
+            float num = acturalBlockInfo[b][j];
+            if (coreIdx >= CORE_LIST_NUM) {
+                OPS_LOG_D("GetBlockInfoOfBNS4TND", " Not support BN2S2.");
+                return false;
+            } else if (currentSum + num > maxBlockNumPerCore) {
+                OPS_LOG_D("GetBlockInfoOfBNS4TND", " blockIdx = %ld: acturalBlock = %ld", coreIdx, currentSum);
+                int64_t preBatchBlockNum = b == 0 ? 0 : totalBlockInfo[b - 1][1];
+                int64_t preNGBlockNum = n * totalBlockInfo[b][0];
+                int64_t preS2BlockNum = j * actualS1Outer;
+
+                blockEnds[coreIdx] = preBatchBlockNum + preNGBlockNum + preS2BlockNum;
+                blockStarts[coreIdx + 1] = blockEnds[coreIdx];
+                coreIdx += 1;
+                currentSum = num;
+            } else {
+                currentSum += num;
+            }
+        }
+    }
+    OPS_LOG_D("GetBlockInfoOfBNS4TND", " blockIdx = %ld: acturalBlock = %ld", coreIdx, currentSum);
+
+    blockStarts[0] = 0;
+    blockEnds[coreIdx] = totalBlockInfo[fBaseParams.b - 1][1];
+
+    fBaseParams.blockOuter = coreIdx + 1;
+    return true;
 }
 
 void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetUnpadS1S2OuterIndex(int64_t& s1oIdx, int64_t& s2oIdx,

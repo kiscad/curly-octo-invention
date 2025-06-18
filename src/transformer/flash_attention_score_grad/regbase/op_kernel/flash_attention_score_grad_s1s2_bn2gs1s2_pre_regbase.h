@@ -18,7 +18,7 @@
 
 using namespace AscendC;
 
-template <typename T1, typename T2, const uint32_t IS_TND = 0> class FlashAttentionScoreGradS1S2BNGS1S2PreRegbase {
+template <typename T1, typename T2, const uint32_t IS_TND = 0, const uint8_t SPLIT_AXIS = 0> class FlashAttentionScoreGradS1S2BNGS1S2PreRegbase {
 public:
     __aicore__ inline FlashAttentionScoreGradS1S2BNGS1S2PreRegbase(){};
     __aicore__ inline void Init(__gm__ uint8_t *dq, __gm__ uint8_t *dk, __gm__ uint8_t *dv,
@@ -82,8 +82,8 @@ public:
     half padValue{1.0};
 };
 
-template <typename T1, typename T2, const uint32_t IS_TND>
-__aicore__ inline void FlashAttentionScoreGradS1S2BNGS1S2PreRegbase<T1, T2, IS_TND>::Init(
+template <typename T1, typename T2, const uint32_t IS_TND, const uint8_t SPLIT_AXIS>
+__aicore__ inline void FlashAttentionScoreGradS1S2BNGS1S2PreRegbase<T1, T2, IS_TND, SPLIT_AXIS>::Init(
     __gm__ uint8_t *dq, __gm__ uint8_t *dk, __gm__ uint8_t *dv, __gm__ uint8_t *actual_seq_kvlen,
     __gm__ uint8_t *drop_mask, __gm__ uint8_t *workspace,
     const FlashAttentionScoreGradTilingDataUs1s2Bbn2gs1s2Regbase *orgTilingData, TPipe *pipe_in)
@@ -159,8 +159,8 @@ __aicore__ inline void FlashAttentionScoreGradS1S2BNGS1S2PreRegbase<T1, T2, IS_T
     }
 }
 
-template <typename T1, typename T2, const uint32_t IS_TND>
-__aicore__ inline void FlashAttentionScoreGradS1S2BNGS1S2PreRegbase<T1, T2, IS_TND>::Process()
+template <typename T1, typename T2, const uint32_t IS_TND, const uint8_t SPLIT_AXIS>
+__aicore__ inline void FlashAttentionScoreGradS1S2BNGS1S2PreRegbase<T1, T2, IS_TND, SPLIT_AXIS>::Process()
 {
     // process
     if (g_coreType == AIV && cBlockIdx < TilingData->preTilingData.maskCoreNum) {
@@ -171,8 +171,10 @@ __aicore__ inline void FlashAttentionScoreGradS1S2BNGS1S2PreRegbase<T1, T2, IS_T
             InitOutput<T1>(dvGm[dvOffset], initdvSize, 0);
         } else {
             InitOutput<float>(dqWorkSpaceGm[dqOffset], initdqSize, 0);
-            InitOutput<float>(dkWorkSpaceGm[dkOffset], initdkSize, 0);
-            InitOutput<float>(dvWorkSpaceGm[dvOffset], initdvSize, 0);
+            if constexpr (SPLIT_AXIS == 0) {
+                InitOutput<float>(dkWorkSpaceGm[dkOffset], initdkSize, 0);
+                InitOutput<float>(dvWorkSpaceGm[dvOffset], initdvSize, 0);    
+            }
         }
 
         if (!isDropBoolMode) {
@@ -232,8 +234,8 @@ __aicore__ inline void FlashAttentionScoreGradS1S2BNGS1S2PreRegbase<T1, T2, IS_T
     }
 }
 
-template <typename T1, typename T2, const uint32_t IS_TND>
-__aicore__ inline void FlashAttentionScoreGradS1S2BNGS1S2PreRegbase<T1, T2, IS_TND>::SyncALLCores()
+template <typename T1, typename T2, const uint32_t IS_TND, const uint8_t SPLIT_AXIS>
+__aicore__ inline void FlashAttentionScoreGradS1S2BNGS1S2PreRegbase<T1, T2, IS_TND, SPLIT_AXIS>::SyncALLCores()
 {
     SyncAll();
 }

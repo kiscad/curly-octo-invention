@@ -16,7 +16,7 @@
 #define FLASH_ATTENTION_SCORE_GRAD_S1S2_BNGS1S2_POST_KERNEL_REGBASE_H_
 #include "kernel_operator.h"
 
-template <typename T1, typename T2, typename OUTDTYPE=T1> class FlashAttentionScoreGradS1S2BNGS1S2PostRegbase {
+template <typename T1, typename T2, typename OUTDTYPE=T1, const uint8_t SPLIT_AXIS = 0> class FlashAttentionScoreGradS1S2BNGS1S2PostRegbase {
 public:
     __aicore__ inline FlashAttentionScoreGradS1S2BNGS1S2PostRegbase(){};
     __aicore__ inline void Init(__gm__ uint8_t *dq, __gm__ uint8_t *dk, __gm__ uint8_t *dv, __gm__ uint8_t *workspace,
@@ -40,8 +40,8 @@ public:
     uint32_t qPostTailNum;
 };
 
-template <typename T1, typename T2, typename OUTDTYPE>
-__aicore__ inline void FlashAttentionScoreGradS1S2BNGS1S2PostRegbase<T1, T2, OUTDTYPE>::Init(
+template <typename T1, typename T2, typename OUTDTYPE, const uint8_t SPLIT_AXIS>
+__aicore__ inline void FlashAttentionScoreGradS1S2BNGS1S2PostRegbase<T1, T2, OUTDTYPE, SPLIT_AXIS>::Init(
     __gm__ uint8_t *dq, __gm__ uint8_t *dk, __gm__ uint8_t *dv, __gm__ uint8_t *workspace,
     const FlashAttentionScoreGradTilingDataUs1s2Bbn2gs1s2Regbase *__restrict ordTilingData, TPipe *pipe_in)
 {
@@ -67,8 +67,8 @@ __aicore__ inline void FlashAttentionScoreGradS1S2BNGS1S2PostRegbase<T1, T2, OUT
     pipe->InitBuffer(outQueuePong, 1, REGBASE_POST_BASE * sizeof(OUTDTYPE));
 }
 
-template <typename T1, typename T2, typename OUTDTYPE>
-__aicore__ inline void FlashAttentionScoreGradS1S2BNGS1S2PostRegbase<T1, T2, OUTDTYPE>::Process()
+template <typename T1, typename T2, typename OUTDTYPE, const uint8_t SPLIT_AXIS>
+__aicore__ inline void FlashAttentionScoreGradS1S2BNGS1S2PostRegbase<T1, T2, OUTDTYPE, SPLIT_AXIS>::Process()
 {
     for (int qkvIdx = 0; qkvIdx < 3; qkvIdx++) {
         if (qkvIdx == 1) {
@@ -128,6 +128,11 @@ __aicore__ inline void FlashAttentionScoreGradS1S2BNGS1S2PostRegbase<T1, T2, OUT
                 DataCopy(dqkv[qkvIdx][pongIdx], vecOutPong, (pongSize + 15) >> 4 << 4);
                 outQueuePong.FreeTensor(vecOutPong);
             }
+        }
+
+        // bn2s2 dk dv no need to do muls and cast
+        if constexpr (SPLIT_AXIS == 5) {
+            break;
         }
     }
 }

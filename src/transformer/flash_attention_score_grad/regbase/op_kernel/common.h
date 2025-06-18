@@ -35,7 +35,7 @@ namespace commondef {
      (!(IsSameType<T1, float8_e5m2_t>::value || IsSameType<T1, float8_e4m3_t>::value)))
 // 是否开启L1 preload，限制条件为D <= 192，非BN2模板，非确定性计算，非TND
 #define IS_TSCM_PRELOAD(HEAD_DIM_ALIGN, T1, SPLIT_AXIS, IS_DETER, IS_TND)                                              \
-    ((HEAD_DIM_ALIGN <= (uint32_t)DTemplateType::Aligned192) && (SPLIT_AXIS == 0) && (IS_DETER == 0) &&                \
+    (((HEAD_DIM_ALIGN) <= (uint32_t)DTemplateType::Aligned192) && (((SPLIT_AXIS) == 0) || ((SPLIT_AXIS) == 5)) && ((IS_DETER) == 0) &&    \
      (!IsSameType<T1, float>::value) && (IS_TND == 0) &&                                                               \
      (!(IsSameType<T1, float8_e5m2_t>::value || IsSameType<T1, float8_e4m3_t>::value)))
 // 计算所需要的L0C空间大小
@@ -77,6 +77,7 @@ constexpr bool INPUT_ENABLE = 1;
 // SPLIT_AXIS Enum
 constexpr uint8_t BN2GS1S2 = 0;
 constexpr uint8_t BN2 = 1;
+constexpr uint8_t BN2S2 = 5;
 
 constexpr uint32_t BSNGD = 1;
 constexpr uint32_t SBNGD = 2;

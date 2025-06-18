@@ -252,6 +252,7 @@ protected:
     // output
     GlobalTensor<float> dqWorkSpaceGm, dkWorkSpaceGm, dvWorkSpaceGm;
     GlobalTensor<uint8_t> dropMaskWorkspaceGm;
+    GlobalTensor<T1> dkGm, dvGm;
     GlobalTensor<float> deterGm;
     GlobalTensor<int64_t> deterOffsetGm;
     TSCM<QuePosition::VECIN, 1, GROUP_TSCM_MASK> dsScm;
@@ -299,6 +300,8 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
     deqScaleVGm.SetGlobalBuffer((__gm__ float *)deqScaleV);
     deqScaleDyGm.SetGlobalBuffer((__gm__ float *)deqScaleDy);
     deqScaleOGm.SetGlobalBuffer((__gm__ float *)deqScaleO);
+    dkGm.SetGlobalBuffer((__gm__ T1 *)dk);
+    dvGm.SetGlobalBuffer((__gm__ T1 *)dv);
     pseSlope = pseShift;
     dsScm = dsScmIn;
     pScm = pScmIn;
@@ -683,11 +686,14 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
                 runInfo.commonRunInfo.taskId = taskId;
                 runInfo.commonRunInfo.taskIdMod2 = taskId & 1;
                 runInfo.commonRunInfo.s2RealSize = runInfo.s2CvEnd - runInfo.s2CvBegin; // 真实s2基本块大小
+                runInfo.halfS2RealSize = (runInfo.commonRunInfo.s2RealSize + 1) >> 1;
+                runInfo.firstHalfS2RealSize = runInfo.halfS2RealSize;
                 runInfo.commonRunInfo.halfS1RealSize = (runInfo.commonRunInfo.s1RealSize + 1) >> 1;
                 runInfo.commonRunInfo.firstHalfS1RealSize = runInfo.commonRunInfo.halfS1RealSize;
                 if (vSubBlockIdx == 1) {
                     runInfo.commonRunInfo.halfS1RealSize =
                         runInfo.commonRunInfo.s1RealSize - runInfo.commonRunInfo.halfS1RealSize;
+                        runInfo.halfS2RealSize = runInfo.commonRunInfo.s2RealSize - runInfo.halfS2RealSize;
                 }
                 break;
             } else {
@@ -725,11 +731,14 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
         runInfo.commonRunInfo.taskId = taskId;
         runInfo.commonRunInfo.taskIdMod2 = taskId & 1;
         runInfo.commonRunInfo.s2RealSize = runInfo.s2CvEnd - runInfo.s2CvBegin; // 真实s2基本块大小
+        runInfo.halfS2RealSize = (runInfo.commonRunInfo.s2RealSize + 1) >> 1;
+        runInfo.firstHalfS2RealSize = runInfo.halfS2RealSize;
         runInfo.commonRunInfo.halfS1RealSize = (runInfo.commonRunInfo.s1RealSize + 1) >> 1;
         runInfo.commonRunInfo.firstHalfS1RealSize = runInfo.commonRunInfo.halfS1RealSize;
         if (vSubBlockIdx == 1) {
             runInfo.commonRunInfo.halfS1RealSize =
                 runInfo.commonRunInfo.s1RealSize - runInfo.commonRunInfo.halfS1RealSize;
+                runInfo.halfS2RealSize = runInfo.commonRunInfo.s2RealSize - runInfo.halfS2RealSize;
         }
         // pse
         runInfo.commonRunInfo.b1SSOffset = runInfo.commonRunInfo.boIdx * constInfo.commonConstInfo.s1S2;

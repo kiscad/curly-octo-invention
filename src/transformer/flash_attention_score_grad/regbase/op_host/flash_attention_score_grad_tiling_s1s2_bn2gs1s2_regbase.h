@@ -175,6 +175,7 @@
      DtypeEnum inputDtype;
      bool isDeterministic = false;
      bool isBn2 = false;
+     SplitAxisEnum splitAxis = SplitAxisEnum::BN2GS1S2;
  
      ConstAxisTemplateType s1TemplateType = ConstAxisTemplateType::AlignTo128;
      ConstAxisTemplateType s2TemplateType = ConstAxisTemplateType::AlignTo128;
@@ -206,6 +207,7 @@
  
      void DoSplit();
      virtual ge::graphStatus DoSparse();
+     bool DoBn2s2Sparse();
      void GetIsDeterArr();
      bool IsValid(int64_t blockIdx);
      void GetOffset(int64_t &currentDqOffset, int64_t &currentDkDvOffset, int64_t blockIdx);
@@ -224,10 +226,18 @@
      ge::graphStatus SaveToTilingData();
      ge::graphStatus GetSparsePrefixBlockInfo();
      ge::graphStatus GetSparseUnpadBlockInfo();
+     bool GetBlockInfoOfBNS4TND();
+     bool isPossible(const std::vector<std::vector<float>> &acturalBlockInfo, const float possibleMax);
+     float binarySearchMaxBlockNumPerCore(
+         const std::vector<std::vector<float>> &acturalBlockInfo);
      int64_t FindBandIdx();
      void FillBlockInfo(std::vector<std::vector<std::vector<int64_t>>> &calculatedBlockInfo,
                         std::vector<std::vector<int64_t>> &totalBlockInfo);
- 
+     void FillBlockInfoLoadBalance(
+         std::vector<std::vector<int64_t>> &totalBlockInfo, std::vector<std::vector<float>> &acturalBlockInfo);
+     bool CaclePerCoreBlockInfo(const std::vector<std::vector<int64_t>> &totalBlockInfo,
+                                const std::vector<std::vector<float>> &acturalBlockInfo, const float maxBlockNumPerCore,
+                                int64_t (&blockStarts)[CORE_LIST_NUM], int64_t (&blockEnds)[CORE_LIST_NUM]);
      bool CheckPrefixNExist(const int64_t bIdx, const int64_t prefixN,
                             std::vector<std::vector<std::pair<int64_t, int64_t>>> &s2ValidIdx);
      void GetCommS1S2OuterInfo(const int64_t s1, const int64_t s2, int64_t (*parseInfo)[ARRAY_LENGTH]);
@@ -244,6 +254,7 @@
      ge::graphStatus ProcessOptionalInput();
      ge::graphStatus ProcessDropoutInfo();
      ge::graphStatus ProcessQuantInfo();
+     void SetSplitAxis(uint32_t queryType);
      bool CheckSparseLeftAndRight(int64_t s1oDimIdx,
          int64_t s2IdxLeft, int64_t s2IdxRight, int64_t bIdx = 0, int64_t blockIdx = 0);
      bool CheckUnpadSparseLeftAndRight(int64_t s1oDimIdx,
