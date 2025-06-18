@@ -90,6 +90,7 @@ protected:
     __aicore__ inline void ScatterProcess(GlobalTensor<float> &inGmTensor, GlobalTensor<float> &outGmTensor,
                                           int64_t scatterGmOffset);
     __aicore__ inline void Scatter();
+    __aicore__ inline void recordSecondToLastInfo();
     __aicore__ inline void Gather(GlobalTensor<T1> &inGmTensor, GlobalTensor<T1> &outGmTensor,
                                   uint64_t workSpaceOffset);
     __aicore__ inline void SendMatmul12(const int64_t a_addr, const int64_t out_addr);
@@ -176,6 +177,8 @@ protected:
     int64_t currentS2Offset{0};
     int64_t lastS1Offset;
     int64_t lastS2Offset;
+    int64_t secondLastS1Offset;
+    int64_t secondLastS2Offset;
     int64_t dimG;
     int64_t dimD;
     int64_t dimDqk;
@@ -206,6 +209,8 @@ protected:
     int64_t lastBIndex{0};
     int64_t lastS1Index{0};
     int64_t lastN2Index{0};
+    int64_t secondLastS1Index{0};
+    int64_t secondLastN2Index{0};
     uint64_t currentLoop{0};
     int32_t attenMskStartIdx{0};
     int32_t attenMskLen{0};
@@ -228,6 +233,7 @@ protected:
     int64_t selectedGmAddr{0};
     int64_t lastSelectedGmAddr{0};
     int64_t lastScatterGmAddr{0};
+    int64_t secondLastScatterGmAddr{0};
     bool isLastBN2S1{false};
     uint32_t mmPingpongIdx{0};
 
@@ -754,7 +760,7 @@ __aicore__ inline void SelectedAttentionGrad<FAGT>::ScatterProcess(GlobalTensor<
         int32_t topkIdx = topkIndicesTensor.GetValue(i);
 
         int32_t s2Idx = topkIdx * selectedBlockSize;
-        int64_t outOffset = lastS2Offset * (dimN2 * dimD) + s2Idx * (dimN2 * dimD) + lastN2Index * dimD;
+        int64_t outOffset = secondLastS2Offset * (dimN2 * dimD) + s2Idx * (dimN2 * dimD) + secondLastN2Index * dimD;
         int32_t scatterOffset = scatterGmOffset + i * selectedBlockSize * dimD;
 
         intriParams.blockCount = 1;
@@ -784,8 +790,8 @@ template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::Sca
 {
     pipe_barrier(PIPE_ALL);
     // copy tokIndices in
-    uint64_t gmOffset = lastS1Offset * (dimN2 * selectedBlockCount) + lastS1Index * (dimN2 * selectedBlockCount) +
-                        lastN2Index * selectedBlockCount;
+    uint64_t gmOffset = secondLastS1Offset * (dimN2 * selectedBlockCount) + secondLastS1Index * (dimN2 * selectedBlockCount) +
+                        secondLastN2Index * selectedBlockCount;
     DataCopyParams intriParams;
     intriParams.blockCount = 1;
     intriParams.blockLen = selectedBlockCount * sizeof(float);
@@ -795,8 +801,8 @@ template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::Sca
     set_flag(PIPE_MTE2, PIPE_S, sWaitMte2);
     wait_flag(PIPE_MTE2, PIPE_S, sWaitMte2);
 
-    ScatterProcess(scatterDkWorkspaceGm, dkWorkspaceGm, lastScatterGmAddr);
-    ScatterProcess(scatterDvWorkspaceGm, dvWorkspaceGm, lastScatterGmAddr);
+    ScatterProcess(scatterDkWorkspaceGm, dkWorkspaceGm, secondLastScatterGmAddr);
+    ScatterProcess(scatterDvWorkspaceGm, dvWorkspaceGm, secondLastScatterGmAddr);
     pipe_barrier(PIPE_ALL);
 }
 
@@ -884,6 +890,15 @@ template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::Sel
     pipe_barrier(PIPE_ALL);
 }
 
+template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::recordSecondToLastInfo()
+{
+    secondLastScatterGmAddr = lastScatterGmAddr;
+    secondLastS1Offset = lastS1Offset;
+    secondLastS2Offset = lastS2Offset;
+    secondLastS1Index = lastS1Index;
+    secondLastN2Index = lastN2Index;
+}
+
 template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::CVProcess()
 {
     // B S1 N2 G D
@@ -896,6 +911,9 @@ template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::CVP
 
     SelectAndGather();
     SendMatmul12(s1GmAddr, mm12GmAddr);
+    if (likely(currentLoop > 1)) {
+        Scatter();
+    }
 
     if (likely(currentLoop > 0)) {
         VectorProcess(lastMM12WorkspaceAddr, lastMM345InputAddr);
@@ -903,7 +921,7 @@ template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::CVP
         SendMatmulDQ(lastMM345InputAddr, lastSelectedGmAddr, lastS1GmAddr, false);
         SendMatmulDK(lastMM345InputAddr, lastS1GmAddr, lastScatterGmAddr, false);
         mm45.WaitIterateAll();
-        Scatter();
+        recordSecondToLastInfo();
     }
     lastScatterGmAddr = scatterGmAddr;
     lastMM12WorkspaceAddr = mm12GmAddr;
@@ -923,6 +941,10 @@ template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::CVP
     // 当前核的最后一次
     bool is_last = isLastBN2S1;
     if (unlikely(is_last)) {
+        if (likely(secondLastScatterGmAddr != lastScatterGmAddr)) {
+            Scatter();
+        }
+        recordSecondToLastInfo();
         VectorProcess(lastMM12WorkspaceAddr, lastMM345InputAddr);
         SendMatmulDV(lastMM345InputAddr, lastS1GmAddr, lastScatterGmAddr, true);
         SendMatmulDQ(lastMM345InputAddr, lastSelectedGmAddr, lastS1GmAddr, true);
