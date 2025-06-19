@@ -60,11 +60,11 @@ Atlas A2 训练系列产品
 
 - **参数说明：**
 
-  - query（aclTensor \*，计算输入）：Device侧的aclTensor，公式中的输入Q，数据类型支持BFLOAT16、FLOAT16，shape支持3维，[数据格式](common/数据格式.md)支持ND，综合约束请见[约束说明](#约束说明)。
-  - key（aclTensor \*，计算输入）：Device侧的aclTensor，公式中的输入K，数据类型支持BFLOAT16、FLOAT16，数据类型与`query`一致，shape支持3维，[数据格式](common/数据格式.md)支持ND，综合约束请见[约束说明](#约束说明)。
-  - value（aclTensor \*，计算输入）：Device侧的aclTensor，公式中的输入V，数据类型支持BFLOAT16、FLOAT16，数据类型与`query`一致，shape支持3维，[数据格式](common/数据格式.md)支持ND，综合约束请见[约束说明](#约束说明)。
-  - attentionOut（aclTensor \*，计算输入）：Device侧的aclTensor，注意力正向计算的最终输出，数据类型支持BFLOAT16、FLOAT16，数据类型与`query`一致，shape支持3维，[数据格式](common/数据格式.md)支持ND。
-  - attentionOutGrad（aclTensor \*，计算输入）：Device侧的aclTensor，公式中的输入dY，数据类型支持BFLOAT16、FLOAT16，数据类型与`query`一致，shape支持3维，[数据格式](common/数据格式.md)支持ND，综合约束请见[约束说明](#约束说明)。
+  - query（aclTensor \*，计算输入）：Device侧的aclTensor，公式中的输入Q，数据类型支持BFLOAT16，shape支持3维，[数据格式](common/数据格式.md)支持ND，综合约束请见[约束说明](#约束说明)。
+  - key（aclTensor \*，计算输入）：Device侧的aclTensor，公式中的输入K，数据类型支持BFLOAT16，数据类型与`query`一致，shape支持3维，[数据格式](common/数据格式.md)支持ND，综合约束请见[约束说明](#约束说明)。
+  - value（aclTensor \*，计算输入）：Device侧的aclTensor，公式中的输入V，数据类型支持BFLOAT16，数据类型与`query`一致，shape支持3维，[数据格式](common/数据格式.md)支持ND，综合约束请见[约束说明](#约束说明)。
+  - attentionOut（aclTensor \*，计算输入）：Device侧的aclTensor，注意力正向计算的最终输出，数据类型支持BFLOAT16，数据类型与`query`一致，shape支持3维，[数据格式](common/数据格式.md)支持ND。
+  - attentionOutGrad（aclTensor \*，计算输入）：Device侧的aclTensor，公式中的输入dY，数据类型支持BFLOAT16，数据类型与`query`一致，shape支持3维，[数据格式](common/数据格式.md)支持ND，综合约束请见[约束说明](#约束说明)。
   - softmaxMax（aclTensor \*，计算输入）：Device侧的aclTensor，注意力正向计算的中间输出，数据类型支持FLOAT，shape支持3维，[数据格式](common/数据格式.md)支持ND。综合约束请见[约束说明](#约束说明)。
   - softmaxSum（aclTensor \*，计算输入）：Device侧的aclTensor，注意力正向计算的中间输出，数据类型支持FLOAT，shape支持3维，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
   - topkIndices（aclTensor \*，计算输入）：Device侧的aclTensor，公式中的所选择KV的索引，数据类型支持INT32，shape支持3维，[数据格式](common/数据格式.md)支持ND，综合约束请见[约束说明](#约束说明)。
@@ -77,10 +77,10 @@ Atlas A2 训练系列产品
   - headNum（int64_t，计算输入）：Host侧的int64_t，代表head个数，即输入`query`的N轴长度，数据类型支持INT64；综合约束请见[约束说明](#约束说明)。
   - inputLayout（string \*，计算输入）：Host侧的string，代表输入`query`、`keyIn`、`value`的数据排布格式，支持TND。
     - `query`、`keyIn`、`value`数据排布格式支持从多种维度解读，其中B（Batch）表示输入样本批量大小、S（Seq-Length）表示输入样本序列长度、H（Head-Size）表示隐藏层的大小、N（Head-Num）表示多头数、G（Group）表示组数，仅对Q生效，D（Head-Dim）表示隐藏层最小的单元尺寸，且满足D=H/N。
-  - sparseMode（int64_t，计算输入）：Host侧的int，表示sparse的模式。数据类型支持INT32。目前仅支持sparseMode=2，代表leftUpCausal模式的mask，对应以左顶点为划分的下三角场景。sparse不同模式的详细说明请参见[sparse模式说明](./common/sparse_mode参数说明.md)。
-  - dqOut（aclTensor \*，计算输出）：Device侧的aclTensor，公式中的dQ，表示query的梯度，计算输出，数据类型支持BFLOAT16、FLOAT16，数据类型与query一致，shape支持3维，[数据格式](common/数据格式.md)支持ND。
-  - dkOut（aclTensor \*，计算输出）：Device侧的aclTensor，公式中的dK，表示key的梯度，计算输出，数据类型支持BFLOAT16、FLOAT16，数据类型与query一致，shape支持3维，[数据格式](common/数据格式.md)支持ND。
-  - dvOut（aclTensor \*，计算输出）：Device侧的aclTensor，公式中的dV，表示value的梯度，计算输出，数据类型支持BFLOAT16、FLOAT16，数据类型与query一致，shape支持3维，[数据格式](common/数据格式.md)支持ND。
+  - sparseMode（int64_t，计算输入）：Host侧的int，表示sparse的模式。数据类型支持INT32。默认sparseMode=0，目前仅支持sparseMode=0或2。sparse不同模式的详细说明请参见[sparse模式说明](./common/sparse_mode参数说明.md)。
+  - dqOut（aclTensor \*，计算输出）：Device侧的aclTensor，公式中的dQ，表示query的梯度，计算输出，数据类型支持BFLOAT16，数据类型与query一致，shape支持3维，[数据格式](common/数据格式.md)支持ND。
+  - dkOut（aclTensor \*，计算输出）：Device侧的aclTensor，公式中的dK，表示key的梯度，计算输出，数据类型支持BFLOAT16，数据类型与query一致，shape支持3维，[数据格式](common/数据格式.md)支持ND。
+  - dvOut（aclTensor \*，计算输出）：Device侧的aclTensor，公式中的dV，表示value的梯度，计算输出，数据类型支持BFLOAT16，数据类型与query一致，shape支持3维，[数据格式](common/数据格式.md)支持ND。
   - workspaceSize（uint64\_t \*，出参）：返回用户需要在Device侧申请的workspace大小。
   - executor（aclOpExecutor \*\*，出参）：返回op执行器，包含了算子计算流程。
 
@@ -110,26 +110,30 @@ Atlas A2 训练系列产品
 ## 约束说明
 
 - 该接口与pytorch配合使用时，需要保证CANN相关包与PyTorch相关包的版本匹配。
-- 输入query、key、value、attentionOutGrad的B：batchsize必须相等。
-- 输入query、key、value、attentionOutGrad的input_layout必须一致。
-- 输入key/value的shape必须一致，在query/key/value的d大小相同的情况下，query/attentionOutGrad的shape必须一致。
-- 输入attentionOut/attentionOutGrad的shape必须一致。
+- 输入query、key、value仅支持BFLOAT16。
+- 输入query、key、value、attentionOut、attentionOutGrad的B（batchsize）必须相等。
+- 输入key、value的N（numHead）必须一致。
+- 输入query、attentionOut、attentionOutGrad的N（numHead）必须一致。
+- 输入value、attentionOut、attentionOutGrad的D（HeadDim）必须一致。
+- 输入attentionOut、attentionOutGrad的shape必须一致。
+- 输入query、key、value、attentionOut、attentionOutGrad的inputLayout必须一致。
 - 输出dqOut的shape必须与query的shape一致。
 - 输出dkOut的shape必须与key的shape一致。
 - 输出dvOut的shape必须与value的shape一致。
 - 关于数据shape的约束，以inputLayout的TND举例。其中：
-  - T：取值范围为1\~2M。T表示所有batch下S的和。
+  - T1：取值范围为1\~2M。T1表示query所有batch下S的和。
+  - T2：取值范围为1\~2M。T2表示key、value所有batch下S的和。
   - B：取值范围为1\~2M。
   - N1：取值范围为1\~128。表示query的headNum。N1必须为N2的整数倍。
   - N2：取值范围为1\~128。表示key、value的headNum。
   - G：取值范围为1\~32。G = N1 / N2
   - S：取值范围为1\~128K。对于key、value的S 必须大于等于selectedBlockSize * selectedBlockCount, 且必须为selectedBlockSize的整数倍。
-  - D：取值范围为192或128，支持K和V的d不相等。
-- 关于softmaxMax与softmaxSum参数的约束：\[T, N, 8\]。
-- 关于topkIndices参数的约束：[T, N, selectedBlockCount]。
+  - D：取值范围为192或128，支持K和V的D（HeadDim）不相等。
+- 关于softmaxMax与softmaxSum参数的约束：\[T1, N1, 8\]。
+- 关于topkIndices参数的约束：[T1, N2, selectedBlockCount]。
 - headNum的取值必须和传入的Query中的N值保持一致。
-- selectedBlockSize 必须为16的整数倍，最大支持64。
-- selectedBlockCount最大支持64。
+- selectedBlockSize必须为16的整数倍，最大支持128。
+- selectedBlockCount必须为16的整数倍，最大支持64。
 - 仅支持TND的inputLayout。
 - 仅支持sparseMode=0或2。
 

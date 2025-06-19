@@ -40,7 +40,10 @@ uint64_t NsaSelectedAttentionGradTiling::GetTilingKey() const
     if (tmpData.attenEnable) {
         tilingKey += 2;
     }
-    OPS_LOG_I(context_, "NsaSelectedAttentionGrad DoTiling success, tilingkey is" " %lu.", tilingKey);
+    OPS_LOG_I(context_,
+              "NsaSelectedAttentionGrad DoTiling success, tilingkey is"
+              " %lu.",
+              tilingKey);
     return tilingKey;
 }
 
@@ -105,11 +108,10 @@ ge::graphStatus NsaSelectedAttentionGradTiling::GetShapeAttrsInfo()
         return status;
     }
 
-    auto selcted_block_count = *context_->GetAttrs()->GetAttrPointer<int>(SELECTED_BLOCK_COUNT);
-    auto selcted_block_size = *context_->GetAttrs()->GetAttrPointer<int>(SELECTED_BLOCK_SIZE);
+    auto selected_block_count = *context_->GetAttrs()->GetAttrPointer<int>(SELECTED_BLOCK_COUNT);
+    auto selected_block_size = *context_->GetAttrs()->GetAttrPointer<int>(SELECTED_BLOCK_SIZE);
     auto sparse_mode = *context_->GetAttrs()->GetAttrPointer<int>(SPARSE_MODE);
-    tmpData.selcted_block_count = selcted_block_count;
-    tmpData.selcted_block_size = selcted_block_size;
+
     if (sparse_mode == 0) {
         tmpData.attenEnable = false;
     } else if (sparse_mode == 2) {
@@ -120,9 +122,32 @@ ge::graphStatus NsaSelectedAttentionGradTiling::GetShapeAttrsInfo()
         return ge::GRAPH_FAILED;
     }
 
+    if (selected_block_count > 64 || selected_block_count % 16 != 0) {
+        OPS_LOG_E(context_,
+                  "NsaSelectedAttentionGrad only support selected_block_count less than 64 and must align to 16, now "
+                  "selected_block_count=%d.",
+                  selected_block_count);
+        return ge::GRAPH_FAILED;
+    }
+
+    /*
+     * Due to the limitation of UB space, the selected_block_size must be less than 128.
+     * If you need to support larger sizes, you should split and modify the scatter process in kernel code.
+     */
+    if (selected_block_size > 128 || selected_block_size % 16 != 0) {
+        OPS_LOG_E(context_,
+                  "NsaSelectedAttentionGrad only support selected_block_size less than 64 and must align to 16, now "
+                  "selected_block_size=%d.",
+                  selected_block_size);
+        return ge::GRAPH_FAILED;
+    }
+
+
+    tmpData.selected_block_count = selected_block_count;
+    tmpData.selected_block_size = selected_block_size;
     tilingData.opInfo.set_scaleValue(*context_->GetAttrs()->GetAttrPointer<float>(SCALE_VALUE));
-    tilingData.opInfo.set_selectedBlockCount(selcted_block_count);
-    tilingData.opInfo.set_selectedBlockSize(selcted_block_size);
+    tilingData.opInfo.set_selectedBlockCount(selected_block_count);
+    tilingData.opInfo.set_selectedBlockSize(selected_block_size);
     return ge::GRAPH_SUCCESS;
 }
 
@@ -161,7 +186,7 @@ ge::graphStatus NsaSelectedAttentionGradTiling::DoOpTiling()
 
     // Init
     singleM = tilingData.opInfo.get_G();
-    singleN = tmpData.selcted_block_count * tmpData.selcted_block_size;
+    singleN = tmpData.selected_block_count * tmpData.selected_block_size;
 
     // setTilingData
     tilingData.splitCoreParams.set_singleM(singleM);
@@ -267,7 +292,7 @@ ge::graphStatus NsaSelectedAttentionGradTiling::DoCastTiling()
     if (tilingData.opInfo.get_layout() == static_cast<uint32_t>(InputLayout::TND)) {
         allNumValue = tmpData.t2 * tilingData.opInfo.get_N2() * 1 * tilingData.opInfo.get_D2();
     }
-    
+
     uint32_t typeSize = tmpData.queryType == ge::DT_FLOAT ? B32 : B16;
     uint32_t usedCoreNum = tilingData.opInfo.get_castUsedCoreNum();
     constexpr uint32_t postNzCoexNode = 10;
@@ -295,8 +320,7 @@ ge::graphStatus NsaSelectedAttentionGradTiling::DoCastTiling()
     int64_t qPostBlockFactor = (qPostBlockOuterTotal + usedCoreNum - 1) / usedCoreNum;
 
     int64_t kPostBaseNum = qPostBaseNum;
-    OPS_ERR_IF(kPostBaseNum == 0, OPS_REPORT_VECTOR_INNER_ERR(context_, "kPostBaseNum is 0."),
-               return ge::GRAPH_FAILED);
+    OPS_ERR_IF(kPostBaseNum == 0, OPS_REPORT_VECTOR_INNER_ERR(context_, "kPostBaseNum is 0."), return ge::GRAPH_FAILED);
     int64_t kPostBlockTotal = allNumKey / dAlign * tilingData.opInfo.get_D();
     int64_t kSizeAlign = (kPostBlockTotal + GM_ALIGN - 1) / GM_ALIGN * GM_ALIGN * typeSize;
     int64_t kPostTailNumTmp = kPostBlockTotal % kPostBaseNum;
@@ -305,8 +329,7 @@ ge::graphStatus NsaSelectedAttentionGradTiling::DoCastTiling()
     int64_t kPostBlockFactor = (kPostBlockOuterTotal + usedCoreNum - 1) / usedCoreNum;
 
     int64_t vPostBaseNum = postUbBaseSize / typeSize / d2Align * tilingData.opInfo.get_D2();
-    OPS_ERR_IF(vPostBaseNum == 0, OPS_REPORT_VECTOR_INNER_ERR(context_, "vPostBaseNum is 0."),
-               return ge::GRAPH_FAILED);
+    OPS_ERR_IF(vPostBaseNum == 0, OPS_REPORT_VECTOR_INNER_ERR(context_, "vPostBaseNum is 0."), return ge::GRAPH_FAILED);
     int64_t vPostBlockTotal = allNumValue / d2Align * tilingData.opInfo.get_D2();
     int64_t vSizeAlign = (vPostBlockTotal + GM_ALIGN - 1) / GM_ALIGN * GM_ALIGN * typeSize;
     int64_t vPostTailNumTmp = vPostBlockTotal % vPostBaseNum;
@@ -357,12 +380,12 @@ ge::graphStatus NsaSelectedAttentionGradTiling::GetWorkspaceSize()
     int64_t currentUseCoreNum = tilingData.opInfo.get_usedCoreNum();
     int64_t launchBlockDims = aicoreParams_.blockDim;
     int64_t inputDtypeSize = tmpData.queryType == ge::DT_FLOAT ? B32 : B16;
-    int64_t selectedS2 = tmpData.selcted_block_count * tmpData.selcted_block_size;
+    int64_t selectedS2 = tmpData.selected_block_count * tmpData.selected_block_size;
 
     // Tiling传递的内存大小、起始地址，统一为字节数，单位为B
     auto blockdim = CalcTschBlockDim(launchBlockDims, aicoreParams_.aicNum, aicoreParams_.blockDim);
-    OPS_ERR_IF(
-        blockdim == 0, OPS_REPORT_VECTOR_INNER_ERR(context_, "blockdim is 0, aicNum is %lu, aivNum is %lu.",
+    OPS_ERR_IF(blockdim == 0,
+               OPS_REPORT_VECTOR_INNER_ERR(context_, "blockdim is 0, aicNum is %lu, aivNum is %lu.",
                                            aicoreParams_.aicNum, aicoreParams_.blockDim),
                return ge::GRAPH_FAILED);
     context_->SetBlockDim(blockdim);
@@ -393,8 +416,12 @@ ge::graphStatus NsaSelectedAttentionGradTiling::GetWorkspaceSize()
     selectedVWorkspaceLen = AlignData(selectedVWorkspaceLen, GM_ALIGN);
     scatterDkWorkspaceLen = AlignData(scatterDkWorkspaceLen, GM_ALIGN);
     scatterDvWorkspaceLen = AlignData(scatterDvWorkspaceLen, GM_ALIGN);
-
-    selectedKWorkspaceLen *= PING_PONG_BUFFER;
+    /**
+     * Since the select operation will copy the key data, but when we calculate dq, we also need the key data.
+     * However, due to the optimization of scatter process, it will conflict with the select process.
+     * Therefore, we need 3 buffers to store the key data.
+     */
+    selectedKWorkspaceLen *= 3;
     selectedVWorkspaceLen *= PING_PONG_BUFFER;
     scatterDkWorkspaceLen *= PING_PONG_BUFFER;
     scatterDvWorkspaceLen *= PING_PONG_BUFFER;
@@ -565,8 +592,7 @@ ge::graphStatus NsaSelectedAttentionGradTiling::SetBaseInfo(const gert::Shape &q
     tmpData.s2 = tilingData.opInfo.get_S2();
 
     auto ret = CheckDtypeValid(context_);
-    OPS_ERR_IF(
-        ret != ge::GRAPH_SUCCESS, OPS_LOG_W(context_, "dtype is invalid."), return ret);
+    OPS_ERR_IF(ret != ge::GRAPH_SUCCESS, OPS_LOG_W(context_, "dtype is invalid."), return ret);
 
     return CheckTndShapeValid(context_, tmpData.t1, dimN1, tmpData.d, tmpData.d2);
 }
@@ -604,10 +630,11 @@ ge::graphStatus NsaSelectedAttentionGradTiling::Setmm1TilingData(matmul_tiling::
     mm1.SetOrgShape(singleM, singleN, tmpData.d2);
     mm1.SetBias(false);
     mm1.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize);
-    mm1.SetFixSplit(singleM, singleN, -1);
 
-    OPS_ERR_IF((mm1.GetTiling(tilingData.mm1TilingData) != 0),
-               OPS_LOG_W(context_, "NsaSelectedAttentionGrad mm1 GetTiling Failed."), return ge::GRAPH_PARAM_INVALID);
+    if (mm1.GetTiling(tilingData.mm1TilingData) != 0) {
+        OPS_LOG_E(context_, "NsaSelectedAttentionGrad mm1 GetTiling Failed.");
+        return ge::GRAPH_FAILED;
+    }
     tilingData.mm1TilingData.set_shareMode(0);
     tilingData.mm1TilingData.set_shareL1Size(aicoreParams_.l1Size);
     tilingData.mm1TilingData.set_shareL0CSize(aicoreParams_.l0cSize);
@@ -627,10 +654,11 @@ ge::graphStatus NsaSelectedAttentionGradTiling::Setmm2TilingData(matmul_tiling::
     mm2.SetOrgShape(singleM, singleN, tmpData.d);
     mm2.SetBias(false);
     mm2.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize);
-    mm2.SetFixSplit(singleM, singleN, -1);
 
-    OPS_ERR_IF((mm2.GetTiling(tilingData.mm2TilingData) != 0),
-               OPS_LOG_W(context_, "NsaSelectedAttentionGrad mm2 GetTiling Failed."), return ge::GRAPH_PARAM_INVALID);
+    if (mm2.GetTiling(tilingData.mm2TilingData) != 0) {
+        OPS_LOG_E(context_, "NsaSelectedAttentionGrad mm2 GetTiling Failed.");
+        return ge::GRAPH_FAILED;
+    }
     tilingData.mm2TilingData.set_shareMode(0);
     tilingData.mm2TilingData.set_shareL1Size(aicoreParams_.l1Size);
     tilingData.mm2TilingData.set_shareL0CSize(aicoreParams_.l0cSize);
@@ -649,10 +677,12 @@ ge::graphStatus NsaSelectedAttentionGradTiling::Setmm3TilingData(matmul_tiling::
     mm31.SetShape(singleM, tilingData.opInfo.get_D(), singleN);
     mm31.SetOrgShape(singleM, tilingData.opInfo.get_D(), singleN);
     mm31.SetBias(false);
-
     mm31.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize);
-    OPS_ERR_IF((mm31.GetTiling(tilingData.mm31TilingData) != 0),
-               OPS_LOG_W(context_, "NsaSelectedAttentionGrad mm3 GetTiling Failed."), return ge::GRAPH_PARAM_INVALID);
+
+    if (mm31.GetTiling(tilingData.mm31TilingData) != 0) {
+        OPS_LOG_E(context_, "NsaSelectedAttentionGrad mm3 GetTiling Failed.");
+        return ge::GRAPH_FAILED;
+    }
     tilingData.mm31TilingData.set_shareMode(0);
     tilingData.mm31TilingData.set_shareL1Size(aicoreParams_.l1Size);
     tilingData.mm31TilingData.set_shareL0CSize(aicoreParams_.l0cSize);
@@ -672,10 +702,12 @@ ge::graphStatus NsaSelectedAttentionGradTiling::Setmm4TilingData(matmul_tiling::
     mm4.SetShape(singleN, tilingData.opInfo.get_D2(), singleM);
     mm4.SetOrgShape(singleN, tilingData.opInfo.get_D2(), singleM);
     mm4.SetBias(false);
-
     mm4.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize);
-    OPS_ERR_IF((mm4.GetTiling(tilingData.mm4TilingData) != 0),
-               OPS_LOG_W(context_, "NsaSelectedAttentionGrad mm4 GetTiling Failed."), return ge::GRAPH_PARAM_INVALID);
+
+    if (mm4.GetTiling(tilingData.mm4TilingData) != 0) {
+        OPS_LOG_E(context_, "NsaSelectedAttentionGrad mm4 GetTiling Failed.");
+        return ge::GRAPH_FAILED;
+    }
     tilingData.mm4TilingData.set_shareMode(0);
     tilingData.mm4TilingData.set_shareL1Size(aicoreParams_.l1Size);
     tilingData.mm4TilingData.set_shareL0CSize(aicoreParams_.l0cSize);
@@ -685,7 +717,7 @@ ge::graphStatus NsaSelectedAttentionGradTiling::Setmm4TilingData(matmul_tiling::
 }
 
 ge::graphStatus NsaSelectedAttentionGradTiling::Setmm5TilingData(matmul_tiling::DataType inputDtype,
-                                                                  matmul_tiling::DataType outputDtype)
+                                                                 matmul_tiling::DataType outputDtype)
 {
     matmul_tiling::MatmulApiTiling mm5;
     mm5.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, inputDtype, true);
@@ -694,10 +726,12 @@ ge::graphStatus NsaSelectedAttentionGradTiling::Setmm5TilingData(matmul_tiling::
     mm5.SetShape(singleN, tilingData.opInfo.get_D(), singleM);
     mm5.SetOrgShape(singleN, tilingData.opInfo.get_D(), singleM);
     mm5.SetBias(false);
-
     mm5.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize);
-    OPS_ERR_IF((mm5.GetTiling(tilingData.mm5TilingData) != 0),
-               OPS_LOG_W(context_, "NsaSelectedAttentionGrad mm5 GetTiling Failed."), return ge::GRAPH_PARAM_INVALID);
+
+    if (mm5.GetTiling(tilingData.mm5TilingData) != 0) {
+        OPS_LOG_E(context_, "NsaSelectedAttentionGrad mm5 GetTiling Failed.");
+        return ge::GRAPH_FAILED;
+    }
     tilingData.mm5TilingData.set_shareMode(0);
     tilingData.mm5TilingData.set_shareL1Size(aicoreParams_.l1Size);
     tilingData.mm5TilingData.set_shareL0CSize(aicoreParams_.l0cSize);

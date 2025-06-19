@@ -39,8 +39,8 @@ struct TempParams {
     int64_t d2;
     uint32_t layout;
     int64_t sumS1S2Product = 0;
-    uint32_t selcted_block_count;
-    uint32_t selcted_block_size;
+    uint32_t selected_block_count;
+    uint32_t selected_block_size;
     bool attenEnable = false;
 };
 

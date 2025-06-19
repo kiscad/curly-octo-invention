@@ -93,8 +93,8 @@ protected:
                                           int64_t scatterGmOffset, int64_t headDim);
     __aicore__ inline void Scatter();
     __aicore__ inline void recordSecondToLastInfo();
-    __aicore__ inline void Gather(GlobalTensor<T1> &inGmTensor, GlobalTensor<T1> &outGmTensor,
-                                  uint64_t workSpaceOffset, int64_t headDim);
+    __aicore__ inline void Gather(GlobalTensor<T1> &inGmTensor, GlobalTensor<T1> &outGmTensor, uint64_t workSpaceOffset,
+                                  int64_t headDim);
     __aicore__ inline void SendMatmul12(const int64_t mm2_a_in_addr, const int64_t mm1_a_in_addr,
                                         const int64_t out_addr);
     __aicore__ inline void SendMatmulDV(const int64_t a_in_addr, const int64_t b_in_addr, const int64_t out_addr,
@@ -185,8 +185,8 @@ protected:
     int64_t dimG;
     int64_t dimD;
     int64_t dimD2;
-    int64_t dimDqk;  // Dqk = D
-    int64_t dimDv;   // Dv = D2
+    int64_t dimDqk; // Dqk = D
+    int64_t dimDv;  // Dv = D2
     int64_t dimDAlign;
     int64_t dimD2Align;
     int64_t dimTkv{0};
@@ -248,6 +248,7 @@ protected:
     int64_t secondLastScatterDvGmAddr{0};
     bool isLastBN2S1{false};
     uint32_t mmPingpongIdx{0};
+    uint32_t selectdKPPPidx{0};
 
     event_t vWaitMte2;
     event_t mte3WaitMte2;
@@ -335,7 +336,7 @@ SelectedAttentionGrad<FAGT>::InitParams(const NsaSelectedAttentionGradTilingData
     dkWorkspaceLen = tilingData->opInfo.dkWorkspaceLen;
     dvWorkspaceLen = tilingData->opInfo.dvWorkspaceLen;
 
-    selectedKWspOffset = selectedKWorkspaceLen / sizeof(T1) / 2;
+    selectedKWspOffset = selectedKWorkspaceLen / sizeof(T1) / 3;
     selectedVWspOffset = selectedVWorkspaceLen / sizeof(T1) / 2;
     scatterdkWspOffset = scatterDkWorkspaceLen / sizeof(float) / 2;
     scatterdvWspOffset = scatterDvWorkspaceLen / sizeof(float) / 2;
@@ -397,14 +398,16 @@ template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::Get
 
 template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::InitUB(TPipe *pipe)
 {
-    pipe->InitBuffer(vecQue, 191 * 1024);
     uint32_t dataSize = params.singleM * dimDv;
     uint32_t ubOffset = 0;
+    uint32_t rowsumUbOffset = 0;
+    uint32_t totalUbSpace = 191 * 1024;
 
-    // select&gathers
-    int32_t topkNumber = AlignTo<int32_t>(selectedBlockCount * 2, BLOCK);
+    pipe->InitBuffer(vecQue, totalUbSpace);
+
+    // topk
+    int32_t topkNumber = AlignTo<int32_t>(selectedBlockCount, BLOCK);
     topkIndicesTensor = vecQue.GetWithOffset<int32_t>(topkNumber, ubOffset);
-    gatherTensor = vecQue.GetWithOffset<T1>(191 * 1024 - topkNumber, topkNumber * sizeof(int32_t));
     ubOffset += topkNumber * sizeof(int32_t);
 
     // rowsum out
@@ -414,6 +417,7 @@ template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::Ini
     ubOffset += dimG * BLOCK_FP32 * sizeof(float);
     sumTensor = vecQue.GetWithOffset<float>(dimG * BLOCK_FP32, ubOffset);
     ubOffset += dimG * BLOCK_FP32 * sizeof(float);
+    rowsumUbOffset = ubOffset;
 
     // rowsum cal
     attentionGradT1Tensor = vecQue.GetWithOffset<T1>(dimG * dimDv, ubOffset);
@@ -437,8 +441,9 @@ template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::Ini
     sftgOutT1Tensor = vecQue.GetWithOffset<T1>(sftDataSize, ubOffset);
     ubOffset += sftDataSize * sizeof(T1);
 
-    helpTensor = vecQue.GetWithOffset<uint8_t>(64 * 1024, 96 * 1024);
-    scatterTensor = vecQue.GetWithOffset<float>(64 * 1024 / sizeof(float), 96 * 1024);
+    helpTensor = vecQue.GetWithOffset<uint8_t>((totalUbSpace - rowsumUbOffset) / sizeof(uint8_t), rowsumUbOffset);
+    gatherTensor = vecQue.GetWithOffset<T1>((totalUbSpace - rowsumUbOffset) / sizeof(T1), rowsumUbOffset);
+    scatterTensor = vecQue.GetWithOffset<float>((totalUbSpace - rowsumUbOffset) / sizeof(float), rowsumUbOffset);
 
 
     uint32_t attentionShape[2] = {params.singleM, static_cast<uint32_t>(dimDv)};
@@ -776,26 +781,22 @@ __aicore__ inline void SelectedAttentionGrad<FAGT>::ScatterProcess(GlobalTensor<
                                                                    int64_t scatterGmOffset, int64_t headDim)
 {
     DataCopyParams intriParams;
+    intriParams.blockCount = selectedBlockSize;
+    intriParams.blockLen = headDim * sizeof(float);
+    intriParams.srcStride = 0;
+    intriParams.dstStride = (dimN2 - 1) * headDim * sizeof(float);
     for (int32_t i = 0; i < selectedBlockCount; i++) {
         int32_t topkIdx = topkIndicesTensor.GetValue(i);
 
         int32_t s2Idx = topkIdx * selectedBlockSize;
-        int64_t outOffset = secondLastS2Offset * (dimN2 * headDim) + s2Idx * (dimN2 * headDim) + secondLastN2Index * headDim;
+        int64_t outOffset =
+            secondLastS2Offset * (dimN2 * headDim) + s2Idx * (dimN2 * headDim) + secondLastN2Index * headDim;
         int32_t scatterOffset = scatterGmOffset + i * selectedBlockSize * headDim;
 
-        intriParams.blockCount = 1;
-        intriParams.blockLen = selectedBlockSize * headDim * sizeof(float);
-        intriParams.srcStride = 0;
-        intriParams.dstStride = 0;
-        DataCopyPad(scatterTensor, inGmTensor[scatterOffset], intriParams, {false, 0, 0, 0});
+        DataCopy(scatterTensor, inGmTensor[scatterOffset], selectedBlockSize * headDim);
 
         set_flag(PIPE_MTE2, PIPE_MTE3, mte3WaitMte2);
         wait_flag(PIPE_MTE2, PIPE_MTE3, mte3WaitMte2);
-
-        intriParams.blockCount = selectedBlockSize;
-        intriParams.blockLen = headDim * sizeof(float);
-        intriParams.srcStride = 0;
-        intriParams.dstStride = (dimN2 - 1) * headDim * sizeof(float);
 
         SetAtomicAdd<float>();
         DataCopyPad(outGmTensor[outOffset], scatterTensor, intriParams);
@@ -810,11 +811,11 @@ template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::Sca
 {
     pipe_barrier(PIPE_ALL);
     // copy tokIndices in
-    uint64_t gmOffset = secondLastS1Offset * (dimN2 * selectedBlockCount) + secondLastS1Index * (dimN2 * selectedBlockCount) +
-                        secondLastN2Index * selectedBlockCount;
+    uint64_t gmOffset = secondLastS1Offset * (dimN2 * selectedBlockCount) +
+                        secondLastS1Index * (dimN2 * selectedBlockCount) + secondLastN2Index * selectedBlockCount;
     DataCopyParams intriParams;
     intriParams.blockCount = 1;
-    intriParams.blockLen = selectedBlockCount * sizeof(float);
+    intriParams.blockLen = selectedBlockCount * sizeof(int32_t);
     intriParams.srcStride = 0;
     intriParams.dstStride = 0;
     DataCopyPad(topkIndicesTensor, topkIndicesGm[gmOffset], intriParams, {false, 0, 0, 0});
@@ -897,7 +898,7 @@ template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::Sel
     // copy tokIndices in
     DataCopyParams intriParams;
     intriParams.blockCount = 1;
-    intriParams.blockLen = selectedBlockCount * sizeof(float);
+    intriParams.blockLen = selectedBlockCount * sizeof(int32_t);
     intriParams.srcStride = 0;
     intriParams.dstStride = 0;
     uint64_t gmOffset = currentS1Offset * (dimN2 * selectedBlockCount) + s1Index * (dimN2 * selectedBlockCount) +
@@ -931,8 +932,7 @@ template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::CVP
     s2KGmAddr = currentS2Offset * (dimN2 * dimD) + n2Index * dimD;
     // Value: B S2 N2 1 D2
     s2VGmAddr = currentS2Offset * (dimN2 * dimD2) + n2Index * dimD2;
-
-    selectedKGmAddr = mmPingpongIdx * selectedKWspOffset;
+    selectedKGmAddr = selectdKPPPidx * selectedKWspOffset;
     selectedVGmAddr = mmPingpongIdx * selectedVWspOffset;
     int64_t mm12GmAddr = mmPingpongIdx * mm12InputWspOffset;
     int64_t scatterDkGmAddr = mmPingpongIdx * scatterdkWspOffset;
@@ -941,17 +941,16 @@ template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::CVP
     SelectAndGather();
     SendMatmul12(s1QGmAddr, s1AGGmAddr, mm12GmAddr);
 
-    if (likely(currentLoop > 1)) {
-        Scatter();
-    }
-
     if (likely(currentLoop > 0)) {
         VectorProcess(lastMM12WorkspaceAddr, lastMM345InputAddr);
         SendMatmulDV(lastMM345InputAddr, lastS1AGGmAddr, lastScatterDvGmAddr, false);
         SendMatmulDQ(lastMM345InputAddr, lastSelectedKGmAddr, lastS1QGmAddr, false);
         SendMatmulDK(lastMM345InputAddr, lastS1QGmAddr, lastScatterDkGmAddr, false);
-        mm4.WaitIterateAll();
-        mm5.WaitIterateAll();
+        if (currentLoop > 1) {
+            mm4.WaitIterateAll();
+            mm5.WaitIterateAll();
+            Scatter();
+        }
         recordSecondToLastInfo();
     }
     lastScatterDkGmAddr = scatterDkGmAddr;
@@ -962,6 +961,7 @@ template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::CVP
     lastS1AGGmAddr = s1AGGmAddr;
     lastSelectedKGmAddr = selectedKGmAddr;
     mmPingpongIdx = 1 - mmPingpongIdx;
+    selectdKPPPidx = (selectdKPPPidx + 1) % 3;
     currentLoop++; // 记录生效的绝对次数
     lastBIndex = bIndex;
     lastS1Offset = currentS1Offset;
@@ -970,10 +970,13 @@ template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::CVP
     lastN2Index = n2Index;
     lastAttenMskLen = attenMskLen;
     lastAttenMskStartIdx = attenMskStartIdx;
+
     // 当前核的最后一次
     bool is_last = isLastBN2S1;
     if (unlikely(is_last)) {
-        if (likely(secondLastScatterDkGmAddr != lastScatterDkGmAddr)) {
+        if (secondLastScatterDkGmAddr != lastScatterDkGmAddr) {
+            mm4.WaitIterateAll();
+            mm5.WaitIterateAll();
             Scatter();
         }
         recordSecondToLastInfo();

@@ -534,3 +534,4 @@ src/transformer/nsa_compress_attention/nsa_compress_attention_common.h
 src/transformer/nsa_compress_attention/nsa_compress_attention_s1s2_bn2gs1_sab.h
 src/transformer/nsa_compress_attention/nsa_compress_attention_var_len_score_sab.h
 src/transformer/nsa_compress_attention/nsa_compress_attention.cpp
+src/transformer/nsa_selected_attention_grad/ophost/nsa_selected_attention_grad_tiling_bs1.cpp
