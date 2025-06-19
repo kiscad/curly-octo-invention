@@ -1344,7 +1344,7 @@ bool FlashAttentionScoreGradTilingUs1s2Bs2Regbase::SetPrefixSparseParams()
         prefixN.push_back(value[i]);
     }
 
-    if (static_cast<int64_t>(prefixN.size()) == fBaseParams.b && prefixN.size() < BATCH_MAX_SIZE) {
+    if (static_cast<int64_t>(prefixN.size()) == fBaseParams.b && prefixN.size() <= BATCH_MAX_SIZE) {
         std::copy(prefixN.begin(), prefixN.end(), fBaseParams.prefixN);
         return true;
     } else {
@@ -1866,7 +1866,7 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::ProcessTokensInfo(
     // 校验pad场景token是否合法
     if (fBaseParams.layoutType != INPUT_FROAMT_TND &&
         (-fBaseParams.s1Token > int64_t(fBaseParams.s2) || -fBaseParams.s2Token > int64_t(fBaseParams.s1) ||
-         (fBaseParams.s1Token + fBaseParams.s2Token) <= 0)) {
+         (fBaseParams.s1Token + fBaseParams.s2Token) < 0)) {
         OPS_LOG_E(
             "ProcessTokensInfo",
             "pre_token and next_token is invalid in the pad scene, got s1 %ld, s2 %ld,  pre_token %ld, next_token %ld",
