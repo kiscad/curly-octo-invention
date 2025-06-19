@@ -26,13 +26,15 @@ public:
                                 __gm__ uint8_t *actual_seq_qlen, __gm__ uint8_t *actual_seq_kvlen,
                                 __gm__ uint8_t *workspace, const TILING_TYPE *__restrict ordTilingData, TPipe *pipe_in);
     __aicore__ inline void Process();
-    __aicore__ inline void InitIndex(uint64_t startIdx, int64_t curG, int64_t &curS, GM_ADDR seqS);
+    __aicore__ inline void InitIndex(uint64_t startIdx, int64_t curG, int64_t &curS, int64_t headDim,
+                                     int64_t headDimAlign, GM_ADDR seqS);
     __aicore__ inline void NZ2ND(LocalTensor<float> &dstTensor, LocalTensor<float> &srcTensor, uint64_t sLen,
-                                 uint64_t ubOffset, uint64_t srcUbOffset);
+                                 uint64_t ubOffset, uint64_t srcUbOffset, int64_t headDimAlign);
     __aicore__ inline void NZVecClc(GlobalTensor<float> srcGm, GlobalTensor<OUT_TYPE> dstGm, uint64_t dataSize,
-                                    GM_ADDR seqS, int64_t curG, int64_t &curS, bool needMuls, int64_t flag);
+                                    GM_ADDR seqS, int64_t curG, int64_t &curS, int64_t headDim, int64_t headDimAlign,
+                                    bool needMuls, int64_t flag);
     __aicore__ inline void NZProcess();
-    __aicore__ inline void ComputeDataCopyOffset(int64_t curG, int64_t &curS);
+    __aicore__ inline void ComputeDataCopyOffset(int64_t curG, int64_t &curS, int64_t headDim, int64_t headDimAlign);
 
     constexpr static uint32_t BUFFER_NUM = 1;
     TPipe *pipe;
@@ -68,11 +70,16 @@ public:
     int64_t qPostBaseNum;
     int64_t qPostTailNum;
     uint64_t qSizeAlign;
-    int64_t kvPostBlockFactor;
-    uint64_t kvPostBlockTotal;
-    int64_t kvPostBaseNum;
-    int64_t kvPostTailNum;
-    uint64_t kvSizeAlign;
+    int64_t kPostBlockFactor;
+    uint64_t kPostBlockTotal;
+    int64_t kPostBaseNum;
+    int64_t kPostTailNum;
+    uint64_t kSizeAlign;
+    int64_t vPostBlockFactor;
+    uint64_t vPostBlockTotal;
+    int64_t vPostBaseNum;
+    int64_t vPostTailNum;
+    uint64_t vSizeAlign;
 
     // org shape info
     int64_t b;
@@ -81,7 +88,9 @@ public:
     int64_t s1;
     int64_t s2;
     int64_t d;
+    int64_t d2;
     int64_t dAlign;
+    int64_t d2Align;
 
     constexpr static uint32_t BNGSD = 0;
     constexpr static uint32_t SBNGD = 1;
@@ -129,12 +138,17 @@ __aicore__ inline void NsaSelectedAttentionGradPost<OUT_TYPE, TILING_TYPE, CAST_
     qPostBlockTotal = tilingData->postTilingData.qPostBlockTotal;
     qPostBaseNum = tilingData->postTilingData.qPostBaseNum;
     qPostTailNum = tilingData->postTilingData.qPostTailNum;
-    kvPostBlockFactor = tilingData->postTilingData.kvPostBlockFactor;
-    kvPostBlockTotal = tilingData->postTilingData.kvPostBlockTotal;
-    kvPostBaseNum = tilingData->postTilingData.kvPostBaseNum;
-    kvPostTailNum = tilingData->postTilingData.kvPostTailNum;
+    kPostBlockFactor = tilingData->postTilingData.kPostBlockFactor;
+    kPostBlockTotal = tilingData->postTilingData.kPostBlockTotal;
+    kPostBaseNum = tilingData->postTilingData.kPostBaseNum;
+    kPostTailNum = tilingData->postTilingData.kPostTailNum;
+    vPostBlockFactor = tilingData->postTilingData.vPostBlockFactor;
+    vPostBlockTotal = tilingData->postTilingData.vPostBlockTotal;
+    vPostBaseNum = tilingData->postTilingData.vPostBaseNum;
+    vPostTailNum = tilingData->postTilingData.vPostTailNum;
     qSizeAlign = tilingData->postTilingData.qSizeAlign;
-    kvSizeAlign = tilingData->postTilingData.kvSizeAlign;
+    kSizeAlign = tilingData->postTilingData.kSizeAlign;
+    vSizeAlign = tilingData->postTilingData.vSizeAlign;
 
 
     if constexpr (INPUT_FORMAT == NZ) {
@@ -144,7 +158,9 @@ __aicore__ inline void NsaSelectedAttentionGradPost<OUT_TYPE, TILING_TYPE, CAST_
         s1 = tilingData->postTilingData.s1;
         s2 = tilingData->postTilingData.s2;
         d = tilingData->postTilingData.d;
+        d2 = tilingData->postTilingData.d2;
         dAlign = (d + 15) / 16 * 16;
+        d2Align = (d2 + 15) / 16 * 16;
         actual_seq_qlen_addr = actual_seq_qlen;
         actual_seq_kvlen_addr = actual_seq_kvlen;
     }
@@ -174,36 +190,36 @@ __aicore__ inline void NsaSelectedAttentionGradPost<OUT_TYPE, TILING_TYPE, CAST_
 template <typename OUT_TYPE, typename TILING_TYPE, const bool CAST_DV, const uint32_t LAYOUT,
           const uint32_t INPUT_FORMAT>
 __aicore__ inline void NsaSelectedAttentionGradPost<OUT_TYPE, TILING_TYPE, CAST_DV, LAYOUT, INPUT_FORMAT>::InitIndex(
-    uint64_t startIdx, int64_t curG, int64_t &curS, GM_ADDR seqS)
+    uint64_t startIdx, int64_t curG, int64_t &curS, int64_t headDim, int64_t headDimAlign, GM_ADDR seqS)
 {
     if constexpr (LAYOUT == TND) {
         uint64_t totalLen = 0;
         for (int64_t bDimIdx = 0; bDimIdx < b; bDimIdx++) {
-            totalLen = n2 * curG * ((__gm__ int64_t *)seqS)[bDimIdx] * d;
+            totalLen = n2 * curG * ((__gm__ int64_t *)seqS)[bDimIdx] * headDim;
             if (totalLen > startIdx) {
                 bIdx = bDimIdx;
                 curS = (bIdx == 0) ? ((__gm__ int64_t *)seqS)[bIdx] :
                                      (((__gm__ int64_t *)seqS)[bIdx] - ((__gm__ int64_t *)seqS)[bIdx - 1]);
-                uint64_t bTail = startIdx - (totalLen - n2 * curG * curS * d);
-                nIdx = bTail / (curS * d);
-                uint64_t nTail = bTail % (curS * d);
-                sIdx = nTail / d;
+                uint64_t bTail = startIdx - (totalLen - n2 * curG * curS * headDim);
+                nIdx = bTail / (curS * headDim);
+                uint64_t nTail = bTail % (curS * headDim);
+                sIdx = nTail / headDim;
                 break;
             }
         }
         // 计算输入、输出的offset
-        dstOffsetBase = totalLen - n2 * curG * curS * d;
-        scrOffsetBase = dstOffsetBase / d * dAlign;
+        dstOffsetBase = totalLen - n2 * curG * curS * headDim;
+        scrOffsetBase = dstOffsetBase / headDim * headDimAlign;
 
-        copyInSrcOffset = scrOffsetBase + nIdx * curS * dAlign + sIdx * C0_SIZE;
-        copyOutDstOffset = dstOffsetBase + (sIdx * n2 * curG + nIdx) * d;
+        copyInSrcOffset = scrOffsetBase + nIdx * curS * headDimAlign + sIdx * C0_SIZE;
+        copyOutDstOffset = dstOffsetBase + (sIdx * n2 * curG + nIdx) * headDim;
     } else { // 补充offset 计算
-        bIdx = startIdx / (n2 * curG * curS * d);
-        uint64_t bTail = startIdx % (n2 * curG * curS * d);
-        nIdx = bTail / (curS * d);
-        uint64_t nTail = bTail % (curS * d);
-        sIdx = nTail / d;
-        ComputeDataCopyOffset(curG, curS);
+        bIdx = startIdx / (n2 * curG * curS * headDim);
+        uint64_t bTail = startIdx % (n2 * curG * curS * headDim);
+        nIdx = bTail / (curS * headDim);
+        uint64_t nTail = bTail % (curS * headDim);
+        sIdx = nTail / headDim;
+        ComputeDataCopyOffset(curG, curS, headDim, headDimAlign);
     }
 }
 
@@ -211,25 +227,25 @@ __aicore__ inline void NsaSelectedAttentionGradPost<OUT_TYPE, TILING_TYPE, CAST_
 template <typename OUT_TYPE, typename TILING_TYPE, const bool CAST_DV, const uint32_t LAYOUT,
           const uint32_t INPUT_FORMAT>
 __aicore__ inline void
-NsaSelectedAttentionGradPost<OUT_TYPE, TILING_TYPE, CAST_DV, LAYOUT, INPUT_FORMAT>::ComputeDataCopyOffset(int64_t curG,
-                                                                                                          int64_t &curS)
+NsaSelectedAttentionGradPost<OUT_TYPE, TILING_TYPE, CAST_DV, LAYOUT, INPUT_FORMAT>::ComputeDataCopyOffset(
+    int64_t curG, int64_t &curS, int64_t headDim, int64_t headDimAlign)
 {
     // src BNSD
-    scrOffsetBase = bIdx * n2 * curS * curG * dAlign;
-    copyInSrcOffset = scrOffsetBase + nIdx * curS * dAlign + sIdx * C0_SIZE;
+    scrOffsetBase = bIdx * n2 * curS * curG * headDimAlign;
+    copyInSrcOffset = scrOffsetBase + nIdx * curS * headDimAlign + sIdx * C0_SIZE;
 
     if constexpr (LAYOUT == BSNGD) {
         // BSND
-        copyOutDstStride = n2 * curG * d - d;
-        copyOutDstOffset = ((bIdx * curS + sIdx) * n2 * curG + nIdx) * d;
+        copyOutDstStride = n2 * curG * headDim - headDim;
+        copyOutDstOffset = ((bIdx * curS + sIdx) * n2 * curG + nIdx) * headDim;
     } else if constexpr (LAYOUT == SBNGD) {
         // SBND
-        copyOutDstStride = b * n2 * curG * d - d;
-        copyOutDstOffset = ((sIdx * b + bIdx) * n2 * curG + nIdx) * d;
+        copyOutDstStride = b * n2 * curG * headDim - headDim;
+        copyOutDstOffset = ((sIdx * b + bIdx) * n2 * curG + nIdx) * headDim;
     } else if constexpr (LAYOUT == BNGSD) {
         // BNSD
         copyOutDstStride = 0;
-        copyOutDstOffset = ((bIdx * n2 * curG + nIdx) * curS + sIdx) * d;
+        copyOutDstOffset = ((bIdx * n2 * curG + nIdx) * curS + sIdx) * headDim;
     }
 }
 
@@ -237,7 +253,7 @@ template <typename OUT_TYPE, typename TILING_TYPE, const bool CAST_DV, const uin
           const uint32_t INPUT_FORMAT>
 __aicore__ inline void NsaSelectedAttentionGradPost<OUT_TYPE, TILING_TYPE, CAST_DV, LAYOUT, INPUT_FORMAT>::NZ2ND(
     LocalTensor<float> &dstTensor, LocalTensor<float> &srcTensor, uint64_t sLen, uint64_t ubOffset,
-    uint64_t srcUbOffset)
+    uint64_t srcUbOffset, int64_t headDimAlign)
 {
     /*
     Func:
@@ -247,11 +263,11 @@ __aicore__ inline void NsaSelectedAttentionGradPost<OUT_TYPE, TILING_TYPE, CAST_
     nz2ndParams.srcStride = sLen * C0_SIZE / cal_block_num + 1;
     nz2ndParams.dstStride = C0_SIZE / cal_block_num;
     nz2ndParams.srcRepeatSize = C0_SIZE / cal_block_num;
-    nz2ndParams.dstRepeatSize = dAlign / cal_block_num;
+    nz2ndParams.dstRepeatSize = headDimAlign / cal_block_num;
 
     uint16_t c0_repeat = C0_SIZE / cal_block_num;
-    uint16_t c1_repeat = dAlign / C0_SIZE / VEC_REPEAT;
-    uint16_t c1_remain = dAlign / C0_SIZE % VEC_REPEAT;
+    uint16_t c1_repeat = headDimAlign / C0_SIZE / VEC_REPEAT;
+    uint16_t c1_remain = headDimAlign / C0_SIZE % VEC_REPEAT;
     uint16_t n_repeat = sLen;
     for (uint16_t i = 0; i < c0_repeat; ++i) {
         for (uint16_t j = 0; j < c1_repeat; ++j) {
@@ -271,7 +287,7 @@ template <typename OUT_TYPE, typename TILING_TYPE, const bool CAST_DV, const uin
           const uint32_t INPUT_FORMAT>
 __aicore__ inline void NsaSelectedAttentionGradPost<OUT_TYPE, TILING_TYPE, CAST_DV, LAYOUT, INPUT_FORMAT>::NZVecClc(
     GlobalTensor<float> srcGm, GlobalTensor<OUT_TYPE> dstGm, uint64_t dataSize, GM_ADDR seqS, int64_t curG,
-    int64_t &curS, bool needMuls, int64_t flag)
+    int64_t &curS, int64_t headDim, int64_t headDimAlign, bool needMuls, int64_t flag)
 {
     if (dataSize == 0) {
         return;
@@ -300,11 +316,11 @@ __aicore__ inline void NsaSelectedAttentionGradPost<OUT_TYPE, TILING_TYPE, CAST_
     LocalTensor<float> tmpTensor = tmpBufCommon.template Get<float>();
     LocalTensor<OUT_TYPE> vecOut = outQueueCommon.template AllocTensor<OUT_TYPE>();
 
-    uint32_t sClcSize = dataSize / d;
+    uint32_t sClcSize = dataSize / headDim;
 
     uint64_t sLen = (sIdx + sClcSize) > curS ? (curS - sIdx) : sClcSize;
     sLen = sLen > 255 ? 255 : sLen;
-    uint64_t dataLen = sLen * dAlign;
+    uint64_t dataLen = sLen * headDimAlign;
 
     uint64_t ubOffset = 0;
     uint64_t inUbOffset = 0;
@@ -312,7 +328,7 @@ __aicore__ inline void NsaSelectedAttentionGradPost<OUT_TYPE, TILING_TYPE, CAST_
     while (sClcSize > 0) {
         // Nz copy In
         AscendC::DataCopyExtParams intriParams;
-        intriParams.blockCount = dAlign / C0_SIZE;
+        intriParams.blockCount = headDimAlign / C0_SIZE;
         intriParams.blockLen = sLen * C0_SIZE * sizeof(float);
         intriParams.srcStride = curS * C0_SIZE * sizeof(float) - intriParams.blockLen;
         intriParams.dstStride = 1; // 间隔一个block，防止bank冲突
@@ -324,9 +340,9 @@ __aicore__ inline void NsaSelectedAttentionGradPost<OUT_TYPE, TILING_TYPE, CAST_
         inQueueCommon.template DeQue<float>();
 
         if constexpr (!AscendC::IsSameType<OUT_TYPE, float>::value) {
-            NZ2ND(tmpTensor, vecIn, sLen, ubOffset, inUbOffset);
+            NZ2ND(tmpTensor, vecIn, sLen, ubOffset, inUbOffset, headDimAlign);
         } else {
-            NZ2ND(vecOut, vecIn, sLen, ubOffset, inUbOffset);
+            NZ2ND(vecOut, vecIn, sLen, ubOffset, inUbOffset, headDimAlign);
         }
 
         if (sClcSize <= 0) {
@@ -337,16 +353,16 @@ __aicore__ inline void NsaSelectedAttentionGradPost<OUT_TYPE, TILING_TYPE, CAST_
         if (needMuls) {
             if constexpr (!AscendC::IsSameType<OUT_TYPE, float>::value) {
                 Muls(tmpTensor[ubOffset], tmpTensor[ubOffset], (float)tilingData->postTilingData.scaleValue,
-                     sLen * dAlign);
+                     sLen * headDimAlign);
             } else {
-                Muls(vecOut[ubOffset], vecOut[ubOffset], (float)tilingData->postTilingData.scaleValue, sLen * dAlign);
+                Muls(vecOut[ubOffset], vecOut[ubOffset], (float)tilingData->postTilingData.scaleValue, sLen * headDimAlign);
             }
 
             pipe_barrier(PIPE_V);
         }
 
         if constexpr (!AscendC::IsSameType<OUT_TYPE, float>::value) {
-            Cast(vecOut[ubOffset], tmpTensor[ubOffset], RoundMode::CAST_ROUND, sLen * dAlign);
+            Cast(vecOut[ubOffset], tmpTensor[ubOffset], RoundMode::CAST_ROUND, sLen * headDimAlign);
             pipe_barrier(PIPE_V);
         }
 
@@ -355,11 +371,11 @@ __aicore__ inline void NsaSelectedAttentionGradPost<OUT_TYPE, TILING_TYPE, CAST_
 
         if constexpr (LAYOUT == TND) {
             DataCopyPad(dstGm[copyOutDstOffset], vecOut[ubOffset],
-                        {static_cast<uint16_t>(dataLen / dAlign), static_cast<uint32_t>(d * sizeof(OUT_TYPE)), 0,
-                         static_cast<uint32_t>((n2 * curG * d - d) * sizeof(OUT_TYPE)), 0});
+                        {static_cast<uint16_t>(dataLen / headDimAlign), static_cast<uint32_t>(headDim * sizeof(OUT_TYPE)), 0,
+                         static_cast<uint32_t>((n2 * curG * headDim - headDim) * sizeof(OUT_TYPE)), 0});
         } else {
             DataCopyPad(dstGm[copyOutDstOffset], vecOut[ubOffset],
-                        {static_cast<uint16_t>(dataLen / dAlign), static_cast<uint32_t>(d * sizeof(OUT_TYPE)), 0,
+                        {static_cast<uint16_t>(dataLen / headDimAlign), static_cast<uint32_t>(headDim * sizeof(OUT_TYPE)), 0,
                          static_cast<uint32_t>(copyOutDstStride * sizeof(OUT_TYPE)), 0});
         }
 
@@ -371,8 +387,8 @@ __aicore__ inline void NsaSelectedAttentionGradPost<OUT_TYPE, TILING_TYPE, CAST_
             nIdx = 0;
             bIdx++;
             if constexpr (LAYOUT == TND) {
-                scrOffsetBase += curS * n2 * curG * dAlign;
-                dstOffsetBase += curS * n2 * curG * d;
+                scrOffsetBase += curS * n2 * curG * headDimAlign;
+                dstOffsetBase += curS * n2 * curG * headDim;
                 curS = ((__gm__ int64_t *)seqS)[bIdx] - ((__gm__ int64_t *)seqS)[bIdx - 1];
             }
         } else {
@@ -380,18 +396,18 @@ __aicore__ inline void NsaSelectedAttentionGradPost<OUT_TYPE, TILING_TYPE, CAST_
             nIdx++;
         }
         if constexpr (LAYOUT == TND) {
-            copyInSrcOffset = scrOffsetBase + nIdx * curS * dAlign + sIdx * C0_SIZE;
-            copyOutDstOffset = dstOffsetBase + (sIdx * n2 * curG + nIdx) * d;
+            copyInSrcOffset = scrOffsetBase + nIdx * curS * headDimAlign + sIdx * C0_SIZE;
+            copyOutDstOffset = dstOffsetBase + (sIdx * n2 * curG + nIdx) * headDim;
         } else {
-            ComputeDataCopyOffset(curG, curS);
+            ComputeDataCopyOffset(curG, curS, headDim, headDimAlign);
         }
         ubOffset += dataLen;
-        inUbOffset += dataLen + dAlign / C0_SIZE * cal_block_num;
+        inUbOffset += dataLen + headDimAlign / C0_SIZE * cal_block_num;
         sLen = sClcSize > curS ? curS : sClcSize;
         sLen = sLen > (curS - sIdx) ? (curS - sIdx) : sLen;
         sLen = sLen > 255 ? 255 : sLen;
-        dataLen = sLen * dAlign;
-        if ((sLen > 0) && (inUbOffset + dataLen + dAlign / C0_SIZE * cal_block_num) * sizeof(float) >
+        dataLen = sLen * headDimAlign;
+        if ((sLen > 0) && (inUbOffset + dataLen + headDimAlign / C0_SIZE * cal_block_num) * sizeof(float) >
                               ubBaseSize * 2 + nzReservedSize) {
             inUbOffset = 0;
             set_flag(PIPE_V, PIPE_MTE2, curEventId);
@@ -413,40 +429,42 @@ __aicore__ inline void NsaSelectedAttentionGradPost<OUT_TYPE, TILING_TYPE, CAST_
         qEnd = qPostBlockTotal;
     }
 
-    InitIndex(qBegin, g, s1, actual_seq_qlen_addr);
+    InitIndex(qBegin, g, s1, d, dAlign, actual_seq_qlen_addr);
 
     for (uint64_t i = qBegin; i < qEnd; i = i + 2 * qPostBaseNum) {
         uint64_t dataSize = i + qPostBaseNum < qPostBlockTotal ? qPostBaseNum : qPostTailNum;
-        NZVecClc(dqWorkSpaceGm, dqGm, dataSize, actual_seq_qlen_addr, g, s1, true, 0);
+        NZVecClc(dqWorkSpaceGm, dqGm, dataSize, actual_seq_qlen_addr, g, s1, d, dAlign, true, 0);
         uint64_t dataSize1 = i + 2 * qPostBaseNum < qPostBlockTotal ? qPostBaseNum : qPostTailNum;
         dataSize1 = i + qPostBaseNum >= qPostBlockTotal ? 0 : dataSize1;
-        NZVecClc(dqWorkSpaceGm, dqGm, dataSize1, actual_seq_qlen_addr, g, s1, true, 1);
+        NZVecClc(dqWorkSpaceGm, dqGm, dataSize1, actual_seq_qlen_addr, g, s1, d, dAlign, true, 1);
     }
 
     // init k
-    uint64_t kvBegin = cBlockIdx * kvPostBlockFactor * kvPostBaseNum;
-    uint64_t kvEnd = (cBlockIdx + 1) * kvPostBlockFactor * kvPostBaseNum;
-    if (((cBlockIdx + 1) * kvPostBlockFactor * kvPostBaseNum) > kvPostBlockTotal) {
-        kvEnd = kvPostBlockTotal;
+    uint64_t kBegin = cBlockIdx * kPostBlockFactor * kPostBaseNum;
+    uint64_t kEnd = (cBlockIdx + 1) * kPostBlockFactor * kPostBaseNum;
+    if (((cBlockIdx + 1) * kPostBlockFactor * kPostBaseNum) > kPostBlockTotal) {
+        kEnd = kPostBlockTotal;
     }
-    InitIndex(kvBegin, 1, s2, actual_seq_kvlen_addr);
-    for (uint64_t i = kvBegin; i < kvEnd; i = i + 2 * kvPostBaseNum) {
-        uint64_t dataSize = i + kvPostBaseNum < kvPostBlockTotal ? kvPostBaseNum : kvPostTailNum;
-        NZVecClc(dkWorkSpaceGm, dkGm, dataSize, actual_seq_kvlen_addr, 1, s2, true, 0);
-        uint64_t dataSize1 = i + 2 * kvPostBaseNum < kvPostBlockTotal ? kvPostBaseNum : kvPostTailNum;
-        dataSize1 = i + kvPostBaseNum >= kvPostBlockTotal ? 0 : dataSize1;
-        NZVecClc(dkWorkSpaceGm, dkGm, dataSize1, actual_seq_kvlen_addr, 1, s2, true, 1);
+    InitIndex(kBegin, 1, s2, d, dAlign, actual_seq_kvlen_addr);
+    for (uint64_t i = kBegin; i < kEnd; i = i + 2 * kPostBaseNum) {
+        uint64_t dataSize = i + kPostBaseNum < kPostBlockTotal ? kPostBaseNum : kPostTailNum;
+        NZVecClc(dkWorkSpaceGm, dkGm, dataSize, actual_seq_kvlen_addr, 1, s2, d, dAlign, true, 0);
+        uint64_t dataSize1 = i + 2 * kPostBaseNum < kPostBlockTotal ? kPostBaseNum : kPostTailNum;
+        dataSize1 = i + kPostBaseNum >= kPostBlockTotal ? 0 : dataSize1;
+        NZVecClc(dkWorkSpaceGm, dkGm, dataSize1, actual_seq_kvlen_addr, 1, s2, d, dAlign, true, 1);
     }
 
     // init v
     if constexpr (CAST_DV) {
-        InitIndex(kvBegin, 1, s2, actual_seq_kvlen_addr);
-        for (uint64_t i = kvBegin; i < kvEnd; i = i + 2 * kvPostBaseNum) {
-            uint64_t dataSize = i + kvPostBaseNum < kvPostBlockTotal ? kvPostBaseNum : kvPostTailNum;
-            NZVecClc(dvWorkSpaceGm, dvGm, dataSize, actual_seq_kvlen_addr, 1, s2, false, 0);
-            uint64_t dataSize1 = i + 2 * kvPostBaseNum < kvPostBlockTotal ? kvPostBaseNum : kvPostTailNum;
-            dataSize1 = i + kvPostBaseNum >= kvPostBlockTotal ? 0 : dataSize1;
-            NZVecClc(dvWorkSpaceGm, dvGm, dataSize1, actual_seq_kvlen_addr, 1, s2, false, 1);
+        uint64_t vBegin = cBlockIdx * vPostBlockFactor * vPostBaseNum;
+        uint64_t vEnd = (cBlockIdx + 1) * vPostBlockFactor * vPostBaseNum;
+        InitIndex(vBegin, 1, s2, d2, d2Align, actual_seq_kvlen_addr);
+        for (uint64_t i = vBegin; i < vEnd; i = i + 2 * vPostBaseNum) {
+            uint64_t dataSize = i + vPostBaseNum < vPostBlockTotal ? vPostBaseNum : vPostTailNum;
+            NZVecClc(dvWorkSpaceGm, dvGm, dataSize, actual_seq_kvlen_addr, 1, s2, d2, d2Align, false, 0);
+            uint64_t dataSize1 = i + 2 * vPostBaseNum < vPostBlockTotal ? vPostBaseNum : vPostTailNum;
+            dataSize1 = i + vPostBaseNum >= vPostBlockTotal ? 0 : dataSize1;
+            NZVecClc(dvWorkSpaceGm, dvGm, dataSize1, actual_seq_kvlen_addr, 1, s2, d2, d2Align, false, 1);
         }
         pipe_barrier(PIPE_ALL);
     }
@@ -492,16 +510,16 @@ __aicore__ inline void NsaSelectedAttentionGradPost<OUT_TYPE, TILING_TYPE, CAST_
     }
     pipe_barrier(PIPE_ALL);
     // init k
-    uint64_t kvBegin = cBlockIdx * kvPostBlockFactor * kvPostBaseNum;
-    uint64_t kvEnd = (cBlockIdx + 1) * kvPostBlockFactor * kvPostBaseNum;
-    if (((cBlockIdx + 1) * kvPostBlockFactor * kvPostBaseNum) > kvPostBlockTotal) {
-        kvEnd = kvPostBlockTotal;
+    uint64_t kBegin = cBlockIdx * kPostBlockFactor * kPostBaseNum;
+    uint64_t kEnd = (cBlockIdx + 1) * kPostBlockFactor * kPostBaseNum;
+    if (((cBlockIdx + 1) * kPostBlockFactor * kPostBaseNum) > kPostBlockTotal) {
+        kEnd = kPostBlockTotal;
     }
 
-    for (uint64_t i = kvBegin; i < kvEnd; i = i + kvPostBaseNum) {
+    for (uint64_t i = kBegin; i < kEnd; i = i + kPostBaseNum) {
         AscendC::LocalTensor<float> vecIn = inQueue.template AllocTensor<float>();
         AscendC::LocalTensor<OUT_TYPE> vecOut = outQueue.template AllocTensor<OUT_TYPE>();
-        uint64_t dataSize = i + kvPostBaseNum < kvPostBlockTotal ? kvPostBaseNum : kvPostTailNum;
+        uint64_t dataSize = i + kPostBaseNum < kPostBlockTotal ? kPostBaseNum : kPostTailNum;
         DataCopy(vecIn, dkWorkSpaceGm[i], (dataSize + 7) / 8 * 8); // dataSize(fp32) align 32B
         inQueue.EnQue(vecIn);
         inQueue.template DeQue<float>();
@@ -524,12 +542,17 @@ __aicore__ inline void NsaSelectedAttentionGradPost<OUT_TYPE, TILING_TYPE, CAST_
     pipe_barrier(PIPE_ALL);
 
     // init v
-
     if constexpr (CAST_DV && !AscendC::IsSameType<OUT_TYPE, float>::value) {
-        for (uint64_t i = kvBegin; i < kvEnd; i = i + kvPostBaseNum) {
+        uint64_t vBegin = cBlockIdx * vPostBlockFactor * vPostBaseNum;
+        uint64_t vEnd = (cBlockIdx + 1) * vPostBlockFactor * vPostBaseNum;
+        if (((cBlockIdx + 1) * vPostBlockFactor * vPostBaseNum) > vPostBlockTotal) {
+            vEnd = vPostBlockTotal;
+        }
+
+        for (uint64_t i = vBegin; i < vEnd; i = i + vPostBaseNum) {
             AscendC::LocalTensor<float> vecIn = inQueue.template AllocTensor<float>();
             AscendC::LocalTensor<OUT_TYPE> vecOut = outQueue.template AllocTensor<OUT_TYPE>();
-            uint64_t dataSize = i + kvPostBaseNum < kvPostBlockTotal ? kvPostBaseNum : kvPostTailNum;
+            uint64_t dataSize = i + vPostBaseNum < vPostBlockTotal ? vPostBaseNum : vPostTailNum;
             DataCopy(vecIn, dvWorkSpaceGm[i], (dataSize + 7) / 8 * 8); // dataSize(fp32) align 32B
             inQueue.EnQue(vecIn);
             inQueue.template DeQue<float>();

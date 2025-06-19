@@ -188,9 +188,10 @@ ge::graphStatus NsaSelectedAttentionGradTiling::DoOpTiling()
 
 void NsaSelectedAttentionGradTiling::PrintShapeInfo()
 {
-    OPS_LOG_I(context_, "NsaSelectedAttentionGrad with shape b[%ld] n2[%ld] g[%ld] s1[%ld] s2[%ld] d[%ld]!",
+    OPS_LOG_I(context_, "NsaSelectedAttentionGrad with shape b[%ld] n2[%ld] g[%ld] s1[%ld] s2[%ld] d[%ld] d2[%ld]!",
               tilingData.opInfo.get_B(), tilingData.opInfo.get_N2(), tilingData.opInfo.get_G(),
-              tilingData.opInfo.get_S1(), tilingData.opInfo.get_S2(), tilingData.opInfo.get_D());
+              tilingData.opInfo.get_S1(), tilingData.opInfo.get_S2(), tilingData.opInfo.get_D(),
+              tilingData.opInfo.get_D2());
 }
 
 ge::graphStatus NsaSelectedAttentionGradTiling::DoLibApiTiling()
@@ -212,17 +213,28 @@ ge::graphStatus NsaSelectedAttentionGradTiling::DoLibApiTiling()
     if (valueType == ge::DT_BF16) {
         inputType = matmul_tiling::DataType::DT_BF16;
     }
-    auto status = Setmm12TilingData(inputType, outputType);
+    // mm1: attentionGrad @ V^T
+    auto status = Setmm1TilingData(inputType, outputType);
     if (status != ge::GRAPH_SUCCESS) {
         return status;
     }
-
+    // mm2: Q @ K^T --> p
+    status = Setmm2TilingData(inputType, outputType);
+    if (status != ge::GRAPH_SUCCESS) {
+        return status;
+    }
+    // mm3: softmaxGradRes @ K --> dq
     status = Setmm3TilingData(inputType, outputType);
     if (status != ge::GRAPH_SUCCESS) {
         return status;
     }
-
-    status = Setmm45TilingData(inputType, outputType);
+    // mm4: softmaxRes^T @ attentionGrad --> dv
+    status = Setmm4TilingData(inputType, outputType);
+    if (status != ge::GRAPH_SUCCESS) {
+        return status;
+    }
+    // mm5: softmaxGradRes^T @ Q --> dk
+    status = Setmm5TilingData(inputType, outputType);
     if (status != ge::GRAPH_SUCCESS) {
         return status;
     }
@@ -232,8 +244,9 @@ ge::graphStatus NsaSelectedAttentionGradTiling::DoLibApiTiling()
 
 ge::graphStatus NsaSelectedAttentionGradTiling::DoCastTiling()
 {
-    // query
     int64_t dAlign = (tilingData.opInfo.get_D() + 15) / 16 * 16;
+    int64_t d2Align = (tilingData.opInfo.get_D2() + 15) / 16 * 16;
+    // query
     int64_t allNumQuery = tilingData.opInfo.get_B() * tilingData.opInfo.get_N2() * tilingData.opInfo.get_G() *
                           tilingData.opInfo.get_S1() * dAlign;
     // TND时候要按照真实的query的num数计算
@@ -241,12 +254,20 @@ ge::graphStatus NsaSelectedAttentionGradTiling::DoCastTiling()
         allNumQuery = tmpData.t1 * tilingData.opInfo.get_N2() * tilingData.opInfo.get_G() * tilingData.opInfo.get_D();
     }
 
-    // K V
-    int64_t allNumKv = tilingData.opInfo.get_B() * tilingData.opInfo.get_N2() * tilingData.opInfo.get_S2() * dAlign;
-    // TND时候要按照真实的k，v的num数计算
+    // key
+    int64_t allNumKey = tilingData.opInfo.get_B() * tilingData.opInfo.get_N2() * tilingData.opInfo.get_S2() * dAlign;
+    // TND时候要按照真实的key的num数计算
     if (tilingData.opInfo.get_layout() == static_cast<uint32_t>(InputLayout::TND)) {
-        allNumKv = tmpData.t2 * tilingData.opInfo.get_N2() * 1 * tilingData.opInfo.get_D();
+        allNumKey = tmpData.t2 * tilingData.opInfo.get_N2() * 1 * tilingData.opInfo.get_D();
     }
+
+    // Value
+    int64_t allNumValue = tilingData.opInfo.get_B() * tilingData.opInfo.get_N2() * tilingData.opInfo.get_S2() * d2Align;
+    // TND时候要按照真实的value的num数计算
+    if (tilingData.opInfo.get_layout() == static_cast<uint32_t>(InputLayout::TND)) {
+        allNumValue = tmpData.t2 * tilingData.opInfo.get_N2() * 1 * tilingData.opInfo.get_D2();
+    }
+    
     uint32_t typeSize = tmpData.queryType == ge::DT_FLOAT ? B32 : B16;
     uint32_t usedCoreNum = tilingData.opInfo.get_castUsedCoreNum();
     constexpr uint32_t postNzCoexNode = 10;
@@ -273,35 +294,52 @@ ge::graphStatus NsaSelectedAttentionGradTiling::DoCastTiling()
     int64_t qPostBlockOuterTotal = (qPostBlockTotal + qPostBaseNum - 1) / qPostBaseNum;
     int64_t qPostBlockFactor = (qPostBlockOuterTotal + usedCoreNum - 1) / usedCoreNum;
 
-    int64_t kvPostBaseNum = qPostBaseNum;
-    OPS_ERR_IF(kvPostBaseNum == 0, OPS_REPORT_VECTOR_INNER_ERR(context_, "kvPostBaseNum is 0."),
+    int64_t kPostBaseNum = qPostBaseNum;
+    OPS_ERR_IF(kPostBaseNum == 0, OPS_REPORT_VECTOR_INNER_ERR(context_, "kPostBaseNum is 0."),
                return ge::GRAPH_FAILED);
-    int64_t kvPostBlockTotal = allNumKv / dAlign * tilingData.opInfo.get_D();
-    int64_t kvSizeAlign = (kvPostBlockTotal + GM_ALIGN - 1) / GM_ALIGN * GM_ALIGN * typeSize;
-    int64_t kvPostTailNumTmp = kvPostBlockTotal % kvPostBaseNum;
-    int64_t kvPostTailNum = kvPostTailNumTmp == 0 ? kvPostBaseNum : kvPostTailNumTmp;
-    int64_t kvPostBlockOuterTotal = (kvPostBlockTotal + kvPostBaseNum - 1) / kvPostBaseNum;
-    int64_t kvPostBlockFactor = (kvPostBlockOuterTotal + usedCoreNum - 1) / usedCoreNum;
+    int64_t kPostBlockTotal = allNumKey / dAlign * tilingData.opInfo.get_D();
+    int64_t kSizeAlign = (kPostBlockTotal + GM_ALIGN - 1) / GM_ALIGN * GM_ALIGN * typeSize;
+    int64_t kPostTailNumTmp = kPostBlockTotal % kPostBaseNum;
+    int64_t kPostTailNum = kPostTailNumTmp == 0 ? kPostBaseNum : kPostTailNumTmp;
+    int64_t kPostBlockOuterTotal = (kPostBlockTotal + kPostBaseNum - 1) / kPostBaseNum;
+    int64_t kPostBlockFactor = (kPostBlockOuterTotal + usedCoreNum - 1) / usedCoreNum;
+
+    int64_t vPostBaseNum = postUbBaseSize / typeSize / d2Align * tilingData.opInfo.get_D2();
+    OPS_ERR_IF(vPostBaseNum == 0, OPS_REPORT_VECTOR_INNER_ERR(context_, "vPostBaseNum is 0."),
+               return ge::GRAPH_FAILED);
+    int64_t vPostBlockTotal = allNumValue / d2Align * tilingData.opInfo.get_D2();
+    int64_t vSizeAlign = (vPostBlockTotal + GM_ALIGN - 1) / GM_ALIGN * GM_ALIGN * typeSize;
+    int64_t vPostTailNumTmp = vPostBlockTotal % vPostBaseNum;
+    int64_t vPostTailNum = vPostTailNumTmp == 0 ? vPostBaseNum : vPostTailNumTmp;
+    int64_t vPostBlockOuterTotal = (vPostBlockTotal + vPostBaseNum - 1) / vPostBaseNum;
+    int64_t vPostBlockFactor = (vPostBlockOuterTotal + usedCoreNum - 1) / usedCoreNum;
 
     tilingData.postTilingData.set_coreNum(usedCoreNum);
     tilingData.postTilingData.set_scaleValue(tilingData.opInfo.get_scaleValue());
     tilingData.postTilingData.set_postUbBaseSize(postUbBaseSize);
+    tilingData.postTilingData.set_nzReservedSize(nzReservedSize);
+
     tilingData.postTilingData.set_qPostBlockFactor(qPostBlockFactor);
     tilingData.postTilingData.set_qPostBlockTotal(qPostBlockTotal);
     tilingData.postTilingData.set_qPostBaseNum(qPostBaseNum);
     tilingData.postTilingData.set_qPostTailNum(qPostTailNum);
     tilingData.postTilingData.set_qSizeAlign(qSizeAlign);
 
-    tilingData.postTilingData.set_kvPostBlockFactor(kvPostBlockFactor);
-    tilingData.postTilingData.set_kvPostBlockTotal(kvPostBlockTotal);
-    tilingData.postTilingData.set_kvPostBaseNum(kvPostBaseNum);
-    tilingData.postTilingData.set_kvPostTailNum(kvPostTailNum);
-    tilingData.postTilingData.set_kvSizeAlign(kvSizeAlign);
-    tilingData.postTilingData.set_nzReservedSize(nzReservedSize);
+    tilingData.postTilingData.set_kPostBlockFactor(kPostBlockFactor);
+    tilingData.postTilingData.set_kPostBlockTotal(kPostBlockTotal);
+    tilingData.postTilingData.set_kPostBaseNum(kPostBaseNum);
+    tilingData.postTilingData.set_kPostTailNum(kPostTailNum);
+    tilingData.postTilingData.set_kSizeAlign(kSizeAlign);
+
+    tilingData.postTilingData.set_vPostBlockFactor(vPostBlockFactor);
+    tilingData.postTilingData.set_vPostBlockTotal(vPostBlockTotal);
+    tilingData.postTilingData.set_vPostBaseNum(vPostBaseNum);
+    tilingData.postTilingData.set_vPostTailNum(vPostTailNum);
+    tilingData.postTilingData.set_vSizeAlign(vSizeAlign);
 
     tilingData.opInfo.set_dqWorkspaceLen((allNumQuery * B32 + GM_ALIGN - 1) / GM_ALIGN * GM_ALIGN);
-    tilingData.opInfo.set_dkWorkspaceLen((allNumKv * B32 + GM_ALIGN - 1) / GM_ALIGN * GM_ALIGN);
-    tilingData.opInfo.set_dvWorkspaceLen((allNumKv * B32 + GM_ALIGN - 1) / GM_ALIGN * GM_ALIGN);
+    tilingData.opInfo.set_dkWorkspaceLen((allNumKey * B32 + GM_ALIGN - 1) / GM_ALIGN * GM_ALIGN);
+    tilingData.opInfo.set_dvWorkspaceLen((allNumValue * B32 + GM_ALIGN - 1) / GM_ALIGN * GM_ALIGN);
 
     tilingData.postTilingData.set_b(tilingData.opInfo.get_B());
     tilingData.postTilingData.set_n2(tilingData.opInfo.get_N2());
@@ -309,6 +347,7 @@ ge::graphStatus NsaSelectedAttentionGradTiling::DoCastTiling()
     tilingData.postTilingData.set_s1(tilingData.opInfo.get_S1());
     tilingData.postTilingData.set_s2(tilingData.opInfo.get_S2());
     tilingData.postTilingData.set_d(tilingData.opInfo.get_D());
+    tilingData.postTilingData.set_d2(tilingData.opInfo.get_D2());
 
     return ge::GRAPH_SUCCESS;
 }
@@ -347,9 +386,9 @@ ge::graphStatus NsaSelectedAttentionGradTiling::GetWorkspaceSize()
 
     // Gather/Scatter
     int64_t selectedKWorkspaceLen = selectedS2 * tmpData.d * inputDtypeSize;
-    int64_t selectedVWorkspaceLen = selectedKWorkspaceLen;
+    int64_t selectedVWorkspaceLen = selectedS2 * tmpData.d2 * inputDtypeSize;
     int64_t scatterDkWorkspaceLen = selectedS2 * tmpData.d * B32;
-    int64_t scatterDvWorkspaceLen = scatterDkWorkspaceLen;
+    int64_t scatterDvWorkspaceLen = selectedS2 * tmpData.d2 * B32;
     selectedKWorkspaceLen = AlignData(selectedKWorkspaceLen, GM_ALIGN);
     selectedVWorkspaceLen = AlignData(selectedVWorkspaceLen, GM_ALIGN);
     scatterDkWorkspaceLen = AlignData(scatterDkWorkspaceLen, GM_ALIGN);
@@ -431,7 +470,7 @@ ge::graphStatus NsaSelectedAttentionGradTiling::GetLayoutInfo()
 }
 
 ge::graphStatus NsaSelectedAttentionGradTiling::SetBaseInfo(const gert::Shape &queryShape, const gert::Shape &keyShape,
-                                                            int64_t dimN1)
+                                                            const gert::Shape &valueShape, int64_t dimN1)
 {
     OPS_ERR_IF(dimN1 == 0, OPS_LOG_W(context_, "headNum is 0."), return ge::GRAPH_PARAM_INVALID);
 
@@ -493,15 +532,26 @@ ge::graphStatus NsaSelectedAttentionGradTiling::SetBaseInfo(const gert::Shape &q
         auto realBSize = seqQShapeSize - tailZeroCount;
         tilingData.opInfo.set_B(realBSize);
 
-        // query [t1, n1, d]   kv [t2, n2, d]   dy [t1, n1, d]
-        OPS_ERR_IF(keyShape.GetDim(DIM_1) == 0, OPS_LOG_W(context_, "dim 1 of key is 0."),
+        int64_t dq = queryShape.GetDim(DIM_2);
+        int64_t dk = keyShape.GetDim(DIM_2);
+        int64_t dv = valueShape.GetDim(DIM_2);
+        OPS_ERR_IF((dq != dk),
+                   OPS_LOG_E(context_, "head_dim of Query[%ld] should be equal to head_dim of Key[%ld].", dq, dk),
+                   return ge::GRAPH_PARAM_INVALID);
+        OPS_ERR_IF((dq < dv),
+                   OPS_LOG_E(context_, "head_dim of Query[%ld] can not less than head_dim of Value[%ld].", dq, dv),
+                   return ge::GRAPH_PARAM_INVALID);
+
+        // query [t1, n1, d]   k [t2, n2, d]  v [t2, n2, d2]   dy/attentionIn [t1, n1, d2]
+        OPS_ERR_IF(keyShape.GetDim(DIM_1) == 0, OPS_LOG_E(context_, "dim 1 of key is 0."),
                    return ge::GRAPH_PARAM_INVALID);
         tilingData.opInfo.set_G(queryShape.GetDim(DIM_1) / keyShape.GetDim(DIM_1));
-        OPS_ERR_IF(tilingData.opInfo.get_G() == 0, OPS_LOG_W(context_, "g is 0"), return ge::GRAPH_PARAM_INVALID);
+        OPS_ERR_IF(tilingData.opInfo.get_G() == 0, OPS_LOG_E(context_, "g is 0"), return ge::GRAPH_PARAM_INVALID);
         tilingData.opInfo.set_N2(keyShape.GetDim(DIM_1));
         tilingData.opInfo.set_S1(*std::max_element(tmpData.actualSeqQlen.begin(), tmpData.actualSeqQlen.end()));
         tilingData.opInfo.set_S2(*std::max_element(tmpData.actualSeqKvlen.begin(), tmpData.actualSeqKvlen.end()));
-        tilingData.opInfo.set_D(queryShape.GetDim(DIM_2));
+        tilingData.opInfo.set_D(dq);
+        tilingData.opInfo.set_D2(dv);
     } else {
         OPS_LOG_E(context_, "inputLayout is invalid");
         return ge::GRAPH_FAILED;
@@ -510,6 +560,7 @@ ge::graphStatus NsaSelectedAttentionGradTiling::SetBaseInfo(const gert::Shape &q
     tmpData.n2 = tilingData.opInfo.get_N2();
     tmpData.g = tilingData.opInfo.get_G();
     tmpData.d = tilingData.opInfo.get_D();
+    tmpData.d2 = tilingData.opInfo.get_D2();
     tmpData.s1 = tilingData.opInfo.get_S1();
     tmpData.s2 = tilingData.opInfo.get_S2();
 
@@ -517,46 +568,40 @@ ge::graphStatus NsaSelectedAttentionGradTiling::SetBaseInfo(const gert::Shape &q
     OPS_ERR_IF(
         ret != ge::GRAPH_SUCCESS, OPS_LOG_W(context_, "dtype is invalid."), return ret);
 
-    return CheckTndShapeValid(context_, tmpData.t1, dimN1, tmpData.d);
+    return CheckTndShapeValid(context_, tmpData.t1, dimN1, tmpData.d, tmpData.d2);
 }
 
 ge::graphStatus NsaSelectedAttentionGradTiling::GetBaseShapeInfo()
 {
-    OPS_ERR_IF(((context_->GetInputShape(QUERY) == nullptr) || (context_->GetInputShape(KEY) == nullptr)),
-               OPS_REPORT_VECTOR_INNER_ERR(context_, "InputShape of query or key is nullptr."),
+    OPS_ERR_IF(((context_->GetInputShape(QUERY) == nullptr) || (context_->GetInputShape(KEY) == nullptr) ||
+                (context_->GetInputShape(VALUE) == nullptr)),
+               OPS_REPORT_VECTOR_INNER_ERR(context_, "InputShape of query, key or value is nullptr."),
                return ge::GRAPH_FAILED);
     const gert::Shape &queryShape = context_->GetInputShape(QUERY)->GetStorageShape();
     const gert::Shape &keyShape = context_->GetInputShape(KEY)->GetStorageShape();
+    const gert::Shape &valueShape = context_->GetInputShape(VALUE)->GetStorageShape();
     int64_t dimN1 = *context_->GetAttrs()->GetAttrPointer<int>(HEAD_NUM); // headNum is as same as N1
-    auto shapeStatus = SetBaseInfo(queryShape, keyShape, dimN1);
+    auto shapeStatus = SetBaseInfo(queryShape, keyShape, valueShape, dimN1);
     if (shapeStatus != ge::GRAPH_SUCCESS) {
         return shapeStatus;
     }
 
-    const gert::StorageShape *kShape = context_->GetInputShape(KEY);
-    const gert::StorageShape *vShape = context_->GetInputShape(VALUE);
-
-    auto ret = IsSameShape(kShape, vShape);
-    OPS_ERR_IF(
-        !ret, OPS_REPORT_VECTOR_INNER_ERR(context_, "NsaSelectedAttentionGrad different shape keyShape and valueShape."),
-        return ge::GRAPH_FAILED);
     tmpData.dataTypeSize = FLOAT_PRECISION_SIZE;
     tmpData.queryType = static_cast<uint32_t>(context_->GetInputDesc(QUERY)->GetDataType());
-
 
     return ge::GRAPH_SUCCESS;
 }
 
 
-ge::graphStatus NsaSelectedAttentionGradTiling::Setmm12TilingData(matmul_tiling::DataType inputDtype,
-                                                                  matmul_tiling::DataType outputDtype)
+ge::graphStatus NsaSelectedAttentionGradTiling::Setmm1TilingData(matmul_tiling::DataType inputDtype,
+                                                                 matmul_tiling::DataType outputDtype)
 {
     matmul_tiling::MatmulApiTiling mm1;
     mm1.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, inputDtype, false);
     mm1.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, inputDtype, true);
     mm1.SetCType(matmul_tiling::TPosition::VECCALC, matmul_tiling::CubeFormat::ND, outputDtype);
-    mm1.SetShape(singleM, singleN, tmpData.d);
-    mm1.SetOrgShape(singleM, singleN, tmpData.d);
+    mm1.SetShape(singleM, singleN, tmpData.d2);
+    mm1.SetOrgShape(singleM, singleN, tmpData.d2);
     mm1.SetBias(false);
     mm1.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize);
     mm1.SetFixSplit(singleM, singleN, -1);
@@ -567,6 +612,29 @@ ge::graphStatus NsaSelectedAttentionGradTiling::Setmm12TilingData(matmul_tiling:
     tilingData.mm1TilingData.set_shareL1Size(aicoreParams_.l1Size);
     tilingData.mm1TilingData.set_shareL0CSize(aicoreParams_.l0cSize);
     tilingData.mm1TilingData.set_iterateOrder(1);
+
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus NsaSelectedAttentionGradTiling::Setmm2TilingData(matmul_tiling::DataType inputDtype,
+                                                                 matmul_tiling::DataType outputDtype)
+{
+    matmul_tiling::MatmulApiTiling mm2;
+    mm2.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, inputDtype, false);
+    mm2.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, inputDtype, true);
+    mm2.SetCType(matmul_tiling::TPosition::VECCALC, matmul_tiling::CubeFormat::ND, outputDtype);
+    mm2.SetShape(singleM, singleN, tmpData.d);
+    mm2.SetOrgShape(singleM, singleN, tmpData.d);
+    mm2.SetBias(false);
+    mm2.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize);
+    mm2.SetFixSplit(singleM, singleN, -1);
+
+    OPS_ERR_IF((mm2.GetTiling(tilingData.mm2TilingData) != 0),
+               OPS_LOG_W(context_, "NsaSelectedAttentionGrad mm2 GetTiling Failed."), return ge::GRAPH_PARAM_INVALID);
+    tilingData.mm2TilingData.set_shareMode(0);
+    tilingData.mm2TilingData.set_shareL1Size(aicoreParams_.l1Size);
+    tilingData.mm2TilingData.set_shareL0CSize(aicoreParams_.l0cSize);
+    tilingData.mm2TilingData.set_iterateOrder(1);
 
     return ge::GRAPH_SUCCESS;
 }
@@ -594,24 +662,46 @@ ge::graphStatus NsaSelectedAttentionGradTiling::Setmm3TilingData(matmul_tiling::
 }
 
 
-ge::graphStatus NsaSelectedAttentionGradTiling::Setmm45TilingData(matmul_tiling::DataType inputDtype,
-                                                                  matmul_tiling::DataType outputDtype)
+ge::graphStatus NsaSelectedAttentionGradTiling::Setmm4TilingData(matmul_tiling::DataType inputDtype,
+                                                                 matmul_tiling::DataType outputDtype)
 {
     matmul_tiling::MatmulApiTiling mm4;
     mm4.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, inputDtype, true);
     mm4.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, inputDtype, false);
     mm4.SetCType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, outputDtype);
-    mm4.SetShape(singleN, tilingData.opInfo.get_D(), singleM);
-    mm4.SetOrgShape(singleN, tilingData.opInfo.get_D(), singleM);
+    mm4.SetShape(singleN, tilingData.opInfo.get_D2(), singleM);
+    mm4.SetOrgShape(singleN, tilingData.opInfo.get_D2(), singleM);
     mm4.SetBias(false);
 
     mm4.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize);
     OPS_ERR_IF((mm4.GetTiling(tilingData.mm4TilingData) != 0),
-               OPS_LOG_W(context_, "NsaSelectedAttentionGrad mm44 GetTiling Failed."), return ge::GRAPH_PARAM_INVALID);
+               OPS_LOG_W(context_, "NsaSelectedAttentionGrad mm4 GetTiling Failed."), return ge::GRAPH_PARAM_INVALID);
     tilingData.mm4TilingData.set_shareMode(0);
     tilingData.mm4TilingData.set_shareL1Size(aicoreParams_.l1Size);
     tilingData.mm4TilingData.set_shareL0CSize(aicoreParams_.l0cSize);
     tilingData.mm4TilingData.set_iterateOrder(0);
+
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus NsaSelectedAttentionGradTiling::Setmm5TilingData(matmul_tiling::DataType inputDtype,
+                                                                  matmul_tiling::DataType outputDtype)
+{
+    matmul_tiling::MatmulApiTiling mm5;
+    mm5.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, inputDtype, true);
+    mm5.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, inputDtype, false);
+    mm5.SetCType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, outputDtype);
+    mm5.SetShape(singleN, tilingData.opInfo.get_D(), singleM);
+    mm5.SetOrgShape(singleN, tilingData.opInfo.get_D(), singleM);
+    mm5.SetBias(false);
+
+    mm5.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize);
+    OPS_ERR_IF((mm5.GetTiling(tilingData.mm5TilingData) != 0),
+               OPS_LOG_W(context_, "NsaSelectedAttentionGrad mm5 GetTiling Failed."), return ge::GRAPH_PARAM_INVALID);
+    tilingData.mm5TilingData.set_shareMode(0);
+    tilingData.mm5TilingData.set_shareL1Size(aicoreParams_.l1Size);
+    tilingData.mm5TilingData.set_shareL0CSize(aicoreParams_.l0cSize);
+    tilingData.mm5TilingData.set_iterateOrder(0);
 
     return ge::GRAPH_SUCCESS;
 }

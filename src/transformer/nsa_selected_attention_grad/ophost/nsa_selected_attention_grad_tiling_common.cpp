@@ -73,19 +73,35 @@ ge::graphStatus CheckAttentionInShape(gert::TilingContext *context)
         return ge::GRAPH_SUCCESS;
     }
     auto queryShape = context->GetInputShape(QUERY);
+    auto valueShape = context->GetInputShape(VALUE);
     auto attentionInShapeDim = attentionInShape->GetStorageShape().GetDimNum();
     auto queryShapeDim = queryShape->GetStorageShape().GetDimNum();
+    auto valueShapeDim = valueShape->GetStorageShape().GetDimNum();
     if (attentionInShapeDim != queryShapeDim) {
         OPS_LOG_E(context, "The dimnum of attentionIn %zu should be equal to query %zu", attentionInShapeDim,
                   queryShapeDim);
         return ge::GRAPH_FAILED;
     }
-    for (size_t i = 0; i < queryShapeDim; i++) {
+    if (attentionInShapeDim != valueShapeDim) {
+        OPS_LOG_E(context, "The dimnum of attentionIn %zu should be equal to value %zu", attentionInShapeDim,
+                  valueShapeDim);
+        return ge::GRAPH_FAILED;
+    }
+
+    for (size_t i = 0; i < queryShapeDim - 1; i++) {
         if (attentionInShape->GetStorageShape().GetDim(i) != queryShape->GetStorageShape().GetDim(i)) {
             OPS_LOG_E(context, "The dim %zu of attentionIn shape is invalid, got %ld, should be %ld", i,
                       attentionInShape->GetStorageShape().GetDim(i), queryShape->GetStorageShape().GetDim(i));
             return ge::GRAPH_FAILED;
         }
+    }
+    // check head_dim, attention D == value D
+    if (attentionInShape->GetStorageShape().GetDim(queryShapeDim) !=
+        valueShape->GetStorageShape().GetDim(queryShapeDim)) {
+        OPS_LOG_E(context, "The head_dim of attentionIn shape is invalid, got %ld, should be %ld",
+                  attentionInShape->GetStorageShape().GetDim(queryShapeDim),
+                  valueShape->GetStorageShape().GetDim(queryShapeDim));
+        return ge::GRAPH_FAILED;
     }
     return ge::GRAPH_SUCCESS;
 }
@@ -125,16 +141,18 @@ ge::graphStatus CheckAttentionInDtype(gert::TilingContext *context)
     return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus CheckTndShapeValid(gert::TilingContext *context, int64_t t1, int64_t n1, int64_t d)
+ge::graphStatus CheckTndShapeValid(gert::TilingContext *context, int64_t t1, int64_t n1, int64_t d, int64_t d2)
 {
     if (context == nullptr) {
         OPS_LOG_E(context, "context is nullptr");
         return ge::GRAPH_FAILED;
     }
 
-    auto isShapeInValid = (t1 == 0 || n1 == 0 || d == 0);
-    OPS_ERR_IF(isShapeInValid, OPS_LOG_E(context, "input shape error, got 0 in tnd(%ld,%ld,%ld)", t1, n1, d),
-               return ge::GRAPH_FAILED);
+    auto isShapeInValid = (t1 == 0 || n1 == 0 || d == 0 || d2 == 0);
+    OPS_ERR_IF(
+        isShapeInValid,
+        OPS_LOG_E(context, "input shape error, got 0 in tnd(%ld,%ld,%ld) or tnd(%ld,%ld,%ld)", t1, n1, d, t1, n1, d2),
+        return ge::GRAPH_FAILED);
 
     auto ret = CheckTndSoftmaxMaxShape(context, t1, n1);
     if (ret != ge::GRAPH_SUCCESS) {

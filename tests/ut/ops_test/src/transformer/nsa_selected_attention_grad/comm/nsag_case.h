@@ -46,6 +46,7 @@ public:
         int64_t S2 = 0;
         int64_t N1 = 0;
         int64_t D = 0;
+        int64_t D2 = 0;
         int64_t N2 = 0;
         int64_t SelectedBlockCount = 1;
         int64_t SelectedBlockSize = 1;
@@ -61,7 +62,7 @@ public:
         std::vector<int64_t> actualSeqQData = {};
         std::vector<int64_t> actualSeqKVData = {};
         nsaGradParam();
-        nsaGradParam(int64_t pB, int64_t pS1, int64_t pS2, int64_t pN1, int64_t pD, int64_t pN2,
+        nsaGradParam(int64_t pB, int64_t pS1, int64_t pS2, int64_t pN1, int64_t pD, int64_t pD2, int64_t pN2,
                      int64_t pSelectedBlockCount, int64_t pSelectedBlockSize, float pScaleValue,
                      std::string pInputLayout, int64_t pSparseMode);
     };

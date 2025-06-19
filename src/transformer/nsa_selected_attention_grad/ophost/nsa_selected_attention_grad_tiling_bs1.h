@@ -36,6 +36,7 @@ struct TempParams {
     int64_t s1;
     int64_t s2;
     int64_t d;
+    int64_t d2;
     uint32_t layout;
     int64_t sumS1S2Product = 0;
     uint32_t selcted_block_count;
@@ -67,10 +68,13 @@ private:
     ge::graphStatus DoSftTiling();
     ge::graphStatus DoBlockTiling();
     ge::graphStatus DoCastTiling();
-    ge::graphStatus Setmm12TilingData(matmul_tiling::DataType inputDtype, matmul_tiling::DataType outputDtype);
+    ge::graphStatus Setmm1TilingData(matmul_tiling::DataType inputDtype, matmul_tiling::DataType outputDtype);
+    ge::graphStatus Setmm2TilingData(matmul_tiling::DataType inputDtype, matmul_tiling::DataType outputDtype);
     ge::graphStatus Setmm3TilingData(matmul_tiling::DataType inputDtype, matmul_tiling::DataType outputDtype);
-    ge::graphStatus Setmm45TilingData(matmul_tiling::DataType inputDtype, matmul_tiling::DataType outputDtype);
-    ge::graphStatus SetBaseInfo(const gert::Shape &queryShape, const gert::Shape &keyShape, int64_t dimN1);
+    ge::graphStatus Setmm4TilingData(matmul_tiling::DataType inputDtype, matmul_tiling::DataType outputDtype);
+    ge::graphStatus Setmm5TilingData(matmul_tiling::DataType inputDtype, matmul_tiling::DataType outputDtype);
+    ge::graphStatus SetBaseInfo(const gert::Shape &queryShape, const gert::Shape &keyShape,
+                                const gert::Shape &valueShape, int64_t dimN1);
     void PrintShapeInfo();
     void DoPreTiling();
 

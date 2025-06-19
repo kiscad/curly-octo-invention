@@ -82,13 +82,14 @@ bool NsaGradCase::InitParam()
     int64_t t2 = mParam.B * mParam.S2;
     auto queryShape = {t1, mParam.N1, mParam.D};
     auto keyShape = {t2, mParam.N2, mParam.D};
+    auto valueShape = {t2, mParam.N2, mParam.D2};
     auto layout = "TND";
     auto dtype = ge::DataType::DT_BF16;
     auto format = ge::FORMAT_ND;
 
     query = Tensor("query", queryShape, layout, dtype, format);
     key = Tensor("key", keyShape, layout, dtype, format);
-    value = Tensor("value", keyShape, layout, dtype, format);
+    value = Tensor("value", valueShape, layout, dtype, format);
     attention_out = Tensor("attentionOut", queryShape, layout, dtype, format);
     attention_out_grad = Tensor("attentionOutGrad", queryShape, layout, dtype, format);
     softmax_max = Tensor("softmaxMax", {t1, mParam.N1, 8}, layout, ge::DataType::DT_FLOAT, format);
@@ -104,7 +105,7 @@ bool NsaGradCase::InitParam()
     // output
     dq = Tensor("queryOut", queryShape, layout, dtype, format);
     dk = Tensor("keyOut", keyShape, layout, dtype, format);
-    dv = Tensor("valueOut", keyShape, layout, dtype, format);
+    dv = Tensor("valueOut", valueShape, layout, dtype, format);
 
 
     mParam.actualSeqQData = std::vector(mParam.B, static_cast<int64_t>(0));
@@ -203,10 +204,10 @@ NsaGradCase::nsaGradParam::nsaGradParam()
 {
 }
 
-NsaGradCase::nsaGradParam::nsaGradParam(int64_t pB, int64_t pS1, int64_t pS2, int64_t pN1, int64_t pD, int64_t pN2,
+NsaGradCase::nsaGradParam::nsaGradParam(int64_t pB, int64_t pS1, int64_t pS2, int64_t pN1, int64_t pD, int64_t pD2, int64_t pN2,
                                         int64_t pSelectedBlockCount, int64_t pSelectedBlockSize, float pScaleValue,
                                         std::string pInputLayout, int64_t pSparseMode)
-    : B(pB), S1(pS1), S2(pS2), N1(pN1), D(pD), N2(pN2), SelectedBlockCount(pSelectedBlockCount),
+    : B(pB), S1(pS1), S2(pS2), N1(pN1), D(pD), D2(pD2), N2(pN2), SelectedBlockCount(pSelectedBlockCount),
       SelectedBlockSize(pSelectedBlockSize), scaleValue(pScaleValue), inputLayout(pInputLayout), sparseMode(pSparseMode)
 {
 }
