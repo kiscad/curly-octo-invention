@@ -811,6 +811,6 @@ struct ExtraInfoMla {
 #define QUANT_MM2_FP16
 #define MM1_RES_ADD
 #define MM1_DATO
-// #define SOFTMAX_NEW
+#define SOFTMAX_NEW
 
 #endif // IFA_PUBLIC_DEFINE_H
