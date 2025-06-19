@@ -1455,6 +1455,9 @@ ge::graphStatus IFATiling::ProcessSharedPrefixLen()
     actualLenDimsPrefix_ = 1;
     const int64_t *actualLenData = context_->actualSharedPrefixLen.tensor->GetData<int64_t>();
     if (actualLenData != nullptr) {
+        OPS_ERR_IF(actualLenData[0] < 0,
+                   OPS_LOG_E(context_->opName, "actual prefix len[%ld] should be >= 0.", actualLenData[0]),
+                   return ge::GRAPH_FAILED);
         maxActualPrefixLen_ = actualLenData[0];
         OPS_ERR_IF(maxActualPrefixLen_ > sMaxPrefix_,
                    OPS_LOG_E(context_->opName, "actual prefix len[%u] should not be larger than S[%u] of prefix tensor",

@@ -1189,6 +1189,19 @@ ge::graphStatus IFATiling::CheckMlaQueryRope()
         return ge::GRAPH_SUCCESS;
     }
 
+    if (inputLayout_ == IfaLayout::TND) {
+        OPS_ERR_IF ((qRopeShape.GetDim(0) != qShape.GetDim(0)) ||
+                    (qRopeShape.GetDim(1) != qShape.GetDim(1)),
+            OPS_LOG_E(context_->opName,
+                      "queryRope [%ld, %ld, %ld] and query [%ld, %ld, %ld] must have same 'T' and 'N'.",
+                       qRopeShape.GetDim(0), qRopeShape.GetDim(1), qRopeShape.GetDim(2),
+                       qShape.GetDim(0), qShape.GetDim(1), qShape.GetDim(2)),
+            return ge::GRAPH_FAILED);
+
+        headDimRope_ = qRopeShape.GetDim(2); // 2:D
+        return ge::GRAPH_SUCCESS;
+    }
+
     return ge::GRAPH_SUCCESS; // never here
 }
 

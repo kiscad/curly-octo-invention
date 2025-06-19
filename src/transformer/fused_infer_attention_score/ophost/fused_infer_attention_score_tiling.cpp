@@ -685,6 +685,19 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
                 return ge::GRAPH_FAILED);
         }
     }
+    if (isPageAttention && inputLayoutStr == "TND") {
+            bool isOutputShapeInvalid = (tempQ->GetStorageShape().GetDim(FIRST_DIM) != tempOut->GetStorageShape().GetDim(FIRST_DIM)) ||
+                                        (tempQ->GetStorageShape().GetDim(SECOND_DIM) != tempOut->GetStorageShape().GetDim(SECOND_DIM)) ||
+                                        (tempQ->GetStorageShape().GetDim(THIRD_DIM) != tempOut->GetStorageShape().GetDim(THIRD_DIM));
+            OPS_ERR_IF(isOutputShapeInvalid,
+                OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),
+                                            "Layout is %s expect Attention Out shape [%ld, %ld, %ld] but got "
+                                            "Attention Out shape [%ld, %ld, %ld]!", inputLayoutStr.c_str(),
+                                            tempQ->GetStorageShape().GetDim(0), tempQ->GetStorageShape().GetDim(1),
+                                            tempQ->GetStorageShape().GetDim(2), tempOut->GetStorageShape().GetDim(0),
+                                            tempOut->GetStorageShape().GetDim(1), tempOut->GetStorageShape().GetDim(2)),
+                return ge::GRAPH_FAILED);
+    }
     OPS_ERR_IF((tempD > maxDlimit),
                OPS_REPORT_VECTOR_INNER_ERR(
                    context->GetNodeName(),
