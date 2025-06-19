@@ -62,6 +62,9 @@ cann-ops-adv，是基于昇腾硬件的融合算子库（adv表示advanced）。
   |   |   ├── grouped_matmul                         # 推理GroupedMatmul算子源代码
   |   |   |   ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
   |   |   |   ├── grouped_matmul*.*                  # GroupedMatmul算子kernel源文件
+  |   |   ├── grouped_matmul_swiglu_quant            # 推理GroupedMatmulSwigluQuant算子源代码
+  |   |   |   ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
+  |   |   |   ├── grouped_matmul_swiglu_quant*.*     # GroupedMatmulSwigluQuant算子kernel源文件
   |   |   ├── incre_flash_attention                  # 推理IFA算子源代码
   |   |   |   ├── ophost                             # ophost目录，包含tiling策略、aclnn接口、算子原型、信息库配置
   |   |   |   ├── incre_flash_attention*.*           # IFA算子kernel源文件

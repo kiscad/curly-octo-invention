@@ -18,6 +18,7 @@ set(nsa_compress_with_cache_alias nsa_compress_with_cache)
 set(_CLANG_NOT_SUPPORTED_OP_LIST
         ffn
         grouped_matmul
+        grouped_matmul_swiglu_quant
         incre_flash_attention
         prompt_flash_attention
         fused_infer_attention_score

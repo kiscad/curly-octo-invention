@@ -154,7 +154,7 @@
   3.传入参数x的元素为空指针，且传出参数y的元素不为空指针。
   4.传入参数x的元素不为空指针，且传出参数y的元素为空指针。
   - 返回161002（ACLNN_ERR_PARAM_INVALID）：
-  1.x、weight、biasOptional、scaleOptional、offsetOptional、antiquantScaleOptional、antiquantOffsetOptional、groupListOptional、splitItem、groupType、actType、y的数据类型和数据格式不在支持的范围内。
+  1.x、weight、biasOptional、scaleOptional、offsetOptional、antiquantScaleOptional、antiquantOffsetOptional、groupListOptional、splitItem、groupType、actType、out的数据类型和数据格式不在支持的范围内。
   2.weight的长度大于128；若bias不为空，bias的长度不等于weight的长度。
   3.groupListOptional维度为1。
   4.splitItem为2、3的场景，y长度不等于1。
