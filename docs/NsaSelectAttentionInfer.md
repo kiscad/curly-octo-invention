@@ -41,11 +41,11 @@
 ### aclnnNsaSelectAttentionInferGetWorkspaceSize
 
 - **参数说明：**
-  - query（aclTensor \*，计算输入）：Device侧的aclTensor，attention结构的Query输入，[数据格式](common/数据格式.md)支持ND，数据类型支持FLOAT16、BFLOAT16，支持输入的维度是3/4维，不支持[非连续的Tensor](common/非连续的Tensor.md)。  
+  - query（aclTensor \*，计算输入）：Device侧的aclTensor，attention结构的Query输入，数据类型保持与key、value的数据类型一致。[数据格式](common/数据格式.md)支持ND，数据类型支持FLOAT16、BFLOAT16，支持输入的维度是3/4维，不支持[非连续的Tensor](common/非连续的Tensor.md)。  
 
-  - key（aclTensor \*，计算输入）：Device侧的aclTensor，attention结构的Key输入，[数据格式](common/数据格式.md)支持ND，数据类型支持FLOAT16、BFLOAT16，支持输入的维度是3/4维，不支持[非连续的Tensor](common/非连续的Tensor.md)。
+  - key（aclTensor \*，计算输入）：Device侧的aclTensor，attention结构的Key输入，数据类型保持与query、value的数据类型一致。[数据格式](common/数据格式.md)支持ND，数据类型支持FLOAT16、BFLOAT16，支持输入的维度是3/4维，不支持[非连续的Tensor](common/非连续的Tensor.md)。
 
-  - value（aclTensor \*，计算输入）：Device侧的aclTensor，attention结构的Value输入，[数据格式](common/数据格式.md)支持ND，数据类型支持FLOAT16、BFLOAT16，支持输入的维度是3/4维，不支持[非连续的Tensor](common/非连续的Tensor.md)。
+  - value（aclTensor \*，计算输入）：Device侧的aclTensor，attention结构的Value输入，数据类型保持与query、key的数据类型一致。[数据格式](common/数据格式.md)支持ND，数据类型支持FLOAT16、BFLOAT16，支持输入的维度是3/4维，不支持[非连续的Tensor](common/非连续的Tensor.md)。
 
   - topkIndices （aclTensor \*，计算输入）：Device侧的aclTensor， NSA里的topK索引，[数据格式](common/数据格式.md)支持ND，数据类型支持INT32，支持输入的维度是3维，不支持[非连续的Tensor](common/非连续的Tensor.md)。
 
@@ -111,16 +111,15 @@
 - 参数query中的D和key的D(H/numKeyValueHeads)值相等，value的D(H/numKeyValueHeads)和output的D值相等。
 - query，key，value输入，功能使用限制如下：
   -   支持B轴小于等于3072；
-  -   支持query的N轴与key/value的N轴（H/D）小于等于128；
+  -   支持key/value的N轴小于等于256；
   -   支持query的N轴与key/value的N轴（H/D）的比值（即GQA中的group大小）小于等于16；
   -   支持query与Key的D轴小于等于192；
   -   支持value的D轴小于等于128；
   -   支持query与Key的D轴大于等于value的D轴；
-  -   支持query与Key的blockSize小于等于128且被16整除；
+  -   支持Key与Value的blockSize等于64或128；
   -   仅支持query的S轴等于1。
   -   仅支持paged attention。
-  -   仅支持key/value的S轴小于等于8192。
-  -   仅支持selectBlockSize、pageBlockSize取值为16的整数倍。
+  -   仅支持selectBlockSize取值为16的整数倍。
   -   selectBlockCount上限满足selectBlockCount * selectBlockSize <= MaxKvSeqlen，MaxKvSeqlen = Max(actualSelKvSeqLenOptional)。
 
 ## 算子原型

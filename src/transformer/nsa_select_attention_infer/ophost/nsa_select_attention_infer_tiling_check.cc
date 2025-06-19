@@ -108,8 +108,8 @@ ge::graphStatus NsaSelectTiling::CheckInputFormatAndLimits()
         return ge::GRAPH_FAILED);
 
     OPS_ERR_IF(
-        (batchSize_ > 65536),
-        OPS_LOG_E(context_->opName, "batch size:%u cannot be greater than 65536.", batchSize_),
+        (batchSize_ > 3072),
+        OPS_LOG_E(context_->opName, "batch size:%u cannot be greater than 3072.", batchSize_),
         return ge::GRAPH_FAILED);
 
     OPS_ERR_IF((blockSize_ != 64) && (blockSize_ != 128), OPS_LOG_E(context_->opName, "blockSize is not 64 or 128"), return ge::GRAPH_FAILED);

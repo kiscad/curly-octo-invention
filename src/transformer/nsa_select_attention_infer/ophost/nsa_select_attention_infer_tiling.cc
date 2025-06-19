@@ -108,11 +108,11 @@ ge::graphStatus NsaSelectTiling::QKVPreProcess()
     if (numKvHeads_ == 0) {
         numKvHeads_ = numHeads_;
     }
-    OPS_ERR_IF(((numKvHeads_ > numHeads_) || (numHeads_ % numKvHeads_ != 0)),
-        OPS_LOG_E(context_->opName, "Attr num_key_value_heads is invalid, n: %ld, kvHeadNum: %ld", numHeads_,
+    nNumOfQInOneGroup_ = static_cast<uint32_t>(numHeads_ / numKvHeads_);
+    OPS_ERR_IF(((numKvHeads_ > numHeads_) || (numHeads_ % numKvHeads_ != 0) || (nNumOfQInOneGroup_ > 16)),
+        OPS_LOG_E(context_->opName, "groupSize should be less than or equal to 16, Attr num_key_value_heads is invalid, n: %ld, kvHeadNum: %ld", numHeads_,
             numKvHeads_),
         return ge::GRAPH_FAILED);
-    nNumOfQInOneGroup_ = static_cast<uint32_t>(numHeads_ / numKvHeads_);
     groupSplitSize_ = nNumOfQInOneGroup_;
     gOuter_ = 1U;
 

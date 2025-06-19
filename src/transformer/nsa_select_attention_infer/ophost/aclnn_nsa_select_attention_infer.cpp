@@ -37,7 +37,7 @@ static const uint64_t DIM_NUM_3 = 3;
 static const uint64_t DIM_NUM_2 = 2;
 static const uint64_t DIM_NUM_1 = 1;
 static const uint64_t DIM_NUM_0 = 0;
-static const int64_t HEAD_DIM_MAX = 768;
+static const int64_t HEAD_DIM_MAX = 192;
 static const int64_t GROUP_LIMITS = 16;
 
 struct AxesInfo {
@@ -149,7 +149,7 @@ aclnnStatus AnalysisInputNsa(const aclTensor *query, const aclTensor *key, const
         AnalysisAxisShape(query, key, value, topkIndices, inputLayout, shapeInfo) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
 
     if (shapeInfo.axes.d > HEAD_DIM_MAX) {
-        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Head dim must <= 768, but got %ld", shapeInfo.axes.d);
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Head dim must <= 192, but got %ld", shapeInfo.axes.d);
         return ACLNN_ERR_PARAM_INVALID;
     }
 
