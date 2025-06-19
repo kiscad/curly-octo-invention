@@ -253,7 +253,7 @@ static ge::graphStatus InferDataTypeFusedInferAttentionScore(gert::InferDataType
     } else if (context->GetInputDataType(FIA_QUERY_INDEX) == ge::DT_INT8) {
         // 1. MLA: if the dtype of input query is int8, the dtype of output is same as the dtype of input query_rope.
         // 2. GQA: the int8 dtype of input query is not supported.
-        outputType = context->GetInputDataType(FIA_QUERY_ROPE_INDEX);
+        outputType = context->GetOptionalInputDataType(FIA_QUERY_ROPE_INDEX);
         if (outputType == ge::DT_UNDEFINED) {
             outputType = ge::DT_FLOAT16;
         }
