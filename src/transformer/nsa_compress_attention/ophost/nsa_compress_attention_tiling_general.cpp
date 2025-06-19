@@ -824,7 +824,7 @@ protected:
         bmm1.SetCType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, bmm1OutDtype);
 
         bmm1.SetShape(NSA_BASE_S1G_SIZE, s2Size, dSize);
-        bmm1.SetOrgShape(s1Size * bSize * n1Size, s2Size, dSize);
+        bmm1.SetOrgShape(s1Size, s2Size, dSize);
         bmm1.SetBias(false);
         if (bmm1.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize) != 0) {
             return false;
@@ -839,7 +839,7 @@ protected:
         bmm2.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, bmmDtype, false);
         bmm2.SetCType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, bmm2OutDtype);
         bmm2.SetShape(NSA_BASE_S1G_SIZE, dSize, s2Size);
-        bmm2.SetOrgShape(s1Size * bSize * n1Size, dSize, s2Size);
+        bmm2.SetOrgShape(s1Size, dSize, s2Size);
         bmm2.SetBias(false);
         if (bmm2.SetBufferSpace(aicoreParams_.l1Size, aicoreParams_.l0cSize) != 0) {
             return false;
@@ -890,9 +890,11 @@ protected:
     ge::graphStatus GetWorkspaceSize() override
     {
         size_t *workspaces = context_->GetWorkspaceSizes(1);
-        size_t pWorkspaceSize = static_cast<size_t>(NSA_BASE_S1G_SIZE * alignedS2 * sizeof(float) * NSA_DOUBLE_BUFFER * aicNum); //alignedS2是S2最大值
+        int64_t mm1BaseCount = NSA_BASE_S1G_SIZE * alignedS2;
+        size_t pWorkspaceSize = static_cast<size_t>(mm1BaseCount * sizeof(float) * NSA_DOUBLE_BUFFER * aicNum); //alignedS2是S2最大值
+        size_t stage1ResWorkspaceSize = static_cast<size_t>(mm1BaseCount * sizeof(inputDtype) * aicNum);
         size_t impScoreWorkspaceSize = static_cast<size_t>((NSA_BASE_S1G_SIZE / gSize) * (alignedS2 / 4) * sizeof(float) * NSA_DOUBLE_BUFFER * aicNum);
-        workspaces[0] = pWorkspaceSize + impScoreWorkspaceSize + WORK_SPACE_RESERVE_SIZE;
+        workspaces[0] = pWorkspaceSize + impScoreWorkspaceSize + stage1ResWorkspaceSize + WORK_SPACE_RESERVE_SIZE;
 
         return ge::GRAPH_SUCCESS;
     }

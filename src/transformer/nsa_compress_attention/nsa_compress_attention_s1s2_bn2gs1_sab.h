@@ -162,7 +162,7 @@ protected:
     GlobalTensor<T> mm1Res[2];
     GlobalTensor<T> mm2Res[2];
     GlobalTensor<T> vec2Res[2];
-    GlobalTensor<INPUT_T> stage1Res[2];
+    GlobalTensor<INPUT_T> stage1Res;
     GlobalTensor<T> impScoreRes[2];
 
     uint32_t negativeIntScalar = NEGATIVE_MIN_VAULE_FP32;
@@ -262,22 +262,22 @@ NsaCompressAttentionS1s2Bn2gs1SameAB<layOutType, hasAtten, hasTopkMask, INPUT_T,
     this->attentionOutGm.SetGlobalBuffer((__gm__ INPUT_T *)attentionOut);
     this->topkIndicesOutGm.SetGlobalBuffer((__gm__ int32_t *)topkIndicesOut);
 
-    int64_t mm1BaseSize = NSA_BASE_S1G_SIZE * this->tilingData->inputParams.alignedS2 * sizeof(float); //s2的最大值 //向上16对齐
-    int64_t totalOffset = mm1BaseSize * GM_DOUBLE_BUFFER;
+    int64_t mm1BaseCount = NSA_BASE_S1G_SIZE * this->tilingData->inputParams.alignedS2;
+    int64_t mm1BaseSize = mm1BaseCount * sizeof(float); //s2的最大值 //向上16对齐
+    int64_t mm1BaseSizeHalf = mm1BaseCount * sizeof(INPUT_T);
+    int64_t totalOffset = mm1BaseSize * GM_DOUBLE_BUFFER + mm1BaseSizeHalf;
 
     // bmm1Result
     this->mm1Res[0].SetGlobalBuffer((__gm__ T *)(workspace + this->cubeBlockIdx * totalOffset));
     this->mm1Res[1].SetGlobalBuffer((__gm__ T *)(workspace + this->cubeBlockIdx * totalOffset + mm1BaseSize));
 
-    // stage1Result，与bmm1Result共用空间
-    this->stage1Res[0].SetGlobalBuffer(
-        (__gm__ INPUT_T *)(workspace + this->cubeBlockIdx * totalOffset + mm1BaseSize));
-    this->stage1Res[1].SetGlobalBuffer(
-        (__gm__ INPUT_T *)(workspace + this->cubeBlockIdx * totalOffset));
+    // stage1Result
+    this->stage1Res.SetGlobalBuffer(
+        (__gm__ INPUT_T *)(workspace + this->cubeBlockIdx * totalOffset + mm1BaseSize * GM_DOUBLE_BUFFER));
 
     // impScore
     int64_t totalAicNum = AscendC::GetBlockNum();
-    int64_t impScoreOffset = NSA_BASE_S1G_SIZE * this->tilingData->inputParams.alignedS2 * sizeof(float) * GM_DOUBLE_BUFFER * totalAicNum;
+    int64_t impScoreOffset = totalOffset * totalAicNum;
     int64_t perCoreOffset = (NSA_BASE_S1G_SIZE / this->tilingData->inputParams.gSize)
                             * (this->tilingData->inputParams.alignedS2 / this->tilingData->importanceScoreParams.isM)
                             * sizeof(float) * GM_DOUBLE_BUFFER;
@@ -516,7 +516,7 @@ NsaCompressAttentionS1s2Bn2gs1SameAB<layOutType, hasAtten, hasTopkMask, INPUT_T,
             SetFlag<HardEvent::V_MTE3>(eventIdVToMte3);
             WaitFlag<HardEvent::V_MTE3>(eventIdVToMte3);
             DataCopy(
-                this->stage1Res[extraInfo.taskIdMod2][(extraInfo.vecCoreOffset + s1LoopIdx * this->gSize + gLoopIdx * extraInfo.vec1MaxG) * extraInfo.s2RealSizeAlign32],
+                this->stage1Res[(extraInfo.vecCoreOffset + s1LoopIdx * this->gSize + gLoopIdx * extraInfo.vec1MaxG) * extraInfo.s2RealSizeAlign32],
                 castTmpLocal, extraInfo.vec1S1RealSize * extraInfo.s2RealSizeAlign32);
             SetFlag<HardEvent::MTE3_V>(eventIdMte3ToV);
         }
@@ -994,7 +994,7 @@ __aicore__ inline void NsaCompressAttentionS1s2Bn2gs1SameAB<layOutType, hasAtten
     int64_t vCoreOffset = n2Offset + bOffset + s2Offset;
     bmm2.SetOrgShape(extraInfo.cubeS1gRealSize, this->tilingData->inputParams.n2Size * this->d2Size, extraInfo.s2AlignedSize, extraInfo.s2AlignedSize, this->d2Size); // b,s2,n2,d
 
-    bmm2.SetTensorA(this->stage1Res[extraInfo.taskIdMod2]);
+    bmm2.SetTensorA(this->stage1Res);
     bmm2.SetTensorB(this->valueGm[vCoreOffset]);
 
     if constexpr (layOutType == LayOutTypeEnum::LAYOUT_TND) {
@@ -1005,7 +1005,7 @@ __aicore__ inline void NsaCompressAttentionS1s2Bn2gs1SameAB<layOutType, hasAtten
     int64_t outCoreOffset = n2Offset + bOffset + s1gOffset;
 
     bmm2.SetTail(extraInfo.cubeS1gRealSize, this->d2Size, extraInfo.s2RealSize);
-    bmm2.template IterateAll<false>(this->attentionOutGm[outCoreOffset], false, false, true);
+    bmm2.template IterateAll<false>(this->attentionOutGm[outCoreOffset], false, false, false);
 }
 
 #endif // NSA_COMPRESS_ATTENTION_S1S2_BN2GS1_SAB_H
