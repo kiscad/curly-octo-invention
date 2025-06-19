@@ -1977,10 +1977,12 @@ ge::graphStatus IFATiling::CalcInnerSize(uint32_t seqSize)
         sInnerSize_ = sInnerSize[idx];
     }
     // for ifa_cube_310P
-    if ((socVersion_ == IfaSocVersion::SOC_ASCEND_310P) && (!antiQuantFlag_) && (nNumOfQInOneGroup_ > 1)) {
-        sInnerSize_ = std::min(64U * 1024U / nNumOfQInOneGroup_ / static_cast<uint32_t>(sizeof(float)), 8192U);
+    if ((socVersion_ == IfaSocVersion::SOC_ASCEND_310P) && (nNumOfQInOneGroup_ > 1)) {
+        auto bmm1BufferSize = antiQuantFlag_ ? 40U * 1024U : 64U * 1024U;
+        sInnerSize_ = std::min(bmm1BufferSize / nNumOfQInOneGroup_ / static_cast<uint32_t>(sizeof(float)), MAX_SPLIT_SIZE);
         sInnerSize_ = (sInnerSize_ / 128U) *  128U;
     }
+
     if (ropeFlag_) {
         sInnerSize_ = 512;
         // FlashDecode时，如果S2的计算量>=256(确保切分后不小于128)但又不足以分2次计算时，则修改sInnerSize_，均分为2份进行计算，确保Nbuffer=2

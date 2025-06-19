@@ -221,8 +221,8 @@ ge::graphStatus IFATiling::CheckInputFormatAndLimits()
     if (socVersion_ == IfaSocVersion::SOC_ASCEND_310P) {
         std::string layOutStr = context_->layOut;
         OPS_ERR_IF(
-            ((layOutStr != "BNSD") && (numHeads_ != numKvHeads_)) || (numHeads_ / numKvHeads_ > 8), // unsupport gqa
-            OPS_LOG_E(context_->opName, "On 300I DUO, numHeads: %u of query must be equal to numHeads: %u of kv when layout != BNSD, otherwise, it requires that gqa <= 8.",
+            (((layOutStr != "BNSD") || (headDim_ > 128U)) && (numHeads_ != numKvHeads_)) || (numHeads_ / numKvHeads_ > 8), // unsupport gqa
+            OPS_LOG_E(context_->opName, "On 300I DUO, numHeads: %u of query must be equal to numHeads: %u of kv when layout != BNSD, otherwise, it requires that gqa <= 8 and headDim <=128.",
                 numHeads_, numKvHeads_),
             return ge::GRAPH_FAILED);
 

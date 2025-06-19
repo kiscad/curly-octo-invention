@@ -20,6 +20,7 @@
 #else
 #include "incre_flash_attention_allvec_new.h"
 #include "incre_flash_attention_cube_310P.h"
+#include "incre_flash_attention_cube_310P_kvquant.h"
 #if (__CCE_AICORE__ > 200)
 #include "incre_flash_attention_split_Bbn2s2_Us2.h"
 #include "incre_flash_attention_preload.h"
@@ -1271,7 +1272,7 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
     #endif
 #else
     #if TILING_KEY_VAR == 11000000000000300 // kvDeq
-        INVOKE_IFA_ALL_VEC_OP_IMPL(IncreFlashAttentionAttenAllVecNew, half, int8_t, half, half, false, false,
+        INVOKE_IFA_ALL_VEC_OP_IMPL(IncreFlashAttentionMulAttenCube310P, half, int8_t, half, half, false, false,
                                    LAYOUT::BNSD);
     #elif TILING_KEY_VAR == 11000000000100300
         INVOKE_IFA_ALL_VEC_OP_IMPL(IncreFlashAttentionAttenAllVecNew, half, int8_t, half, half, false, true,
