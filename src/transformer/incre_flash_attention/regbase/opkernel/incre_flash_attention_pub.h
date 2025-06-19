@@ -246,7 +246,7 @@ struct IFAType {
 constexpr uint32_t FP16_ONE_BLOCK_SIZE = 16;
 constexpr uint32_t FP32_ONE_BLOCK_SIZE = 8;
 constexpr float FLOAT_ZERO = 0;
-constexpr float FLOAT_MAX = 3.402823466e+38F;
+constexpr float FLOAT_MAX = 3e+99;
 constexpr float FLOAT_MIN_INF = -3.40E+38;
 constexpr uint64_t BYTE_BLOCK = 32UL;
 constexpr uint32_t REPEAT_BLOCK_BYTE = 256;
