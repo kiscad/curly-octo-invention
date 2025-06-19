@@ -145,6 +145,7 @@
         * 2：groupListOptional shape为[e, 2]，e表示Group大小，数据排布为[[groupIdx0, groupSize0], [groupIdx1, groupSize1]...]，其中groupSize为分组轴上每组大小。
         * Atlas 推理系列产品、昇腾910_95 AI处理器：不支持取2。
         * Atlas A2 训练系列产品/Atlas 800I A2 推理产品/A200I A2 Box异构组件、Atlas A3 训练系列产品/Atlas A3 推理系列产品：仅当x和weight参数输入类型为INT8，并且groupType取0（m轴分组）时，支持取2。
+  -   actType（int64\_t，计算输入）：整数型参数，代表激活函数类型。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品/A200I A2 Box异构组件、Atlas A3 训练系列产品/Atlas A3 推理系列产品：取值范围为0-5，支持的枚举值如下：
           * 0：GMMActType::GMM_ACT_TYPE_NONE；
           * 1：GMMActType::GMM_ACT_TYPE_RELU；

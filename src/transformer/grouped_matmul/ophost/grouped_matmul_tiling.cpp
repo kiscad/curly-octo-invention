@@ -681,7 +681,7 @@ ge::graphStatus GMMTiling::GMMGetAttrs(const gert::TilingContext* context) {
   const int64_t* splitItemPtr = attr->GetAttrPointer<int64_t>(ATTR_INDEX_SPLIT_ITEM);
   const int64_t* actTypePtr = attr->GetAttrPointer<int64_t>(ATTR_INDEX_ACT_TYPE);
   const uint32_t* groupListTypePtr = attr->GetAttrPointer<uint32_t>(ATTR_INDEX_GROUP_LIST_TYPE);
-  const auto tuningConfigPtr = attr->GetListInt(ATTR_INDEX_TUNING_CONFIG);
+  const auto tuningConfigPtr = attr->GetAttrPointer<gert::ContinuousVector>(ATTR_INDEX_TUNING_CONFIG);
   transposeWeight_ = transposeWeightPtr != nullptr ? *transposeWeightPtr : false;
   transposeX_ = transposeXPtr != nullptr ? *transposeXPtr : false;
   groupType_ = groupTypePtr != nullptr ? *groupTypePtr : NO_SPLIT;
@@ -712,8 +712,8 @@ ge::graphStatus GMMTiling::GMMGetAttrs(const gert::TilingContext* context) {
   }
   auto wFormat0 = static_cast<ge::Format>(ge::GetPrimaryFormat(w0Desc->GetStorageFormat()));
   wFormat_ = wFormat0 == ge::FORMAT_FRACTAL_NZ ? matmul_tiling::CubeFormat::NZ : matmul_tiling::CubeFormat::ND;
-  tuningConfig_ = ((tuningConfigPtr != nullptr) && (wFormat0 == ge::FORMAT_FRACTAL_NZ)) ?
-                    tuningConfigPtr->GetData()[0] : 0;
+  tuningConfig_ = (tuningConfigPtr != nullptr && tuningConfigPtr->GetSize() > 0 && wFormat0 == ge::FORMAT_FRACTAL_NZ) ?
+                  (reinterpret_cast<const int64_t *>(tuningConfigPtr->GetData()))[0] : 0;
   return ge::GRAPH_SUCCESS;
 }
 

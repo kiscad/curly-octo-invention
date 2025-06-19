@@ -38,17 +38,9 @@ const aclTensorList *GroupedMatmul(const aclTensorList *x,
                                    const aclIntArray *tuningConfig,
                                    size_t outLength,
                                    aclOpExecutor *executor) {
-    // 如果 tuningConfig 是 nullptr，创建一个默认值
-    std::unique_ptr<int64_t[]> defaultTuningConfig;
-    const aclIntArray* effectiveTuningConfig = tuningConfig;
-    if (tuningConfig == nullptr) {
-        defaultTuningConfig.reset(new int64_t[1]);
-        defaultTuningConfig[0] = 0;
-        effectiveTuningConfig = executor->AllocIntArray(defaultTuningConfig.get(), 1);
-    }
     L0_DFX(GroupedMatmul, x, weight, biasOptional, scaleOptional, offsetOptional, antiquantScaleOptional,
            antiquantOffsetOptional, groupListOptional, perTokenScaleOptional, splitItem, yDtype,
-           transposeWeight, transposeX, groupType, groupListType, actType, effectiveTuningConfig, outLength);
+           transposeWeight, transposeX, groupType, groupListType, actType, tuningConfig, outLength);
     
     std::vector<const aclTensor*> tensorsVec;
     const aclTensor *x0 = x->Size() > 0 ? (*x)[0] : nullptr;
@@ -68,7 +60,7 @@ const aclTensorList *GroupedMatmul(const aclTensorList *x,
                            OP_INPUT(x, weight, biasOptional, scaleOptional, offsetOptional, antiquantScaleOptional,
                                     antiquantOffsetOptional, groupListOptional, perTokenScaleOptional),
                            OP_OUTPUT(out),
-                           OP_ATTR(splitItem, outputDtype, transposeWeight, transposeX, groupType, groupListType, actType, effectiveTuningConfig));
+                           OP_ATTR(splitItem, outputDtype, transposeWeight, transposeX, groupType, groupListType, actType, tuningConfig));
     if (ret != ACLNN_SUCCESS) {
         OP_LOGE(ACLNN_ERR_PARAM_INVALID, "InferShape failed.");
         return nullptr;
@@ -79,7 +71,7 @@ const aclTensorList *GroupedMatmul(const aclTensorList *x,
                                                perTokenScaleOptional),
                                       OP_OUTPUT(out),
                                       OP_ATTR(splitItem, outputDtype, transposeWeight, transposeX, groupType, groupListType,
-                                              actType, effectiveTuningConfig));
+                                              actType, tuningConfig));
     if (ret != ACLNN_SUCCESS) {
         OP_LOGE(ACLNN_ERR_PARAM_INVALID, "ADD_TO_LAUNCHER_LIST_AICORE failed.");
         return nullptr;

@@ -248,8 +248,9 @@ static ge::graphStatus GetAttrsValue(T context, GMMAttrs &gmmAttrs)
     gmmAttrs.outputDtype = *dtypePtr;
     OPS_LOG_I(context->GetNodeName(), "Attr dtype = %ld", gmmAttrs.outputDtype);
 
-    const auto tuningConfigPtr = attrs->GetListInt(GMM_INDEX_ATTR_TUNING_CONFIG);
-    gmmAttrs.tuningConfig = tuningConfigPtr != nullptr ? tuningConfigPtr->GetData()[0] : 0;
+    const auto tuningConfigPtr = attrs->GetAttrPointer<gert::ContinuousVector>(GMM_INDEX_ATTR_TUNING_CONFIG);
+    gmmAttrs.tuningConfig = (tuningConfigPtr != nullptr && tuningConfigPtr->GetSize() > 0) ?
+                            (reinterpret_cast<const int64_t *>(tuningConfigPtr->GetData()))[0] : 0;
     OPS_LOG_I(context->GetNodeName(), "Attr tuningConfig = %ld", gmmAttrs.tuningConfig);
 
     const int64_t *groupTypePtr = attrs->GetAttrPointer<int64_t>(GMM_INDEX_ATTR_GROUP_TYPE);
