@@ -326,6 +326,8 @@ __aicore__ inline void GMMSwigluSplitWorkSpaceCompute<mmType, sync, CHANNELDTYPE
     weightGM.SetGlobalBuffer((__gm__ int8_t *)weightTensorPtr + groupIdx * mnConfig.k * mnConfig.n + GetWOffset(tailN, mnConfig.k));
     if (mnConfig.blockDimM == 1){
         weightGM.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
+    } else {
+        weightGM.SetL2CacheHint(CacheMode::CACHE_MODE_NORMAL);
     }
     mnConfig.workSpaceOffset = outOffset + mnConfig.yBaseOffset;
     mm.SetOrgShape(mnConfig.m, mnConfig.n, mnConfig.k);
