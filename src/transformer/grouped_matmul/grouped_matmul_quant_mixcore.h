@@ -24,6 +24,7 @@ namespace GROUPED_MATMUL {
 */
 constexpr int32_t PIPELINE_NUM = 4;
 constexpr uint32_t BROADCAST_DIM = 2;
+constexpr uint32_t FP32_PER_REPEAT = 64;
 
 /** @brief intenal computation class
 */
@@ -196,7 +197,6 @@ __aicore__ inline void GMMQuantMixCoreCompute<mmType, sync>::VectorCompute(MNCon
                 mnConfig.workSpaceOffset = outOffset + mnConfig.yBaseOffset;
             }
             cubeNum++;
-            CrossCoreWaitFlag(SYNC_AIC_AIV_FLAG);
             Dequant(mnConfig);
             nOffset += mnConfig.baseN;
             CrossCoreSetFlag<SYNC_MODE2, PIPE_MTE2>(SYNC_AIV_AIC_FLAG);
@@ -226,7 +226,17 @@ __aicore__ inline void GMMQuantMixCoreCompute<mmType, sync>::ComputeDequantAndAc
     LocalTensor<uint8_t> actTmpLocal = sharedTmpLocal;
     // pertoken antiquant
     if (isPerTokenQuant) {
-        Mul(mulsResultLocal, dequantMiddleResult, pertokenBrcbLocal, curVecBaseM * alignBaseN);
+        uint32_t tailNum = alignBaseN % FP32_PER_REPEAT;
+        uint8_t repeatStride = alignBaseN * sizeof(float) / UB_BLOCK_UNIT_SIZE;
+        uint64_t perchannelResOffset = 0;
+        uint64_t alignedN = alignBaseN - tailNum;
+        while (perchannelResOffset < alignedN) {
+            Mul(mulsResultLocal[perchannelResOffset], dequantMiddleResult[perchannelResOffset], pertokenBrcbLocal, FP32_PER_REPEAT, curVecBaseM, {1,1,0,repeatStride,repeatStride,1});
+            perchannelResOffset += FP32_PER_REPEAT;
+        }
+        if (tailNum != 0) {
+            Mul(mulsResultLocal[perchannelResOffset], dequantMiddleResult[perchannelResOffset], pertokenBrcbLocal, tailNum, curVecBaseM, {1,1,0,repeatStride,repeatStride,1});
+        }
         PipeBarrier<PIPE_V>();
         preResUb = mulsResultLocal;
         yFP32LocalInUb = mulsResultLocal;
@@ -283,6 +293,9 @@ __aicore__ inline void GMMQuantMixCoreCompute<mmType, sync>::Dequant(MNConfig& m
         uint64_t scaleOffset = mnConfig.nIdx * mnConfig.singleN + offsetN;
         DataCopyScale(curVecBaseN, alignBaseN, scaleOffset);
         curVecBaseM = vecBaseM;
+        if (unlikely(offsetN == nOffset)) {
+            CrossCoreWaitFlag(SYNC_AIC_AIV_FLAG);
+        }
         for (uint32_t offsetM = 0; offsetM < curCubeSingleM; offsetM += vecBaseM) {
             vecCount++;
             if (vecCount % taskRation != this->subBlockIdx) {
@@ -432,10 +445,8 @@ __aicore__ inline void GMMQuantMixCoreCompute<mmType, sync>::DataCopyPerTokenSca
     perTokenScaleInQueue.EnQue(perTokenScaleLocal);
 
     perTokenScaleInUb = perTokenScaleInQueue.DeQue<float>();
-    const uint32_t broadCastDst[BROADCAST_DIM] = {curBaseM, alignBaseN};
-    const uint32_t broadCastSrc[BROADCAST_DIM] = {curBaseM, 1};
-    BroadCast<float, BROADCAST_DIM, 1>(pertokenBrcbLocal, perTokenScaleInUb, broadCastDst, broadCastSrc,
-                                       sharedTmpLocal);
+    uint8_t repeatTimes = Ceil(curBaseM, 8); // curBaseM is 8 aligned;
+    Brcb(pertokenBrcbLocal, perTokenScaleInUb, repeatTimes, {1,8});
     perTokenScaleInQueue.FreeTensor(perTokenScaleInUb);
 }
 
