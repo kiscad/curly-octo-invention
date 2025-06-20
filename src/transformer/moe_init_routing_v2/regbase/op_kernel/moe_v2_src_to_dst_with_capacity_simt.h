@@ -35,7 +35,6 @@ public:
 
 private:
     __aicore__ inline void SyncAll();
-    __aicore__ inline void ComputeSimt() const;
 
 private:
     __gm__ int32_t *expertFirstIndexGm_;
@@ -93,22 +92,26 @@ __aicore__ inline void MoeV2SrcToDstWithCapacitySimt<T, TilingData>::Init(GM_ADD
     expandedRowIdxIndexGm_ = (__gm__ int32_t *)workspace + length * 2 + this->expertNum_;
 }
 
-template <typename T, typename TilingData> __aicore__ inline void MoeV2SrcToDstWithCapacitySimt<T, TilingData>::ComputeSimt() const
+template <typename T, typename TilingData>
+__simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM) inline void ComputeCapacitySimt(
+    int64_t coreRows, int64_t startIndex, int64_t expertCapacity, __gm__ int32_t *sortedExpertIdGm,
+    __gm__ int32_t *sortedExpertIdIndexGm, __gm__ int32_t *expertFirstIndexGm, __gm__ int32_t *expandedRowIdxGm,
+    __gm__ int32_t *expandedRowIdxIndexGm)
 {
-    for (int32_t index = static_cast<int32_t>(Simt::GetThreadIdx()); index < static_cast<int32_t>(this->coreRows_);
+    for (int32_t index = static_cast<int32_t>(Simt::GetThreadIdx()); index < static_cast<int32_t>(coreRows);
         index += static_cast<int32_t>(Simt::GetThreadNum())) {
-        int32_t curIndex = index + this->startIndex_;
-        int32_t expertId = sortedExpertIdGm_[curIndex];
-        int32_t expertIdFirstIndex = expertFirstIndexGm_[expertId];
+        int32_t curIndex = index + startIndex;
+        int32_t expertId = sortedExpertIdGm[curIndex];
+        int32_t expertIdFirstIndex = expertFirstIndexGm[expertId];
         int32_t curExpertIndex = curIndex - expertIdFirstIndex;
-        if (curExpertIndex + 1 <= static_cast<int32_t>(this->expertCapacity_)) {
-            int32_t dstIndex = sortedExpertIdIndexGm_[curIndex];
-            int32_t expandedRowIdxIndex = expertId * this->expertCapacity_ + curExpertIndex;
-            expandedRowIdxGm_[dstIndex] = expandedRowIdxIndex;
-            expandedRowIdxIndexGm_[curIndex] = expandedRowIdxIndex; // 记录原始expandedRowIdxIndex
+        if (curExpertIndex + 1 <= static_cast<int32_t>(expertCapacity)) {
+            int32_t dstIndex = sortedExpertIdIndexGm[curIndex];
+            int32_t expandedRowIdxIndex = expertId * expertCapacity + curExpertIndex;
+            expandedRowIdxGm[dstIndex] = expandedRowIdxIndex;
+            expandedRowIdxIndexGm[curIndex] = expandedRowIdxIndex; // 记录原始expandedRowIdxIndex
         } else {
-            int32_t expandedRowIdxIndex = (expertId + 1) * this->expertCapacity_ - 1;
-            expandedRowIdxIndexGm_[curIndex] = expandedRowIdxIndex;
+            int32_t expandedRowIdxIndex = (expertId + 1) * expertCapacity - 1;
+            expandedRowIdxIndexGm[curIndex] = expandedRowIdxIndex;
         }
     }
 }
@@ -116,7 +119,10 @@ template <typename T, typename TilingData> __aicore__ inline void MoeV2SrcToDstW
 template <typename T, typename TilingData> __aicore__ inline void MoeV2SrcToDstWithCapacitySimt<T, TilingData>::Process()
 {
     if (this->blockIdx_ < this->srcToDstTilingData_->needCoreNum) {
-        ParallelEXE(this->threadNum_, ComputeSimt);
+        Simt::VF_CALL<ComputeCapacitySimt<T, TilingData>>(
+            Simt::Dim3{static_cast<uint32_t>(this->threadNum_), 1, 1}, this->coreRows_, this->startIndex_,
+            this->expertCapacity_, sortedExpertIdGm_, sortedExpertIdIndexGm_, expertFirstIndexGm_, expandedRowIdxGm_,
+            expandedRowIdxIndexGm_);
     }
     this->SyncAll();
 }

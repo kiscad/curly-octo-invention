@@ -37,9 +37,6 @@ public:
 private:
     __aicore__ inline void SyncAll();
     __aicore__ inline void InitLocal();
-    __aicore__ inline void TokensComputeSimt() const;
-    __aicore__ inline void CumsumComputeSimt() const;
-    __aicore__ inline void ExpertFirstIndexComputeSimt() const;
 
 private:
     TPipe *pipe;
@@ -153,63 +150,69 @@ __aicore__ inline void MoeV2ExpertTokenOutSimt::Init(GM_ADDR expertTokensCountOr
 }
 
 
-__aicore__ inline void MoeV2ExpertTokenOutSimt::ExpertFirstIndexComputeSimt() const
+__simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM) inline void ExpertFirstIndexComputeSimt(
+    int64_t coreRows, int64_t startIndex, int64_t totalLength, __gm__ int32_t *expertFirstIndexGm,
+    __gm__ int32_t *expandedExpertIdxGm)
 {
-    for (int32_t index = static_cast<int32_t>(Simt::GetThreadIdx()); index < static_cast<int32_t>(this->coreRows_);
+    for (int32_t index = static_cast<int32_t>(Simt::GetThreadIdx()); index < static_cast<int32_t>(coreRows);
         index += static_cast<int32_t>(Simt::GetThreadNum())) {
-        int64_t curIndex = index + this->startIndex_;
-        int32_t curExpertId = expandedExpertIdxGm_[curIndex];
+        int64_t curIndex = index + startIndex;
+        int32_t curExpertId = expandedExpertIdxGm[curIndex];
         if (curIndex == 0) {
-            expertFirstIndexGm_[curExpertId] = 0;
+            expertFirstIndexGm[curExpertId] = 0;
         }
-        if (curIndex == this->totalLength_ - 1) {
+        if (curIndex == totalLength - 1) {
             return;
         }
         int64_t nextIndex = curIndex + 1;
-        int32_t nextExpertId = expandedExpertIdxGm_[nextIndex];
+        int32_t nextExpertId = expandedExpertIdxGm[nextIndex];
         if (curExpertId != nextExpertId) {
-            expertFirstIndexGm_[nextExpertId] = nextIndex;
+            expertFirstIndexGm[nextExpertId] = nextIndex;
         }
     }
 }
 
-__aicore__ inline void MoeV2ExpertTokenOutSimt::TokensComputeSimt() const
+__simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM) inline void TokensComputeSimt(
+    int64_t coreRows, int64_t startIndex, int64_t totalLength, __gm__ int32_t *expertFirstIndexGm,
+    __gm__ int32_t *expandedExpertIdxGm, __gm__ int32_t *expertTokensBeforeCapacityGm)
 {
-    for (int32_t index = static_cast<int32_t>(Simt::GetThreadIdx()); index < static_cast<int32_t>(this->coreRows_);
+    for (int32_t index = static_cast<int32_t>(Simt::GetThreadIdx()); index < static_cast<int32_t>(coreRows);
         index += static_cast<int32_t>(Simt::GetThreadNum())) {
-        int64_t curIndex = index + this->startIndex_;
+        int64_t curIndex = index + startIndex;
         int64_t nextIndex = curIndex + 1;
-        int32_t curExpertId = expandedExpertIdxGm_[curIndex];
-        if (curIndex == this->totalLength_ - 1) { // 最后一个数
-            expertTokensBeforeCapacityGm_[curExpertId] = nextIndex - expertFirstIndexGm_[curExpertId];
+        int32_t curExpertId = expandedExpertIdxGm[curIndex];
+        if (curIndex == totalLength - 1) { // 最后一个数
+            expertTokensBeforeCapacityGm[curExpertId] = nextIndex - expertFirstIndexGm[curExpertId];
             return;
         }
-        int32_t nextExpertId = expandedExpertIdxGm_[nextIndex];
+        int32_t nextExpertId = expandedExpertIdxGm[nextIndex];
         if (curExpertId != nextExpertId) {
-            expertTokensBeforeCapacityGm_[curExpertId] = nextIndex - expertFirstIndexGm_[curExpertId];
+            expertTokensBeforeCapacityGm[curExpertId] = nextIndex - expertFirstIndexGm[curExpertId];
         }
     }
 }
 
-__aicore__ inline void MoeV2ExpertTokenOutSimt::CumsumComputeSimt() const
+__simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM) inline void CumsumComputeSimt(
+    int64_t coreRows, int64_t startIndex, int64_t totalLength, __gm__ int32_t *expandedExpertIdxGm,
+    __gm__ int32_t *expertTokensCountOrCumsumGm, __ubuf__ int32_t *lastExpertIdCunsumAddr)
 {
-    for (int32_t index = static_cast<int32_t>(Simt::GetThreadIdx<0>()); index < static_cast<int32_t>(this->coreRows_);
+    for (int32_t index = static_cast<int32_t>(Simt::GetThreadIdx<0>()); index < static_cast<int32_t>(coreRows);
         index += static_cast<int32_t>(Simt::GetThreadNum<0>())) {
-        int64_t curIndex = this->startIndex_ + index;
-        int32_t curExpertId = expandedExpertIdxGm_[curIndex];
-        if (curIndex == this->totalLength_ - 1) { // 最后一个数
+        int64_t curIndex = startIndex + index;
+        int32_t curExpertId = expandedExpertIdxGm[curIndex];
+        if (curIndex == totalLength - 1) { // 最后一个数
             if (Simt::GetThreadIdx<1>() == 0) {
-                lastExpertIdCunsumAddr_[0] = curExpertId;
-                lastExpertIdCunsumAddr_[1] = curIndex + 1;
+                lastExpertIdCunsumAddr[0] = curExpertId;
+                lastExpertIdCunsumAddr[1] = curIndex + 1;
             }
             return;
         }
-        int32_t nextExpertId = expandedExpertIdxGm_[curIndex + 1];
+        int32_t nextExpertId = expandedExpertIdxGm[curIndex + 1];
         if (curExpertId != nextExpertId) {
             int32_t count = nextExpertId - curExpertId;
             int32_t num = Simt::GetThreadIdx<1>();
             for (; num < count; num += Simt::GetThreadNum<1>()) {
-                expertTokensCountOrCumsumGm_[curExpertId + num] = curIndex + 1;
+                expertTokensCountOrCumsumGm[curExpertId + num] = curIndex + 1;
             }
         }
     }
@@ -222,7 +225,9 @@ template <bool CALCHIST> __aicore__ inline void MoeV2ExpertTokenOutSimt::Process
     }
 
     if (this->blockIdx_ < this->needCoreNum_) {
-        ParallelEXE(this->threadNum_, ExpertFirstIndexComputeSimt);
+        Simt::VF_CALL<ExpertFirstIndexComputeSimt>(Simt::Dim3{static_cast<uint32_t>(this->threadNum_), 1, 1},
+                                                   this->coreRows_, this->startIndex_, this->totalLength_,
+                                                   expertFirstIndexGm_, expandedExpertIdxGm_);
     }
 
     this->SyncAll();
@@ -232,12 +237,17 @@ template <bool CALCHIST> __aicore__ inline void MoeV2ExpertTokenOutSimt::Process
     }
 
     if (this->expertCount_ && this->blockIdx_ < this->needCoreNum_) {
-        ParallelEXE(this->threadNum_, TokensComputeSimt);
+        Simt::VF_CALL<TokensComputeSimt>(Simt::Dim3{static_cast<uint32_t>(this->threadNum_), 1, 1}, this->coreRows_,
+                                         this->startIndex_, this->totalLength_, expertFirstIndexGm_,
+                                         expandedExpertIdxGm_, expertTokensBeforeCapacityGm_);
     }
 
     if (this->expertCumsum_ && this->blockIdx_ < this->needCoreNum_) {
         int32_t threadDimY = THREAD_NUM / this->threadNum_ > MAX_THREAD_DIM_Y_NUM ? MAX_THREAD_DIM_Y_NUM : THREAD_NUM / this->threadNum_;
-        ParallelDim2EXE(this->threadNum_, threadDimY, CumsumComputeSimt);
+        Simt::VF_CALL<CumsumComputeSimt>(
+            Simt::Dim3{static_cast<uint32_t>(this->threadNum_), static_cast<uint32_t>(threadDimY), 1}, this->coreRows_,
+            this->startIndex_, this->totalLength_, expandedExpertIdxGm_, expertTokensCountOrCumsumGm_,
+            lastExpertIdCunsumAddr_);
     }
 
     if (this->expertCumsum_ && this->blockIdx_ == this->needCoreNum_ - 1) {
