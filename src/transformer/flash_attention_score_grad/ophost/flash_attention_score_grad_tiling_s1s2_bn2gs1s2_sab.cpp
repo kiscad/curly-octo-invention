@@ -80,6 +80,12 @@ constexpr int64_t TOTAL_SIZE = 189 * 1024;
 constexpr int64_t VEC_SPLIT_NUM = 3;
 constexpr float HALF = 0.5f;
 const char *TEMPLATE_NAME_SAME_AB = "FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb";
+constexpr int64_t S_MAX = 8192;
+constexpr int64_t D_128 = 128;
+constexpr int64_t B_1 = 1;
+constexpr int64_t B_16 = 16;
+constexpr int64_t G_4 = 4;
+constexpr int64_t SPARSE_MODE_3 = 3;
 
 enum class STemplateTypeSab {
     NonAligned = 0,
@@ -105,6 +111,32 @@ bool FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::IsCapable()
 
     if (fBaseParams.layoutType == INPUT_FORMAT_TND) {
         if (isTndSABHit(context_)) {
+            float keep_prob = fBaseParams.keepProb;
+            float epsilon = 1e-10f;
+            auto dropMask = context_->GetOptionalInputDesc(DROP_MASK);
+            if ((fBaseParams.d == D_128) && (fBaseParams.b >= B_1) && (fBaseParams.b <= B_16) &&
+                (fBaseParams.g >= G_4) && (fBaseParams.t1 == fBaseParams.t2) &&
+                (fBaseParams.sparseMode == SPARSE_MODE_3) && (1.0f - keep_prob < epsilon) &&
+                (fBaseParams.s1Token > S_MAX) && (fBaseParams.s2Token == 0) &&
+                (fBaseParams.pseOptional == EMPTY_TENSOR) && (dropMask == nullptr)) {
+                auto actualSeqQlenTensor = context_->GetOptionalInputTensor(ACTUAL_SEQ_Q_LEN);
+                auto &actualSeqQLenShape = actualSeqQlenTensor->GetShape().GetStorageShape();
+                const int64_t *actQValue = actualSeqQlenTensor->GetData<int64_t>();
+                auto actualSeqKvlenTensor = context_->GetOptionalInputTensor(ACTUAL_SEQ_KV_LEN);
+                const int64_t *actKvValue = actualSeqKvlenTensor->GetData<int64_t>();
+                for (int64_t i = 0; i < actualSeqQLenShape.GetDim(0); ++i) {
+                    if (i > 0 && actQValue[i] == actQValue[i - 1]) {
+                        return true;
+                    }
+                    if (actQValue[i] != actKvValue[i]) {
+                        return true;
+                    }
+                    if (i > 0 && actQValue[i] - actQValue[i - 1] > S_MAX) {
+                        return true;
+                    }
+                }
+                return false;
+            }
             OPS_LOG_I(context_, "TND layout flashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb hit.");
             return true;
         }

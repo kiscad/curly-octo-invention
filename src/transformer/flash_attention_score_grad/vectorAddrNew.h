@@ -13,8 +13,8 @@
  * \brief
  */
 
-#ifndef __VECTORAddrNew_H__
-#define __VECTORAddrNew_H__
+#ifndef __VECTORADDRNEW_H__
+#define __VECTORADDRNEW_H__
 
 #include "common_header.h"
 using namespace AscendC;

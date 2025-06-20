@@ -25,6 +25,7 @@ namespace optiling {
 
 constexpr uint32_t QUERY = 0;
 constexpr uint32_t ATTEN_MASK = 7;
+constexpr uint32_t DROP_MASK = 5;
 
 constexpr uint32_t PSE_SHIFT = 4;
 
@@ -185,6 +186,12 @@ bool FlashAttentionScoreGraTilingMla::IsCapable()
         }
     }
 
+    auto dropMask = context_->GetOptionalInputDesc(DROP_MASK);
+    if (dropMask != nullptr) {
+        OPS_LOG_I(context_, "FlashAttentionScoreGradMla dropMask should be None.");
+        return false;
+    }
+
     float epsilon = 1e-10f;
     if (1.0f - keep_prob > epsilon) {
         OPS_LOG_I(context_, "FlashAttentionScoreGradMla keep_prob should be 1.0.");
@@ -233,7 +240,7 @@ bool FlashAttentionScoreGraTilingMla::IsCapable()
             OPS_LOG_I(context_, "FlashAttentionScoreGradMla act_qkv_len should be equal");
             return false;
         }
-        if (actQValue[i] > S_MAX) {
+        if (i > 0 && actQValue[i] - actQValue[i - 1] > S_MAX) {
             OPS_LOG_I(context_, "FlashAttentionScoreGradMla act_qkv_len should be less than %ld", S_MAX);
             return false;
         }

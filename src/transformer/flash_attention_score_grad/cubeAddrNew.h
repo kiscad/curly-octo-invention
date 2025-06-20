@@ -13,8 +13,8 @@
  * \brief
  */
 
-#ifndef __CUBEAddrNew_H__
-#define __CUBEAddrNew_H__
+#ifndef __CUBEADDRNEW_H__
+#define __CUBEADDRNEW_H__
 
 #include "common_header.h"
 using namespace AscendC;

@@ -62,8 +62,7 @@ public:
                 int64_t pre_tokens = *context_->GetAttrs()->GetAttrPointer<int64_t>(PRE_TOKENS);
                 int64_t next_tokens = *context_->GetAttrs()->GetAttrPointer<int64_t>(NEXT_TOKENS);
                 auto pseShape = context_->GetOptionalInputShape(PSE_SHIFT);
-                if (d == 128 && (b >= 1) && (b <= 6) && 
-                    ((n2 >= 1) && (n2 <= 8)) && (g >= 4) && (t1 == t2)
+                if (d == 128 && (b >= 1) && (b <= 6) && (g >= 4) && (t1 == t2)
                     && (sparseMode == 3) && (1.0f - keep_prob < epsilon) && 
                     (pre_tokens > S_MAX) && (next_tokens == 0) && (pseShape == nullptr)) {
                     auto &actualSeqQLenShape = actualSeqQlenTensor->GetShape().GetStorageShape();

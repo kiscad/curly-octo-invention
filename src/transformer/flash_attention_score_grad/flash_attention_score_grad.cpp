@@ -492,6 +492,18 @@ constexpr static const uint32_t TND = 3;
         opMuls.Process();                                                                                              \
         pipeMuls.Destroy();                                                                                            \
     } while (0)
+
+#define INVOKE_FAG_GENERAL_MLA_IMPL(INPUT_TYPE)                                                                        \
+    do {                                                                                                               \
+        GET_TILING_DATA_WITH_STRUCT(FlashAttentionGradMlaTilingData, mla_tiling_data, tiling_data);                    \
+        const FlashAttentionGradMlaTilingData *__restrict mlaTilingData = &mla_tiling_data;                            \
+        FlashAttentionScoreGradMla<INPUT_TYPE, FlashAttentionGradMlaTilingData> opMla;                                 \
+        opMla.Init(softmax_max, softmax_sum, atten_mask, actual_seq_qlen, actual_seq_kvlen, user,                      \
+            mlaTilingData, &pipeIn);                                                                                   \
+        pipeIn.Destroy();                                                                                              \
+        opMla.Process(query, key ,value, dy, atten_mask, softmax_max, softmax_sum, attention_in,                       \
+                dq, dk, dv, user, mlaTilingData);                                                                      \
+    } while (0)
 #endif
 
 // implementation of kernel function
@@ -3040,14 +3052,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                                S2TemplateType::NotAligned, DTemplateType::NotAligned);
         return;
     #elif TILING_KEY_VAR == 11011000000123456789UL
-        pipeIn.Destroy();
-        KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_MIX_AIC_1_2);
-        GET_TILING_DATA_WITH_STRUCT(FlashAttentionGradMlaTilingData, mla_tiling_data, tiling_data);
-        const FlashAttentionGradMlaTilingData *__restrict mlaTilingData = &mla_tiling_data;
-
-        FlashAttentionScoreGradMla<half, FlashAttentionGradMlaTilingData> opMla;
-        opMla.Init(actual_seq_qlen, actual_seq_kvlen, mlaTilingData);
-        opMla.Process(query, key ,value, dy, atten_mask, softmax_max, softmax_sum, attention_in, dq, dk, dv, user, mlaTilingData);
+        INVOKE_FAG_GENERAL_MLA_IMPL(half);
         return;
     #endif
         // -----------------------4.1 end---------------------------------
@@ -6007,14 +6012,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
                                                S2TemplateType::Aligned16, DTemplateType::NotAligned88);
         return;
     #elif TILING_KEY_VAR == 11011000000123456788UL
-        pipeIn.Destroy();
-        KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_MIX_AIC_1_2);
-        GET_TILING_DATA_WITH_STRUCT(FlashAttentionGradMlaTilingData, mla_tiling_data, tiling_data);
-        const FlashAttentionGradMlaTilingData *__restrict mlaTilingData = &mla_tiling_data;
-
-        FlashAttentionScoreGradMla<bfloat16_t, FlashAttentionGradMlaTilingData> opMla;
-        opMla.Init(actual_seq_qlen, actual_seq_kvlen, mlaTilingData);
-        opMla.Process(query, key ,value, dy, atten_mask, softmax_max, softmax_sum, attention_in, dq, dk, dv, user, mlaTilingData);
+        INVOKE_FAG_GENERAL_MLA_IMPL(bfloat16_t);
         return;
     #endif
         // -----------------------4.1 end---------------------------------
