@@ -521,7 +521,8 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
     if (inputLayoutStr == "NSD") {
         b = 1;
         OPS_ERR_IF((tempQ->GetStorageShape().GetDimNum() != 3),
-                   OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "Layout is %s, input shape dim should be 3!", inputLayoutStr.c_str()),
+                   OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "Layout is %s, queryDims must be 3! but actual value is %ld.", 
+                   inputLayoutStr.c_str(), tempQ->GetStorageShape().GetDimNum()),
                    return ge::GRAPH_FAILED);
         tempD = tempQ->GetStorageShape().GetDim(2); // 2: Obtain the second dimension
         OPS_ERR_IF((tempQ->GetStorageShape() != tempOut->GetStorageShape()),
@@ -535,7 +536,8 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
                    return ge::GRAPH_FAILED);
     } else if (inputLayoutStr == "BSH" || inputLayoutStr == "BSH_NBSD") {
         OPS_ERR_IF((tempQ->GetStorageShape().GetDimNum() != 3),
-                   OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "Layout is %s, input shape dim should be 3!", inputLayoutStr.c_str()),
+                   OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "Layout is %s, queryDims must be 3! but actual value is %ld.", 
+                   inputLayoutStr.c_str(), tempQ->GetStorageShape().GetDimNum()),
                    return ge::GRAPH_FAILED);
         tempD = tempQ->GetStorageShape().GetDim(2) / tempN; // 2: When inputLayoutStr is BSH, the second dimension of Q divided by N is D
         if (inputLayoutStr == "BSH") {
@@ -549,6 +551,11 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
                                             tempOut->GetStorageShape().GetDim(2)),
                 return ge::GRAPH_FAILED);
         } else if (inputLayoutStr == "BSH_NBSD") {
+            OPS_ERR_IF((tempOut->GetStorageShape().GetDimNum() != 4),
+                   OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "Layout is %s, output shape dim(%ld) should be 4!", 
+                   inputLayoutStr.c_str(), tempQ->GetStorageShape().GetDimNum()),
+                   return ge::GRAPH_FAILED);
+
             bool inOutShapeFlag = (tempQ->GetStorageShape().GetDim(0) != tempOut->GetStorageShape().GetDim(1)) || // B
                                   (tempQ->GetStorageShape().GetDim(1) != tempOut->GetStorageShape().GetDim(2)) || // S
                                   (tempN != tempOut->GetStorageShape().GetDim(0)) || // N
@@ -572,9 +579,16 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
                    return ge::GRAPH_FAILED);
         tempD = tempQ->GetStorageShape().GetDim(THIRD_DIM);
         OPS_ERR_IF((tempQ->GetStorageShape().GetDimNum() != 3),
-                    OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "Layout is %s, input shape dim should be 3!", inputLayoutStr.c_str()),
+                    OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "Layout is %s, queryDims must be 3! but actual value is %ld.", 
+                   inputLayoutStr.c_str(), tempQ->GetStorageShape().GetDimNum()),
                     return ge::GRAPH_FAILED);
         if (!isPageAttention && inputLayoutStr == "TND") {
+            auto qRope = context->GetOptionalInputTensor(QUERY_ROPE_INDEX);
+            bool ifaWithoutPA = (tempD == 512 && qRope != nullptr);
+            OPS_ERR_IF(ifaWithoutPA,
+                    OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "Layout is %s,MLA enabled, PA must be enabled when query's D dimension is 512."
+                                                ,inputLayoutStr.c_str()),
+                    return ge::GRAPH_FAILED);
             bool isOutputShapeInvalid = (tempQ->GetStorageShape().GetDim(FIRST_DIM) != tempOut->GetStorageShape().GetDim(FIRST_DIM)) ||
                                         (tempQ->GetStorageShape().GetDim(SECOND_DIM) != tempOut->GetStorageShape().GetDim(SECOND_DIM)) ||
                                         (tempV->GetStorageShape().GetDim(THIRD_DIM) != tempOut->GetStorageShape().GetDim(THIRD_DIM));
@@ -617,7 +631,8 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
         }
     } else {
         OPS_ERR_IF((tempQ->GetStorageShape().GetDimNum() != 4),
-                    OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "Layout is %s, input shape dim should be 4!", inputLayoutStr.c_str()),
+                    OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "Layout is %s, queryDims must be 4! but actual value is %ld.", 
+                   inputLayoutStr.c_str(), tempQ->GetStorageShape().GetDimNum()),
                     return ge::GRAPH_FAILED);
         tempD = tempQ->GetStorageShape().GetDim(3); // 3: In other cases, the third dimension of Q is D
 
