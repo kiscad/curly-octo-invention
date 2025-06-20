@@ -99,8 +99,8 @@ ge::graphStatus CheckAttentionInShape(gert::TilingContext *context)
     if (attentionInShape->GetStorageShape().GetDim(queryShapeDim - 1) !=
         valueShape->GetStorageShape().GetDim(queryShapeDim - 1)) {
         OPS_LOG_E(context, "The head_dim of attentionIn shape is invalid, got %ld, should be %ld",
-                  attentionInShape->GetStorageShape().GetDim(queryShapeDim),
-                  valueShape->GetStorageShape().GetDim(queryShapeDim));
+                  attentionInShape->GetStorageShape().GetDim(queryShapeDim - 1),
+                  valueShape->GetStorageShape().GetDim(queryShapeDim - 1));
         return ge::GRAPH_FAILED;
     }
     return ge::GRAPH_SUCCESS;
