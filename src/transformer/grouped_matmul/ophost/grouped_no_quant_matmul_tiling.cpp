@@ -41,7 +41,7 @@ bool GroupedNoQuantMatmulTiling::CalBaseMMTiling(const gert::TilingContext* cont
                OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "baseK_ cannot be 0."),
                return false);
     // according to the double buffer enabled L0A/L0C, compute baseM(cube)
-    uint32_t maxBaseM = compileInfoPtr->l0CSize / (baseN_ * GetSizeByDataType(xDType_));
+    uint32_t maxBaseM = static_cast<uint32_t>(compileInfoPtr->l0CSize / (baseN_ * FP32_DTYPE_SIZE));
     baseM_ = std::min<uint32_t>((compileInfoPtr->l0ASize / DB_SIZE) / (baseK_ * GetSizeByDataType(xDType_)),
                                 maxBaseM);
     if (baseM_ > BASE_M_DEFAULT) {
@@ -53,37 +53,37 @@ bool GroupedNoQuantMatmulTiling::CalBaseMMTiling(const gert::TilingContext* cont
     return true;
 }
 
-void GroupedNoQuantMatmulTiling::FormulateBasicBlock(const GMMCompileInfo* compileInfoPtr)
+void GroupedNoQuantMatmulTiling::FormulateBasicBlock(const GMMCompileInfo* compileInfoPtr, uint32_t remainCoreNum)
 {
     uint64_t mCnt = GroupedMatmul::CeilDiv(m_, baseM_);
     uint64_t nCnt = GroupedMatmul::CeilDiv(n_, baseN_);
-    if (mCnt * nCnt >= compileInfoPtr->aicNum) {
+    if (mCnt * nCnt >= remainCoreNum) {
         return;
     }
     if (mCnt <= nCnt) {
         baseM_ = GroupedMatmul::CeilAlign(GroupedMatmul::CeilDiv(m_, mCnt), BASIC_BLOCK_SIZE_16);
         mCnt = GroupedMatmul::CeilDiv(m_, baseM_);
-        nCnt = usedCoreNum_ / mCnt;
+        nCnt = remainCoreNum / mCnt;
         baseN_ = GroupedMatmul::CeilAlign(GroupedMatmul::CeilDiv(n_, nCnt), BASIC_BLOCK_SIZE_16);
     } else {
         baseN_ = GroupedMatmul::CeilAlign(GroupedMatmul::CeilDiv(n_, nCnt), BASIC_BLOCK_SIZE_16);
         nCnt = GroupedMatmul::CeilDiv(n_, baseN_);
-        mCnt = usedCoreNum_ / nCnt;
+        mCnt = remainCoreNum / nCnt;
         baseM_ = GroupedMatmul::CeilAlign(GroupedMatmul::CeilDiv(m_, mCnt), BASIC_BLOCK_SIZE_16);
     }
 
-    while (baseN_ >= baseM_ * NUM_TWO && nCnt < usedCoreNum_ / NUM_TWO) {
+    while (baseN_ >= baseM_ * NUM_TWO && nCnt < remainCoreNum / NUM_TWO) {
         nCnt = nCnt * NUM_TWO;
-        mCnt = usedCoreNum_ / nCnt;
+        mCnt = remainCoreNum / nCnt;
         baseM_ = GroupedMatmul::CeilAlign(GroupedMatmul::CeilDiv(m_, mCnt), BASIC_BLOCK_SIZE_16);
         baseN_ = GroupedMatmul::CeilAlign(GroupedMatmul::CeilDiv(n_, nCnt), BASIC_BLOCK_SIZE_16);
         mCnt = GroupedMatmul::CeilDiv(m_, baseM_);
         nCnt = GroupedMatmul::CeilDiv(n_, baseN_);
     }
 
-    while (baseM_ >= baseN_ * NUM_TWO && mCnt < usedCoreNum_ / NUM_TWO) {
+    while (baseM_ >= baseN_ * NUM_TWO && mCnt < remainCoreNum / NUM_TWO) {
         mCnt = mCnt * NUM_TWO;
-        nCnt = usedCoreNum_ / mCnt;
+        nCnt = remainCoreNum / mCnt;
         baseM_ = GroupedMatmul::CeilAlign(GroupedMatmul::CeilDiv(m_, mCnt), BASIC_BLOCK_SIZE_16);
         baseN_ = GroupedMatmul::CeilAlign(GroupedMatmul::CeilDiv(n_, nCnt), BASIC_BLOCK_SIZE_16);
         mCnt = GroupedMatmul::CeilDiv(m_, baseM_);
@@ -96,7 +96,7 @@ void GroupedNoQuantMatmulTiling::FormulateBasicBlock(const GMMCompileInfo* compi
         static_cast<uint64_t>(compileInfoPtr->l0ASize / DB_SIZE / GetSizeByDataType(xDType_) / std::max(baseM_, baseN_)),
         BASIC_BLOCK_SIZE_16);
     baseK_ = std::min(kValueAlign, kValueMax);
-    usedCoreNum_ = std::min(static_cast<uint32_t>(mCnt * nCnt), compileInfoPtr->aicNum);
+    usedCoreNum_ = std::min(static_cast<uint32_t>(mCnt * nCnt * groupNum_), compileInfoPtr->aicNum);
 }
 
 void GroupedNoQuantMatmulTiling::CalL1Tiling(const GMMCompileInfo* compileInfoPtr)
@@ -223,8 +223,12 @@ bool GroupedNoQuantMatmulTiling::GetAttrs(const gert::TilingContext* context)
 
 bool GroupedNoQuantMatmulTiling::CalMatMulTiling(const gert::TilingContext* context, const GMMCompileInfo* compileInfoPtr)
 {
+    if (groupNum_ == 0U) {
+        OPS_LOG_E(context->GetNodeName(), "gmm no quant groupNum_ cannot be 0");
+        return false;
+    }
     if (groupNum_ == 1) {
-        FormulateBasicBlock(compileInfoPtr);
+        FormulateBasicBlock(compileInfoPtr, usedCoreNum_);
         CalcTailBasicBlock(compileInfoPtr);
         CalL1Tiling(compileInfoPtr);
         return true;
@@ -232,7 +236,8 @@ bool GroupedNoQuantMatmulTiling::CalMatMulTiling(const gert::TilingContext* cont
     if (groupType_ == SPLIT_M || groupType_ == NO_SPLIT) {
         return CalBaseMMTiling(context, compileInfoPtr);
     } else if (groupType_ == SPLIT_K) {
-        FormulateBasicBlock(compileInfoPtr);
+        uint32_t remainCoreNum = std::max(1U, compileInfoPtr->aicNum / groupNum_);
+        FormulateBasicBlock(compileInfoPtr, remainCoreNum);
         return true;
     }
     return false;

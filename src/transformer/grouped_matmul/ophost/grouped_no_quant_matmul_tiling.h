@@ -42,6 +42,7 @@ constexpr uint32_t DIM_ONE = 1U;
 constexpr uint32_t DIM_TWO = 2U;
 constexpr uint32_t DIM_THREE = 3U;
 constexpr uint32_t DIM_FOUR = 4U;
+constexpr uint32_t FP32_DTYPE_SIZE = 4U;
 constexpr uint64_t ATTR_IDX_SPLIT_ITEM = 0UL;
 constexpr uint64_t ATTR_IDX_TRANS_W = 2UL;
 constexpr uint64_t ATTR_IDX_TRANS_X = 3UL;
@@ -95,7 +96,7 @@ public:
 protected:
     bool Init(const gert::TilingContext* context);
     bool CalBaseMMTiling(const gert::TilingContext* context, const GMMCompileInfo* compileInfoPtr);
-    void FormulateBasicBlock(const GMMCompileInfo* compileInfoPtr);
+    void FormulateBasicBlock(const GMMCompileInfo* compileInfoPtr, uint32_t remainCoreNum);
     void CalL1Tiling(const GMMCompileInfo* compileInfoPtr);
     void CalcTailBasicBlock(const GMMCompileInfo* compileInfoPtr);
     bool SetCustomParam(gert::TilingContext *context);
