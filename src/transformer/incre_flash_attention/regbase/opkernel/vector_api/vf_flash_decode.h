@@ -200,6 +200,7 @@ __aicore__ inline void ComputeScaleValue_VF_8(const LocalTensor<T>& lseMaxUb, co
             MicroAPI::DataCopy<T, StoreDist::DIST_NORM_B32>(lseUb, vregRes, pregTailN);
         }
 
+        MicroAPI::LocalMemBar<MicroAPI::MemType::VEC_STORE, MicroAPI::MemType::VEC_LOAD>();
         for (i = 0; i < static_cast<uint16_t>(actualCombineLoopSize); ++i) {
             MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregLseSumTmp, 
                                                                  (__ubuf__ float *&)lseSumTmp + i * dealCount);
@@ -307,6 +308,7 @@ __aicore__ inline void ComputeScaleValue_VF_16(const LocalTensor<T>& lseMaxUb, c
             MicroAPI::DataCopy<T, StoreDist::DIST_NORM_B32>(lseUb2, vregRes2, pregTailN2);
         }
 
+        MicroAPI::LocalMemBar<MicroAPI::MemType::VEC_STORE, MicroAPI::MemType::VEC_LOAD>();
         for (i = 0; i < static_cast<uint16_t>(actualCombineLoopSize); ++i) {
             MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregLseSumTmp, 
                                                                  lseSumSrc + i * dealCountSum);
