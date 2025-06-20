@@ -3773,9 +3773,13 @@ protected:
         }
 
         // 切D场景，默认使能NZND，stage1占用3倍的空间，stage2占用4倍空间
+        int64_t totalSize = accumS1BlockNum * coreParams.get_n2OuterSize() * coreParams.get_gOuterSize();
+        int64_t actualUsedAivNum = std::min(totalSize, static_cast<int64_t>(aivNum));
+        int64_t actualUsedAicNum = std::min(totalSize, static_cast<int64_t>(aicNum));
+        int64_t actualSplitAiCoreNum = isSameAB ? actualUsedAicNum : actualUsedAivNum;
         workspaces[0] = static_cast<size_t>(
                             (bmm1Byetes * SPACE_NUM_3 + stage1Bytes * SPACE_NUM_2 +
-                             SPACE_NUM_4 * coreParams.get_s1BaseSize() * alignedD * calcTypeSize) * aivNum) +
+                             SPACE_NUM_4 * coreParams.get_s1BaseSize() * alignedD * calcTypeSize) * actualSplitAiCoreNum) +
                              WORK_SPACE_RESERVE_SIZE;
 
         if (pseType == PSE_INNER_MUL_ADD_TYPE || pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
