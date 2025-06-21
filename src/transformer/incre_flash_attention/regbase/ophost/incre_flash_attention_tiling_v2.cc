@@ -33,7 +33,7 @@ using namespace AscendC;
 namespace optiling {
 
 template <typename T>
-inline T Align(T num, T rnd) {
+inline auto AlignUp(T num, T rnd) -> T {
   return (((rnd) == 0) ? 0 : (((num) + (rnd)-1) / (rnd) * (rnd)));
 }
 
@@ -121,28 +121,22 @@ ge::graphStatus IFATilingV2::GetNpuInfo() {
 
   aicNum_ = ascendcPlatform.GetCoreNumAic();
   aivNum_ = ascendcPlatform.GetCoreNumAiv();
-  if (ascendcPlatform.GetSocVersion() == platform_ascendc::SocVersion::ASCEND310P) {
-    socVersion_ = IfaSocVersion::SOC_ASCEND_310P;
-    coreNum_ = aicNum_;  // use aic num in 310p
-  } else if (ascendcPlatform.GetSocVersion() == platform_ascendc::SocVersion::ASCEND910B){
-    socVersion_ = IfaSocVersion::SOC_ASCEND_910B;
-    coreNum_ = aivNum_;  // default aiv num
-  } else if (ascendcPlatform.GetSocVersion() == platform_ascendc::SocVersion::ASCEND910_55){
+  if (ascendcPlatform.GetSocVersion() == platform_ascendc::SocVersion::ASCEND910_55){
     socVersion_ = IfaSocVersion::SOC_ASCEND_910_55;
     coreNum_ = 24;  // default aiv num
     aivNum_ = 24;
     aicNum_ = 24;
-    OPS_LOG_D(context_->opName, "Platform is 910_55");
+    OPS_LOG_D(context_->opName, "Platform is 910_55. Num of core obtained is %d.", coreNum_);
   } else {
-    socVersion_ = IfaSocVersion::SOC_ASCEND_910D;
-    coreNum_ = 64;  // default aiv num
+    socVersion_ = IfaSocVersion::SOC_ASCEND_910_95;
+    coreNum_ = ascendcPlatform.GetCoreNum();  // default aiv num
     if (2 * aicNum_ <= aivNum_) {
       aivNum_ = 2 * aicNum_;
     } else {
       aivNum_ = aivNum_ / 2 * 2;
       aicNum_ = aivNum_ / 2;
     }
-    OPS_LOG_D(context_->opName, "Platform is 910_95");
+    OPS_LOG_D(context_->opName, "Platform is 910_95. Num of core obtained is %d.", coreNum_);
   }
   OPS_ERR_IF(aicNum_ == 0 || aivNum_ == 0, OPS_REPORT_VECTOR_INNER_ERR(context_->opName, "Num of core obtained is 0."),
              return GRAPH_FAILED);
@@ -160,66 +154,6 @@ ge::graphStatus IFATilingV2::PreProcess() {
     return ge::GRAPH_FAILED;
   }
   return ProcessOptionalTensors();
-}
-
-ge::graphStatus IFATilingV2::SetL2CacheFlag() {
-  uint32_t kvTypeSize = NUM_BYTES_FLOAT16;
-  auto kDType = context_->key.desc->GetDataType();
-  switch (kDType) {
-    case ge::DT_FLOAT:
-      kvTypeSize = NUM_BYTES_FLOAT;
-      break;
-    case ge::DT_FLOAT16:
-      kvTypeSize = NUM_BYTES_FLOAT16;
-      break;
-    case ge::DT_BF16:
-      kvTypeSize = NUM_BYTES_BF16;
-      break;
-    case ge::DT_BOOL:
-      kvTypeSize = NUM_BYTES_BOOL;
-      break;
-    case ge::DT_INT8:
-    case ge::DT_UINT8:
-    case ge::DT_INT4:
-    case ge::DT_HIFLOAT8:
-    case ge::DT_FLOAT8_E5M2:
-    case ge::DT_FLOAT8_E4M3FN:
-    case ge::DT_FLOAT4_E2M1:
-    case ge::DT_FLOAT4_E1M2:
-      kvTypeSize = NUM_BYTES_INT8;
-      break;
-    default:
-      OPS_LOG_E(context_->opName, "Datatype %s is not currently supported.", DataTypeToSerialString(kDType).c_str());
-      return ge::GRAPH_FAILED;
-  }
-
-  uint32_t kvSize = 0;
-  auto batchOfQuery = context_->query.shape->GetStorageShape().GetDim(0);
-  auto batchOfKey = context_->key.shape->GetStorageShape().GetDim(0);
-  if (context_->blockTable.tensor != nullptr) {
-    // 暂未实现
-  } else if (batchOfQuery != batchOfKey) { /* kv noncontinuous */
-    for (int64_t size = 0; size < batchOfQuery; ++size) {
-      auto keyTensorInList = context_->kCache[size];
-      kvSize += keyTensorInList->GetStorageShape().GetShapeSize();
-    }
-  } else {
-    kvSize = context_->key.shape->GetStorageShape().GetShapeSize();
-  }
-
-  uint64_t l2CacheSize = 0;
-  auto ascendcPlatform = platform_ascendc::PlatformAscendC(context_->platformInfo);
-  ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L2, l2CacheSize);
-  // ×2考虑K、V，1.2为关闭L2Cache的系数
-  if (kvSize * kvTypeSize * 2 >= l2CacheSize * 1.2) {
-    OPS_LOG_D(context_->opName, "L2 cache off.");
-    l2CacheOffFlag_ = 1;
-  } else {
-    l2CacheOffFlag_ = 0;
-  }
-  OPS_LOG_D(context_->opName, "L2CacheOffFlag_:%u, kvSize:%u, kvTypeSize:%u, l2CacheSize:%lu.",
-    l2CacheOffFlag_, kvSize, kvTypeSize, l2CacheSize);
-  return ge::GRAPH_SUCCESS;
 }
 
 ge::graphStatus IFATilingV2::CheckPABlockSize() {
@@ -405,7 +339,7 @@ ge::graphStatus IFATilingV2::ProcessBaseTensors() {
       return ge::GRAPH_FAILED;
   }
 
-  headDimAlign_ = Align(headDim_, BYTE_BLOCK); // 元素个数按照基本块大小对齐
+  headDimAlign_ = AlignUp(headDim_, BYTE_BLOCK); // 元素个数按照基本块大小对齐
 
   OPS_ERR_IF(nOfQuery != numHeads_, OPS_LOG_E(context_->opName,"N of query[%u] should be equal to numHeads[%u]",
              nOfQuery, numHeads_),
@@ -420,7 +354,7 @@ ge::graphStatus IFATilingV2::ProcessBaseTensors() {
                    (inputKvType_ == ge::DT_INT4) || (inputKvType_ == ge::DT_HIFLOAT8) ||
                    (inputKvType_ == ge::DT_FLOAT8_E5M2) || (inputKvType_ == ge::DT_FLOAT8_E4M3FN) ||
                    (inputKvType_ == ge::DT_FLOAT4_E2M1) || (inputKvType_ == ge::DT_FLOAT4_E1M2));
-  if (socVersion_ == IfaSocVersion::SOC_ASCEND_910D && antiQuantFlag_ && sOfQuery_ > 1) {
+  if (socVersion_ == IfaSocVersion::SOC_ASCEND_910_95 && antiQuantFlag_ && sOfQuery_ > 1) {
     isPFAFlag_ = true;
   }
   OPS_ERR_IF(sOfQuery_ != 1 && !isPFAFlag_,
@@ -446,11 +380,8 @@ ge::graphStatus IFATilingV2::ProcessBaseTensors() {
   if (!pageAttentionFlag_ && CheckQKOutShape() != ge::GRAPH_SUCCESS) {
     return ge::GRAPH_FAILED; // page_attention don't check this place
   }
-  if (SetL2CacheFlag() != ge::GRAPH_SUCCESS) {
-    return ge::GRAPH_FAILED;
-  }
 
-  if (socVersion_ == IfaSocVersion::SOC_ASCEND_910D || socVersion_ == IfaSocVersion::SOC_ASCEND_910_55) {
+  if (socVersion_ == IfaSocVersion::SOC_ASCEND_910_95 || socVersion_ == IfaSocVersion::SOC_ASCEND_910_55) {
     antiqMSDFlag_ = false;
   } else {
     antiqMSDFlag_ = true;
@@ -479,7 +410,7 @@ ge::graphStatus IFATilingV2::ProcessBaseTensors() {
     (nNumOfQInOneGroup_ == 1) &&
     (headDim_ <= 512) &&
     (!pageAttentionFlag_) &&
-    (socVersion_ != IfaSocVersion::SOC_ASCEND_910D) &&
+    (socVersion_ != IfaSocVersion::SOC_ASCEND_910_95) &&
     (socVersion_ != IfaSocVersion::SOC_ASCEND_910_55);
   if (allVecCond) {
     perfMode_ = IfaPerfMode::BMM_ALL_BY_VEC;
@@ -1769,7 +1700,7 @@ ge::graphStatus IFATilingV2::CheckAntiQuantParam(const int64_t antiquantMode, co
                                                const gert::CompileTimeTensorDesc * antiquantScaleDesc, const gert::CompileTimeTensorDesc * antiquantOffsetDesc) {
   // 3:per-token+pergroup
   OPS_ERR_IF(((antiquantMode != PER_CHANNEL_MODE) && (antiquantMode != PER_TOKEN_MODE) &&
-             (socVersion_ == IfaSocVersion::SOC_ASCEND_910D && antiquantMode != PER_TENSOR_HEAD_MODE &&
+             (socVersion_ == IfaSocVersion::SOC_ASCEND_910_95 && antiquantMode != PER_TENSOR_HEAD_MODE &&
               antiquantMode != PER_TOKEN_HEAD_MODE && antiquantMode != PER_TOKEN_PA_MODE &&
               antiquantMode != PER_TOKEN_HEAD_PA_MODE && antiquantMode != PER_TOKEN_GROUP_MODE)),
              OPS_LOG_E(context_->opName, "AntiquantMode value:%ld is invalid, it should be 0, 1, 2, 3 4, 5 or 6.", antiquantMode),
@@ -2523,7 +2454,7 @@ ge::graphStatus IFATilingV2::SplitBNS() {
   usedCoreNum_ = bn * kvSplitPart_;
   uint32_t computeSeqSize = (seqSize_ + (kvSplitPart_ - 1)) / kvSplitPart_;
   if (antiquantParamsInPageAttentionFlag_) { // PA管理伪量化参数时，dstOffset必须32B对齐
-    computeSeqSize = Align(static_cast<uint64_t>(computeSeqSize), BYTE_BLOCK / sizeof(float));
+    computeSeqSize = AlignUp(static_cast<uint64_t>(computeSeqSize), BYTE_BLOCK / sizeof(float));
   }
   CalcInnerSize(computeSeqSize);
   return ge::GRAPH_SUCCESS;
@@ -2538,7 +2469,7 @@ ge::graphStatus IFATilingV2::CalcInnerSize(uint32_t seqSize) {
    *            (2) 伪量化：vector比较重，尽量较少vector的循环次数,
    *                          因此，cube发小块，期望vector尽量被cube的mte2掩盖。sInnerSize=1024
    */
-  if (socVersion_ == IfaSocVersion::SOC_ASCEND_910D || socVersion_ == IfaSocVersion::SOC_ASCEND_910_55) {
+  if (socVersion_ == IfaSocVersion::SOC_ASCEND_910_95 || socVersion_ == IfaSocVersion::SOC_ASCEND_910_55) {
     sInnerSize_ = 256;
     sOuterSize_ = 16;
     if (headDim_ <= 64) {
@@ -2568,7 +2499,7 @@ ge::graphStatus IFATilingV2::CalcInnerSize(uint32_t seqSize) {
   if (sInnerSize_ > seqSize) {
       sInnerSize_ = seqSize;
   }
-  sInnerSizeAlign_ = Align(sInnerSize_, BYTE_BLOCK); // 元素个数按照基本块大小对齐
+  sInnerSizeAlign_ = AlignUp(sInnerSize_, BYTE_BLOCK); // 元素个数按照基本块大小对齐
 
   CheckUbSpace();
   return ge::GRAPH_SUCCESS;
@@ -2592,7 +2523,7 @@ bool IFATilingV2::CalcUbBmm() {
 }
 
 bool IFATilingV2::CalcUbSoftMax() {
-  auto tmpShape = Shape({nNumOfQInOneGroup_, Align(sInnerSize_, BYTE_BLOCK / blockTypeSize_)});
+  auto tmpShape = Shape({nNumOfQInOneGroup_, AlignUp(sInnerSize_, BYTE_BLOCK / blockTypeSize_)});
   softmaxFlashTmpSize_ = GetSoftMaxFlashV2MinTmpSize(tmpShape, blockTypeSize_, blockTypeSize_, true, false);
 
   return true;
@@ -2606,7 +2537,7 @@ bool IFATilingV2::CalcUbAttenMask() {
   // bool/int8/uint8类型的mask，每个占1字节
   attenMaskTypeSize_ = 1; // 1:sizeof(bool)
   auto selectWithByteMaskTmpShape = Shape({msdIterNum_ * nNumOfQInOneGroup_,
-                                          Align(sInnerSize_, BYTE_BLOCK / attenMaskTypeSize_)});
+                                          AlignUp(sInnerSize_, BYTE_BLOCK / attenMaskTypeSize_)});
   selectWithByteMaskTmpMinSize_ = GetSelectWithBytesMaskMinTmpSize(selectWithByteMaskTmpShape, Shape({1, 1}),
       FP32_BYTES, selectWithByteMaskTmpShape, FP32_BYTES, false);
 
@@ -2618,11 +2549,11 @@ bool IFATilingV2::CalcUbQuant() {
     return true;
   }
 
-  auto srcShape = Shape({1, Align(sInnerSize_, BYTE_BLOCK / blockTypeSize_)});
+  auto srcShape = Shape({1, AlignUp(sInnerSize_, BYTE_BLOCK / blockTypeSize_)});
   uint32_t minSize = 0;
   uint32_t maxSize = 0;
   GetAscendQuantMaxMinTmpSize(srcShape, BYTE_BLOCK / blockTypeSize_, maxSize, minSize);
-  quantUbSize_ = Align(minSize, BYTE_BLOCK);
+  quantUbSize_ = AlignUp(minSize, BYTE_BLOCK);
   return true;
 }
 
@@ -2686,7 +2617,7 @@ ge::graphStatus IFATilingV2::CalcWorkSpace() {
       workspaceSize_ += static_cast<size_t>(coreNum_) * 32; // 每个核SyncAll软同步需要32Byte记录状态
     }
   }
-  if (socVersion_ == IfaSocVersion::SOC_ASCEND_910D ||socVersion_ == IfaSocVersion::SOC_ASCEND_910_55) {
+  if (socVersion_ == IfaSocVersion::SOC_ASCEND_910_95 ||socVersion_ == IfaSocVersion::SOC_ASCEND_910_55) {
     workspaceSize_ += 100*1024*1024; // 100*1024*1024: extra workspace for dump in david
   }
   if (pageAttentionFlag_) {
@@ -2785,7 +2716,7 @@ void IFATilingV2::FillTilingSingleCoreTensorSize() {
 }
 
 void IFATilingV2::FillTilingSoftmax() {
-  auto softmaxShape = Shape({1, Align(sInnerSize_, BYTE_BLOCK / blockTypeSize_)});
+  auto softmaxShape = Shape({1, AlignUp(sInnerSize_, BYTE_BLOCK / blockTypeSize_)});
   SoftMaxFlashV2TilingFunc(softmaxShape, blockTypeSize_, blockTypeSize_, softmaxFlashTmpSize_,
                            tilingData_->softmaxFlashTilingData, true, false);
 }
@@ -2885,14 +2816,14 @@ bool IFATilingV2::FillTilingBmm() {
   // 存在输入query是BNSD格式，但使能PA，需要按BSH SetOrgShape
   bmm1.SetBias(false);
 
-  uint32_t bmm1BaseN = std::min(Align(sInnerSize_, 16U), baseN);
+  uint32_t bmm1BaseN = std::min(AlignUp(sInnerSize_, 16U), baseN);
   if (pageAttentionFlag_) {
     AdjustPABmm1Tiling(bmm1BaseN);
   }
   // 向下对齐保证M*N不超过L0C，且由于bmm1BaseN有最大限制，L0C_SIZE / sizeof(float) / bmm1BaseN不会小于16
-  uint32_t bmm1MaxBaseM = Align(static_cast<uint32_t>(L0C_SIZE / sizeof(float) / bmm1BaseN) - 16U, 16U);
+  uint32_t bmm1MaxBaseM = AlignUp(static_cast<uint32_t>(L0C_SIZE / sizeof(float) / bmm1BaseN) - 16U, 16U);
 
-  OPS_ERR_IF((bmm1.SetFixSplit(std::min(Align(singleM, 16U), bmm1MaxBaseM), Align(bmm1BaseN, 16U)) == -1),
+  OPS_ERR_IF((bmm1.SetFixSplit(std::min(AlignUp(singleM, 16U), bmm1MaxBaseM), AlignUp(bmm1BaseN, 16U)) == -1),
              OPS_LOG_E(context_->opName, "Bmm1 SetFixSplit fail."),
              return false);
   OPS_ERR_IF((bmm1.SetTraverse(matmul_tiling::MatrixTraverse::FIRSTN) == -1),
@@ -2932,7 +2863,7 @@ bool IFATilingV2::FillTilingBmm() {
   }
   // 存在输入query是BNSD格式，但使能PA，需要按BSH SetOrgShape
   bmm2.SetBias(false);
-  OPS_ERR_IF((bmm2.SetFixSplit(std::min(Align(singleM, 16U), MAX_MATMUL_BASE_M)) == -1),
+  OPS_ERR_IF((bmm2.SetFixSplit(std::min(AlignUp(singleM, 16U), MAX_MATMUL_BASE_M)) == -1),
              OPS_LOG_E(context_->opName, "Bmm2 SetFixSplit fail."),
              return false);
   OPS_ERR_IF((bmm2.GetTiling(tilingData_->bmm2TilingData) == -1),
@@ -3120,7 +3051,7 @@ ge::graphStatus IFATilingV2::GenTilingKey() {
   originVal = inputQVal;
   UpdatePerfMode();
   uint64_t baseOffset = IFA_TILINGKEYOFFSET;
-  if (socVersion_ != IfaSocVersion::SOC_ASCEND_910D && socVersion_ != IfaSocVersion::SOC_ASCEND_910_55) {
+  if (socVersion_ != IfaSocVersion::SOC_ASCEND_910_95 && socVersion_ != IfaSocVersion::SOC_ASCEND_910_55) {
     baseOffset += (static_cast<uint64_t>(perfMode_)) * IFA_PERF_MODE_TILINGKEYOFFSET;
   }
   context_->tilingKey = baseOffset + IFA_GET_TILINGKEY(layoutVal, inputQVal, inputKvVal, outputVal, originVal,
@@ -3139,7 +3070,7 @@ ge::graphStatus IFATilingV2::CalcBlockDim() {
   } else {
     if (!splitKVFlag_ && !isPFAFlag_) {
       if (perfMode_ == IfaPerfMode::C1_V1) {  // 2:bn数不超过vector core一半时，CV开启CV 1:1
-        if (socVersion_ == IfaSocVersion::SOC_ASCEND_910D) {
+        if (socVersion_ == IfaSocVersion::SOC_ASCEND_910_95) {
           aicNum = usedCoreNum_;
           aivNum = 2 * aicNum;  // 910D上CV1:1,暂时保持vector数是core数两倍
         } else if (socVersion_ == IfaSocVersion::SOC_ASCEND_910_55) {
@@ -3150,7 +3081,7 @@ ge::graphStatus IFATilingV2::CalcBlockDim() {
           aicNum = aivNum;
         }
       } else {
-        aivNum = Align(usedCoreNum_, 2U);  // aivNum必须为偶数达成CV 1:2
+        aivNum = AlignUp(usedCoreNum_, 2U);  // aivNum必须为偶数达成CV 1:2
         aicNum = (aivNum + 1) / 2;  // cube核的数量为vector核的数量按2向上对齐
       }
     }
