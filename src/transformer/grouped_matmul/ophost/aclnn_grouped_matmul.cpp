@@ -208,6 +208,17 @@ static aclnnStatus CheckShapeDiffLengthTensorListSplitAxis(const aclTensorList *
   return ACLNN_SUCCESS;
 }
 
+static aclnnStatus PreCheckGroupType(int64_t splitItem, int64_t groupType) {
+  // Intercept currently unsupported groupType
+  CHECK_COND(groupType != gmm::SPLIT_N, ACLNN_ERR_PARAM_INVALID, "Not support split n dim now, groupType can not be 1.");
+  CHECK_COND(groupType == gmm::SPLIT_M || groupType == gmm::SPLIT_K || groupType == gmm::NO_SPLIT, ACLNN_ERR_PARAM_INVALID,
+             "groupType only support -1/0/2 now, but given groupType is %ld", groupType);
+  if (splitItem == X_SEPARATED || splitItem == NO_SEPARATED) {
+    CHECK_COND(groupType != gmm::NO_SPLIT, ACLNN_ERR_PARAM_INVALID, "When splitItem is 2/3, groupType can not be -1.");
+  }
+  return ACLNN_SUCCESS;
+}
+
 static aclnnStatus CheckDimNumAndFormat(const gmm::GroupedMatmulParams &gmmParams, const aclTensorList *tensorList,
                                         const size_t expectedDimNum, const std::string& tensorType) {
   uint64_t tensorListLength = tensorList->Size();
@@ -1314,6 +1325,7 @@ static aclnnStatus DataContiguous(const aclTensorList *&tensors, aclOpExecutor *
 
 static aclnnStatus DataContiguousAndTransFormat(const aclTensor *tensor, const aclTensor *&reformatedTensor,
                                                 const op::Format requiredFormat, aclOpExecutor *executor) {
+  CHECK_RET(tensor != nullptr, ACLNN_ERR_INNER_NULLPTR);
   if (!op::IsPrivateFormat(tensor->GetStorageFormat()) && tensor->GetStorageFormat() != op::Format::FORMAT_ND) {
     tensor = l0op::ReFormat(tensor, op::Format::FORMAT_ND, executor);
   }
@@ -1568,17 +1580,6 @@ static aclnnStatus GetGMMResultByL0Api(gmm::GroupedMatmulParams &params, uint64_
   // Standard syntax, get the size of workspace needed during computation.
   *workspaceSize = uniqueExecutor->GetWorkspaceSize();
   uniqueExecutor.ReleaseTo(executor);
-  return ACLNN_SUCCESS;
-}
-
-static aclnnStatus PreCheckGroupType(int64_t splitItem, int64_t groupType) {
-  // Intercept currently unsupported groupType
-  CHECK_COND(groupType != gmm::SPLIT_N, ACLNN_ERR_PARAM_INVALID, "Not support split n dim now, groupType can not be 1.");
-  CHECK_COND(groupType == gmm::SPLIT_M || groupType == gmm::SPLIT_K || groupType == gmm::NO_SPLIT, ACLNN_ERR_PARAM_INVALID,
-             "groupType only support -1/0/2 now, but given groupType is %ld", groupType);
-  if (splitItem == X_SEPARATED || splitItem == NO_SEPARATED) {
-    CHECK_COND(groupType != gmm::NO_SPLIT, ACLNN_ERR_PARAM_INVALID, "When splitItem is 2/3, groupType can not be -1.");
-  }
   return ACLNN_SUCCESS;
 }
 
