@@ -33,10 +33,6 @@ static constexpr uint32_t PFA_LAYOUT_BSH_DIMS = 3;
 static constexpr uint32_t PFA_LAYOUT_NSD_DIMS = 3;
 static constexpr uint32_t PFA_LAYOUT_BNSD_DIMS = 4;
 static constexpr uint32_t PFA_LAYOUT_BSND_DIMS = 4;
-static constexpr uint32_t PFA_LAYOUT_PA_BBH_DIM_NUMS = 3;
-static constexpr uint32_t PFA_LAYOUT_PA_BNBD_DIM_NUMS = 4;
-static constexpr uint32_t PFA_ATTR_NUM_HEADS_INDEX = 0;
-static constexpr uint32_t PFA_ATTR_NUM_KV_HEADS_INDEX = 5;
 static constexpr uint32_t PFA_ATTENTION_OUT_INDEX = 0;
 static constexpr uint32_t PFA_ATTR_INPUT_LAYOUT_INDEX = 4;
 static constexpr uint32_t PFA_INPUT_ACTUAL_SEQ_LENGTHS_INDEX = 5;
@@ -73,16 +69,6 @@ static ge::graphStatus InferShapePromptFlashAttention(gert::InferShapeContext *c
     OPS_LOG_E_IF_NULL(context, attrs, return ge::GRAPH_FAILED)
     const char *inputLayoutPtr = attrs->GetAttrPointer<char>(PFA_ATTR_INPUT_LAYOUT_INDEX);
     OPS_LOG_E_IF_NULL(context, inputLayoutPtr, return ge::GRAPH_FAILED)
-    const int64_t *numHeadsPtr = attrs->GetInt(PFA_ATTR_NUM_HEADS_INDEX);
-    OPS_LOG_E_IF_NULL(context, numHeadsPtr, return ge::GRAPH_FAILED)
-    const int64_t *numKeyValueHeadsPtr = attrs->GetInt(PFA_ATTR_NUM_KV_HEADS_INDEX);
-    OPS_LOG_E_IF_NULL(context, numKeyValueHeadsPtr, return ge::GRAPH_FAILED)
-
-    // KV_N除零保护, 当KV_N为零时KV_N = Q_N
-    if (*numHeadsPtr == 0) {
-        OPS_LOG_E(context->GetNodeName(), "numHeads can not be 0!");
-    }
-    int64_t numKeyValueHeads = (*numKeyValueHeadsPtr == 0) ? *numHeadsPtr : *numKeyValueHeadsPtr;
 
     // Set output shape
     if (strcmp(inputLayoutPtr, "BNSD_BSND") == 0) {
@@ -90,23 +76,19 @@ static ge::graphStatus InferShapePromptFlashAttention(gert::InferShapeContext *c
             OPS_LOG_E(context->GetNodeName(), "Layout BNSD_BSND, queryDims(%zu) must be 4!", queryShape->GetDimNum());
             return ge::GRAPH_FAILED;
         }
-        int64_t outputD = (*valueShape)[PFA_LAYOUT_DIM3];
-        outputD = (outputD == 0 || (*queryShape)[PFA_LAYOUT_DIM3] == 0) ? (*queryShape)[PFA_LAYOUT_DIM3] : outputD;
         (*attentionOutShape)[PFA_LAYOUT_DIM0] = (*queryShape)[PFA_LAYOUT_DIM0];
         (*attentionOutShape)[PFA_LAYOUT_DIM1] = (*queryShape)[PFA_LAYOUT_DIM2];
         (*attentionOutShape)[PFA_LAYOUT_DIM2] = (*queryShape)[PFA_LAYOUT_DIM1];
-        (*attentionOutShape)[PFA_LAYOUT_DIM3] = outputD;
+        (*attentionOutShape)[PFA_LAYOUT_DIM3] = (*queryShape)[PFA_LAYOUT_DIM3];
     } else if (strcmp(inputLayoutPtr, "TND") == 0) {
         if (queryShape->GetDimNum() != PFA_LAYOUT_TND_DIMS || valueShape->GetDimNum() != PFA_LAYOUT_TND_DIMS) {
             OPS_LOG_E(context->GetNodeName(), "Layout %s, queryDims(%zu) valueDims(%zu) must be 3!",
                 inputLayoutPtr, queryShape->GetDimNum(), valueShape->GetDimNum());
             return ge::GRAPH_FAILED;
         }
-        int64_t outputD = (*valueShape)[PFA_LAYOUT_DIM2];
-        outputD = (outputD == 0 || (*queryShape)[PFA_LAYOUT_DIM2] == 0) ? (*queryShape)[PFA_LAYOUT_DIM2] : outputD;
         (*attentionOutShape)[PFA_LAYOUT_DIM0] = (*queryShape)[PFA_LAYOUT_DIM0];
         (*attentionOutShape)[PFA_LAYOUT_DIM1] = (*queryShape)[PFA_LAYOUT_DIM1];
-        (*attentionOutShape)[PFA_LAYOUT_DIM2] = outputD;
+        (*attentionOutShape)[PFA_LAYOUT_DIM2] = (*valueShape)[PFA_LAYOUT_DIM2];
     } else if (strcmp(inputLayoutPtr, "NTD_TND") == 0) {
         if (queryShape->GetDimNum() != PFA_LAYOUT_TND_DIMS || valueShape->GetDimNum() != PFA_LAYOUT_TND_DIMS) {
             OPS_LOG_E(context->GetNodeName(), "Layout NTD_TND, queryDims(%zu) valueDims(%zu) must be 3!",
@@ -126,13 +108,6 @@ static ge::graphStatus InferShapePromptFlashAttention(gert::InferShapeContext *c
             OPS_LOG_E(context->GetNodeName(), "Layout BSH, queryDims(%zu) must be 3!", queryShape->GetDimNum());
             return ge::GRAPH_FAILED;
         }
-        if (valueShape->GetDim(PFA_LAYOUT_DIM2) != -1) {
-            int64_t outputH = (*valueShape)[PFA_LAYOUT_DIM2] / numKeyValueHeads * (*numHeadsPtr);
-            outputH = (outputH == 0 || (*queryShape)[PFA_LAYOUT_DIM2] == 0) ? (*queryShape)[PFA_LAYOUT_DIM2] : outputH;
-            (*attentionOutShape)[PFA_LAYOUT_DIM0] = (*queryShape)[PFA_LAYOUT_DIM0];
-            (*attentionOutShape)[PFA_LAYOUT_DIM1] = (*queryShape)[PFA_LAYOUT_DIM1];
-            (*attentionOutShape)[PFA_LAYOUT_DIM2] = outputH;
-        }
     } else if (strcmp(inputLayoutPtr, "NSD") == 0) {
         if (queryShape->GetDimNum() != PFA_LAYOUT_NSD_DIMS) {
             OPS_LOG_E(context->GetNodeName(), "Layout NSD, queryDims(%zu) must be 3!", queryShape->GetDimNum());
@@ -143,23 +118,11 @@ static ge::graphStatus InferShapePromptFlashAttention(gert::InferShapeContext *c
             OPS_LOG_E(context->GetNodeName(), "Layout BNSD, queryDims(%zu) must be 4!", queryShape->GetDimNum());
             return ge::GRAPH_FAILED;
         }
-        int64_t outputD = (*valueShape)[PFA_LAYOUT_DIM3];
-        outputD = (outputD == 0 || (*queryShape)[PFA_LAYOUT_DIM3] == 0) ? (*queryShape)[PFA_LAYOUT_DIM3] : outputD;
-        (*attentionOutShape)[PFA_LAYOUT_DIM0] = (*queryShape)[PFA_LAYOUT_DIM0];
-        (*attentionOutShape)[PFA_LAYOUT_DIM1] = (*queryShape)[PFA_LAYOUT_DIM1];
-        (*attentionOutShape)[PFA_LAYOUT_DIM2] = (*queryShape)[PFA_LAYOUT_DIM2];
-        (*attentionOutShape)[PFA_LAYOUT_DIM3] = outputD;
     } else if (strcmp(inputLayoutPtr, "BSND") == 0) {
         if (queryShape->GetDimNum() != PFA_LAYOUT_BSND_DIMS) {
             OPS_LOG_E(context->GetNodeName(), "Layout BSND, queryDims(%zu) must be 4!", queryShape->GetDimNum());
             return ge::GRAPH_FAILED;
         }
-        int64_t outputD = (*valueShape)[PFA_LAYOUT_DIM3];
-        outputD = (outputD == 0 || (*queryShape)[PFA_LAYOUT_DIM3] == 0) ? (*queryShape)[PFA_LAYOUT_DIM3] : outputD;
-        (*attentionOutShape)[PFA_LAYOUT_DIM0] = (*queryShape)[PFA_LAYOUT_DIM0];
-        (*attentionOutShape)[PFA_LAYOUT_DIM1] = (*queryShape)[PFA_LAYOUT_DIM1];
-        (*attentionOutShape)[PFA_LAYOUT_DIM2] = (*queryShape)[PFA_LAYOUT_DIM2];
-        (*attentionOutShape)[PFA_LAYOUT_DIM3] = outputD;
     } else {
         OPS_LOG_E(context->GetNodeName(), "Invalid input layout: %s, not support!", inputLayoutPtr);
         return ge::GRAPH_FAILED;
