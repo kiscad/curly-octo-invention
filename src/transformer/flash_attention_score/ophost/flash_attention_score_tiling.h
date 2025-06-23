@@ -202,6 +202,7 @@ TILING_DATA_FIELD_DEF(uint8_t, sparseType);
 TILING_DATA_FIELD_DEF(uint8_t, needDropMaskOp);
 TILING_DATA_FIELD_DEF(uint8_t, pseEncodeType);
 TILING_DATA_FIELD_DEF(uint8_t, rsv);
+TILING_DATA_FIELD_DEF(uint8_t, needL1Carry);
 TILING_DATA_FIELD_DEF(uint16_t, remain);
 TILING_DATA_FIELD_DEF(uint32_t, attenMaskS2Size);
 TILING_DATA_FIELD_DEF(uint32_t, pseType);
