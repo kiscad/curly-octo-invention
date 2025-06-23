@@ -23,7 +23,6 @@ static constexpr uint32_t PFA_LAYOUT_DIM1 = 1;
 static constexpr uint32_t PFA_LAYOUT_DIM2 = 2;
 static constexpr uint32_t PFA_LAYOUT_DIM3 = 3;
 static constexpr uint32_t PFA_QUERY_INDEX = 0;
-static constexpr uint32_t PFA_KEY_INDEX = 1;
 static constexpr uint32_t PFA_VALUE_INDEX = 2;
 static constexpr int32_t PFA_UNKNOWN_DIMS = -2;
 static constexpr uint32_t PFA_DIM_NUMS_1 = 1;

@@ -37,12 +37,10 @@ constexpr uint32_t QUERY_DIM_3 = 3;
 constexpr uint32_t QUERY_DIM_4 = 4;
 constexpr uint32_t VALUE_DIM_2 = 2;
 constexpr uint32_t VALUE_DIM_3 = 3;
-constexpr uint32_t VALUE_DIM_4 = 4;
 constexpr uint32_t KV_DIM_2 = 2;
 constexpr uint32_t KV_DIM_3 = 3;
 constexpr uint32_t OUT_DIM_2 = 2;
 constexpr uint32_t OUT_DIM_3 = 3;
-constexpr uint32_t OUT_DIM_4 = 4;
 // Output Index
 constexpr uint32_t DLIMIT = 512;
 constexpr uint32_t BLIMIT = 65536;

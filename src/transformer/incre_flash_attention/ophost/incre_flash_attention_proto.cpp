@@ -21,9 +21,6 @@ using namespace ge;
 
 namespace ops {
 static constexpr uint32_t IFA_LAYOUT_DIM0 = 0;
-static constexpr uint32_t IFA_LAYOUT_DIM1 = 1;
-static constexpr uint32_t IFA_LAYOUT_DIM2 = 2;
-static constexpr uint32_t IFA_LAYOUT_DIM3 = 3;
 static constexpr uint32_t IFA_QUERY_INDEX = 0;
 static constexpr int32_t IFA_UNKNOWN_DIMS = -2;
 static constexpr uint32_t IFA_DIM_NUMS_1 = 1;
@@ -32,8 +29,6 @@ static constexpr uint32_t IFA_LAYOUT_BSH_DIMS = 3;
 static constexpr uint32_t IFA_LAYOUT_NSD_DIMS = 3;
 static constexpr uint32_t IFA_LAYOUT_BNSD_DIMS = 4;
 static constexpr uint32_t IFA_LAYOUT_BSND_DIMS = 4;
-static constexpr uint32_t IFA_KEY_INDEX = 1;
-static constexpr uint32_t IFA_VALUE_INDEX = 2;
 static constexpr uint32_t IFA_ATTENTION_OUT_INDEX = 0;
 static constexpr uint32_t IFA_ATTR_INPUT_LAYOUT_INDEX = 2;
 static constexpr uint32_t IFA_INPUT_ACTUAL_SEQ_LENGTHS_INDEX = 5;

@@ -98,7 +98,6 @@ constexpr uint32_t ATTENTION_MASK_DIM3 = 3;
 constexpr uint32_t ATTENTION_MASK_DIM4 = 4;
 constexpr int32_t BLOCK_SIZE_BASE = 128;  // The current requirement is a multiple of 128, and to prevent cross block handling, the mm base is also set to 128.
 constexpr int32_t BLOCK_SIZE_MAX = 512;
-constexpr uint32_t SWA_COMPRESS_MASK_SIZE = 512;
 constexpr int32_t LONG_SEQ_ALIBI_LEN = 256;
 
 constexpr uint32_t CVDIFF_S2_THRESHOLDS = 1;
@@ -133,33 +132,24 @@ constexpr uint32_t MSD_UB_BASE_WIDTH = 16;
 constexpr uint32_t MSD_UB_HEGHT = 256;
 constexpr uint32_t MSD_UB_INQUEUE = 8;
 constexpr uint32_t MSD_UB_TMP_NM = 16;
-constexpr uint32_t NO_MSD_UB_BMM2 = 64;
-constexpr uint32_t NO_MSD_HIGH_PERFORMANCE = 2;
-constexpr uint32_t NO_MSD_HIGH_PRECISION = 3;
 constexpr uint32_t ONE_BLK_SIZE_PFA = 32;
-constexpr uint32_t MAX_SOFTMAX_COMPUTE_LINES = 4;
 constexpr uint32_t COMPUTELINE_FOR_BIG_D = 1;
 constexpr uint32_t MAX_COMPUTELINES = 16;
-constexpr uint32_t UB_SIZE_FOR_1_K = 1024;
 constexpr uint32_t MSD_BIG_D = 256;
 constexpr uint32_t CV_RATIO = 2;
 
-constexpr int64_t SAMEAB_D_LIMIT_192 = 192L;
 constexpr int64_t HIGH_PERF_BUFFER_NUM = 6L;
 constexpr int64_t HIGH_PERF_API_BUFFER_MULTIPLE = 2L;
 constexpr int64_t FRACTAL_NUM = 16;
 constexpr int64_t AIV_AIC_NUM_RATIO = 2L;
 constexpr int64_t S1_VEC2_BASE_SIZE_MAX = 512L;
 constexpr int64_t BMM_BASICBLOCK_M_128 = 128L;
-constexpr int64_t BMM_BASICBLOCK_N_256 = 256L;
 constexpr int64_t BMM_BASICBLOCK_N_128 = 128L;
 constexpr int64_t BMM1_DEPTH_A1_2 = 2L;
 constexpr int64_t BMM1_DEPTH_A1_3 = 3L;
 constexpr size_t WORK_SPACE_RESERVE_SIZE = 16 * 1024 * 1024;
 constexpr int64_t MAX_AIC_NUM = 24L;
 constexpr int64_t MAX_AIV_NUM = 48L;
-constexpr int64_t INVALID_ROW_SPARSE_RATIO = 6L;
-constexpr int64_t HIGH_PERF_BLOCK_SIZE = 128L;
 
 const uint32_t MAX_BLOCK_DIM = 50;
 constexpr int32_t MLA_THRESHOLD = 256;
@@ -3419,7 +3409,7 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
         softmaxDataTypeNZ_ = FLOAT16SIZE;
         softmaxDataTypeSize = FLOAT16SIZE;
     }
-    if ((curShortSocName == platform_ascendc::SocVersion::ASCEND910B)) {
+    if (curShortSocName == platform_ascendc::SocVersion::ASCEND910B) {
         OPS_ERR_IF(innerPrecise == APPROXIMATE_COMPUTATION,
                 OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
                 "not support APPROXIMATE_COMPUTATION when curShortSocName is Atlas A2"),

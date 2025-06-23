@@ -80,10 +80,6 @@ protected:
         const gert::StorageShape* quantOffset2Shape, const ge::DataType quantScale2Type, int64_t quantScale2ShapeSize,
         uint32_t h) const;
     bool CheckPostQuantParams(const ContextParamsForPFATiling& contextKeyParams, uint32_t h, uint32_t n) const;
-    bool CheckAntiquantScale(ContextParamsForPFATiling& contextKeyParams, const gert::StorageShape* antiquantScaleShape,
-        const uint32_t n, const uint32_t d, const uint32_t h);
-    bool CheckAntiquantOffset(ContextParamsForPFATiling& contextKeyParams, const gert::StorageShape* antiquantOffsetShape,
-        const uint32_t n, const uint32_t d, const uint32_t h);
     bool CheckAntiquantParamsShape(ContextParamsForPFATiling& contextKeyParams, const uint32_t n, const uint32_t d,
         const uint32_t h, PromptFlashAttentionTilingData& tilingData);
     bool GetAndCheckPrefixShape(ContextParamsForPFATiling& contextKeyParams, PFAShapeInfo& queryShapeInfo,

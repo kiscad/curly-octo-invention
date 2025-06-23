@@ -44,29 +44,11 @@ constexpr uint32_t INPUT_QKV_SHAPE_MIN_DIMS = 3;
 constexpr uint32_t INPUT_QKV_SHAPE_MAX_DIMS = 4;
 #ifndef ASCEND_OPTILING_UT
 constexpr uint32_t BYTE_BLOCK = 32; // The block size of datacopy, which moves data at the block granularity.
-constexpr uint32_t SOFTMAX_BUFFER_NUM = 3;
-constexpr uint32_t SOFTMAX_COLUMN_SIZE = 1;
 
 constexpr uint32_t MASKDIM_2 = 2;
 constexpr uint32_t MASKDIM_3 = 3;
 constexpr uint32_t MASKDIM_4 = 4;
 constexpr uint32_t PSESHIFTDIM_4 = 4;
-constexpr uint32_t INDEX_3 = 3;
-constexpr uint32_t QUERY_INDEX = 0;
-constexpr uint32_t KEY_INDEX = 1;
-constexpr uint32_t VALUE_INDEX = 2;
-constexpr uint32_t ATTENTION_OUT_INDEX = 0;
-constexpr uint32_t PSE_SHIFT_INDEX = 3;
-constexpr uint32_t ATTEN_MASK_INDEX = 4;
-constexpr uint32_t ACTUAL_SEQ_Q_INDEX = 5;
-constexpr uint32_t ACTUAL_SEQ_KV_INDEX = 6;
-constexpr uint32_t DEQ_SCALE1_INDEX = 7;
-constexpr uint32_t QUANT_SCALE1_INDEX = 8;
-constexpr uint32_t DEQ_SCALE2_INDEX = 9;
-constexpr uint32_t QUANT_SCALE2_INDEX = 10;
-constexpr uint32_t QUANT_OFFSET2_INDEX = 11;
-constexpr uint32_t ANTIQUANT_SCALE_INDEX = 12;
-constexpr uint32_t ANTIQUANT_OFFSET_INDEX = 13;
 
 constexpr uint32_t KV_CACHE_DIM_NUMS_4 = 4;
 constexpr uint32_t KV_CACHE_DIM_NUMS_3 = 3;
@@ -86,7 +68,6 @@ constexpr int64_t SPARSE_MODE_INT_MAX = 2147483647;
 constexpr uint32_t SPARSE_OPTIMIZE_ATTENTION_SIZE = 2048;
 // The current requirement is a multiple of 128, and to prevent cross block handling, the mm base is also set to 128.
 constexpr int32_t BLOCK_SIZE_BASE = 128;
-constexpr int32_t IFA_BLOCK_SIZE_BASE = 16; // IFA PA BASE BLOCK
 constexpr int32_t BLOCK_SIZE_MAX = 512;
 
 constexpr uint32_t SOUTER_FACTOR_SUB = 32;
@@ -95,15 +76,11 @@ constexpr uint32_t SINNER_FACTOR_SUB = 64;
 constexpr uint32_t SINNER_FACTOR_DEFAULT = 128;
 constexpr uint32_t SINNER_FACTOR_DOUBLE = 256;
 
-constexpr uint32_t SPLIT_DOUBLE_UB = 2;
-constexpr uint32_t UB_ALIGN = 32;
-constexpr uint32_t SINNERTMP = 31;
 constexpr uint32_t FROM_FUSED_FLAG = 71;
 constexpr uint32_t CV_RATIO = 2U; // Vector : Cube
 constexpr uint32_t MATMUL_NORM_MIN_SEQ = 128;
 constexpr uint32_t MATMUL_NORM_MIN_HEADSIZE = 128;
 constexpr uint32_t MM2_UB_NUM = 2;
-constexpr uint32_t BYTE_BLOCK_NUM = 2;
 
 constexpr uint32_t BLIMIT = 65536;
 constexpr uint32_t NLIMIT = 256;      // n <= 256
@@ -114,13 +91,6 @@ constexpr uint32_t TLIMIT = 1048576; // T <= 1M
 
 constexpr uint32_t MLA_QKD_SIZE = 192;
 constexpr uint32_t MLA_VD_SIZE = 128; // typical scene for PFA MLA, can be deleted after subsequent generalization.
-
-static uint32_t PromptGcd(uint32_t a, uint32_t b) {
-    if ((b == 0) || (a % b == 0)) {
-        return b;
-	}
-    return PromptGcd(b, a % b);
-}
 
 bool PromptFlashAttentionTilingV2::CheckNonEmptyShapeExceptions(const ContextParamsForPFATiling& contextKeyParams,
     const gert::StorageShape* shape, const std::string &sName) const {
@@ -654,119 +624,13 @@ bool PromptFlashAttentionTilingV2::CheckPostQuantParams(const ContextParamsForPF
     return true;
 }
 
-bool PromptFlashAttentionTilingV2::CheckAntiquantScale(ContextParamsForPFATiling& contextKeyParams,
-    const gert::StorageShape* antiquantScaleShape, const uint32_t n, const uint32_t d, const uint32_t h) {
-    size_t antiquantScaleDimNum = antiquantScaleShape->GetStorageShape().GetDimNum();
-    if (inputLayout == InputLayout::BNSD) {
-        OPS_ERR_IF(antiquantScaleDimNum != INPUT_QKV_SHAPE_MAX_DIMS, OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                "antiquant scale dim num[%zu] should be 4 if layout is BNSD!", antiquantScaleDimNum),
-            return false);
-        OPS_ERR_IF(antiquantScaleShape->GetStorageShape().GetDim(0) != 2 ||
-            antiquantScaleShape->GetStorageShape().GetDim(1) != n ||
-            antiquantScaleShape->GetStorageShape().GetDim(2) != 1 ||
-            antiquantScaleShape->GetStorageShape().GetDim(3) != d,
-            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "antiquant scale dim [%ld, %ld, %ld, %ld] is wrong!",
-                antiquantScaleShape->GetStorageShape().GetDim(0), antiquantScaleShape->GetStorageShape().GetDim(1),
-                antiquantScaleShape->GetStorageShape().GetDim(2), antiquantScaleShape->GetStorageShape().GetDim(3)),
-            return false);
-    } else if ((inputLayout == InputLayout::BSH)) {
-        OPS_ERR_IF(antiquantScaleDimNum != 2, OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-            "antiquant scale dim num[%zu] should be 2 if layout is BSH!", antiquantScaleDimNum),
-            return false);
-        OPS_ERR_IF(antiquantScaleShape->GetStorageShape().GetDim(0) != 2 ||
-            antiquantScaleShape->GetStorageShape().GetDim(1) != h, OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                "antiquant scale dim [%ld, %ld] is wrong, which should be [2, %u]",
-                antiquantScaleShape->GetStorageShape().GetDim(0), antiquantScaleShape->GetStorageShape().GetDim(1), h),
-            return false);
-    } else if (inputLayout == InputLayout::BSND) {
-        OPS_ERR_IF(antiquantScaleDimNum != 3, OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                "antiquant scale dim num[%zu] should be 3 if layout is BSND!", antiquantScaleDimNum),
-            return false);
-        OPS_ERR_IF(antiquantScaleShape->GetStorageShape().GetDim(0) != 2 ||
-            antiquantScaleShape->GetStorageShape().GetDim(1) != n ||
-            antiquantScaleShape->GetStorageShape().GetDim(2) != d,
-            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                "antiquant scale dim [%ld, %ld, %ld] is wrong!", antiquantScaleShape->GetStorageShape().GetDim(0),
-                antiquantScaleShape->GetStorageShape().GetDim(1), antiquantScaleShape->GetStorageShape().GetDim(2)),
-            return false);
-    }
-    return true;
-}
-
-bool PromptFlashAttentionTilingV2::CheckAntiquantOffset(ContextParamsForPFATiling& contextKeyParams,
-    const gert::StorageShape* antiquantOffsetShape, const uint32_t n, const uint32_t d, const uint32_t h) {
-    bool antiquantOffsetCheck = antiquantOffsetShape != nullptr;
-    if (inputLayout == InputLayout::BNSD) {
-        OPS_ERR_IF(antiquantOffsetCheck && antiquantOffsetShape->GetStorageShape().GetDimNum() != 4,
-            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-            "antiquant offset dim num[%zu] should be 4 if layout is BNSD!",
-            antiquantOffsetShape->GetStorageShape().GetDimNum()),
-            return false);
-        OPS_ERR_IF(antiquantOffsetCheck && (antiquantOffsetShape->GetStorageShape().GetDim(0) != 2 ||
-            antiquantOffsetShape->GetStorageShape().GetDim(1) != n ||
-            antiquantOffsetShape->GetStorageShape().GetDim(2) != 1 ||
-            antiquantOffsetShape->GetStorageShape().GetDim(3) != d),
-            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "antiquant offset dim [%ld, %ld, %ld, %ld] is wrong!",
-                antiquantOffsetShape->GetStorageShape().GetDim(0), antiquantOffsetShape->GetStorageShape().GetDim(1),
-                antiquantOffsetShape->GetStorageShape().GetDim(2), antiquantOffsetShape->GetStorageShape().GetDim(3)),
-            return false);
-    } else if ((inputLayout == InputLayout::BSH)) {
-        OPS_ERR_IF(antiquantOffsetCheck && antiquantOffsetShape->GetStorageShape().GetDimNum() != 2,
-            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-            "antiquant offset dim num[%zu] should be 2 if layout is BSH!",
-            antiquantOffsetShape->GetStorageShape().GetDimNum()),
-            return false);
-        OPS_ERR_IF(antiquantOffsetCheck && (antiquantOffsetShape->GetStorageShape().GetDim(0) != 2 ||
-            antiquantOffsetShape->GetStorageShape().GetDim(1) != h), OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                "antiquant offset dim [%ld, %ld] is wrong!", antiquantOffsetShape->GetStorageShape().GetDim(0),
-                antiquantOffsetShape->GetStorageShape().GetDim(1)),
-            return false);
-    } else if (inputLayout == InputLayout::BSND) {
-        OPS_ERR_IF(antiquantOffsetCheck && antiquantOffsetShape->GetStorageShape().GetDimNum() != 3,
-            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                "antiquant offset dim num[%zu] should be 3 if layout is BSND!",
-                antiquantOffsetShape->GetStorageShape().GetDimNum()),
-            return false);
-        OPS_ERR_IF(antiquantOffsetCheck && (antiquantOffsetShape->GetStorageShape().GetDim(0) != 2 ||
-            antiquantOffsetShape->GetStorageShape().GetDim(1) != n ||
-            antiquantOffsetShape->GetStorageShape().GetDim(2) != d),
-            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                "antiquant offset dim [%ld, %ld, %ld] is wrong!", antiquantOffsetShape->GetStorageShape().GetDim(0),
-                antiquantOffsetShape->GetStorageShape().GetDim(1), antiquantOffsetShape->GetStorageShape().GetDim(2)),
-            return false);
-    }
-    return true;
-}
-
 bool PromptFlashAttentionTilingV2::CheckAntiquantParamsShape(ContextParamsForPFATiling& contextKeyParams,
     const uint32_t n, const uint32_t d, const uint32_t h, PromptFlashAttentionTilingData& tilingData) {
     const gert::StorageShape* antiquantScaleShape = contextKeyParams.antiquantScaleShape;
-    const gert::StorageShape* antiquantOffsetShape = contextKeyParams.antiquantOffsetShape;
+    // 伪量化收编至ifa tiling，pfa接口kv若传入伪量化dtype均会在此被拦截
     OPS_ERR_IF(contextKeyParams.antiquantScale == nullptr || antiquantScaleShape == nullptr,
         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "antiquant scale is nullptr"),
         return false);
-    bool antiquantOffsetCheck = antiquantOffsetShape != nullptr;
-    size_t antiquantScaleDimNum = antiquantScaleShape->GetStorageShape().GetDimNum();
-
-    tilingData.promptAttentionBaseParams.set_isAntiPerchannel(1);
-    if (antiquantScaleDimNum == 1) {
-        tilingData.promptAttentionBaseParams.set_isAntiPerchannel(0);
-        OPS_ERR_IF(antiquantScaleShape->GetStorageShape().GetDim(0) != 2,
-            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-            "antiquant scale dim[0] = %ld, but it should be 2 under Per-Tensor mode!",
-            antiquantScaleShape->GetStorageShape().GetDim(0)),
-            return false);
-        OPS_ERR_IF(antiquantOffsetCheck && antiquantOffsetShape->GetStorageShape().GetDim(0) != 2,
-            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                "antiquant offset dim[0] = %ld, but it should be 2 under Per-Tensor mode!",
-                antiquantOffsetShape->GetStorageShape().GetDim(0)),
-            return false);
-    } else if (!CheckAntiquantScale(contextKeyParams, antiquantScaleShape, n, d, h)){
-        return false;
-    } else if (!CheckAntiquantOffset(contextKeyParams, antiquantOffsetShape, n, d, h)){
-        return false;
-    }
-
     return true;
 }
 
@@ -2227,7 +2091,7 @@ bool PromptFlashAttentionTilingV2::PromptFlashAttentionCheckBmm1(PromptFlashAtte
             bmm1.SetOrgShape(tilingData.promptAttentionBaseParams.get_seqSize(),
             tilingData.promptAttentionBaseParams.get_seqInnerSize(), strideQ, strideK);
         }
-    } else if ((inputLayout == InputLayout::BNSD)) {
+    } else if (inputLayout == InputLayout::BNSD) {
         if (enablePA && paLayoutType == 1) { // The left matrix of PA is BNSD, and the right matrix is BSH.
             bmm1.SetOrgShape(tilingData.promptAttentionBaseParams.get_seqSize(),
                 tilingData.promptAttentionBaseParams.get_seqInnerSize(),
@@ -2380,7 +2244,7 @@ bool PromptFlashAttentionTilingV2::PromptFlashAttentionCheckBmm2(PromptFlashAtte
                 tilingData.promptAttentionBaseParams.get_vHeadSize(),
                 tilingData.promptAttentionBaseParams.get_seqInnerSize());
         }
-    } else if ((inputLayout == InputLayout::BNSD)) {
+    } else if (inputLayout == InputLayout::BNSD) {
         if (enablePA && paLayoutType == 1) { // The left matrix of PA is BNSD, and the right matrix is of PA is BSH.
             bmm2.SetOrgShape(tilingData.promptAttentionBaseParams.get_seqSize(), strideV,
                 tilingData.promptAttentionBaseParams.get_seqInnerSize());
