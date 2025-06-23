@@ -1208,7 +1208,7 @@ __aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::ImpScoreAccumulat
         if (i > maxM) {
             times = addLoop - i;
         }
-        uint32_t pIdxOffset = i + offsetS2Split;
+        int64_t pIdxOffset = i + offsetS2Split;
         for (uint32_t j=actualStartJ; j<actualEndJ; j++) {
             uint32_t pslcOffset = (j - actualStartJ) * rowAlign;
 
