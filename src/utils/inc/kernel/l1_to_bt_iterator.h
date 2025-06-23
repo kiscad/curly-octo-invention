@@ -12,6 +12,9 @@
  * \file l1_to_bt_iterator.h
  * \brief
  */
+#ifndef L1_TO_BT_ITERATOR_H
+#define L1_TO_BT_ITERATOR_H
+
 #include "iterator.h"
 
 /////////////////////////////////////////////////////
@@ -32,3 +35,5 @@ struct l1_to_bt {
             biasTableTensor, biasL1Tensor, {1, static_cast<uint16_t>(CeilDiv<BLOCK_SIZE>(ntileActual)), 0, 0});
     };
 };
+
+#endif // L1_TO_BT_ITERATOR_H

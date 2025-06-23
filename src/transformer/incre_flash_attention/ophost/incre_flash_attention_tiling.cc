@@ -67,6 +67,11 @@ template <typename... Args> constexpr uint64_t IFA_GET_TILINGKEY(Args... templat
 
 constexpr uint32_t PRE_LOAD_NUM = 4;
 constexpr uint32_t PRE_LOAD_NUM_MLA = 2;
+constexpr uint32_t ATB_MODE_VAL = 3;
+constexpr uint32_t ATB_INNER_PRECISE = 2;
+constexpr uint32_t DIM_NUM_TWO = 2;
+constexpr uint32_t DIM_NUM_THREE = 3;
+constexpr uint32_t DIM_NUM_FOUR = 4;
 
 void IFATiling::SetCoreNum()
 {
@@ -574,7 +579,7 @@ ge::graphStatus IFATiling::ProcessPageAttentionFlag()
 
     const std::string inputLayoutStr = context_->layOut;
     bool isPAinputLayoutStr = inputLayoutStr != "BNSD" && inputLayoutStr != "TND" && inputLayoutStr != "TND_NTD" &&
-        inputLayoutStr != "BNSD_NBSD";
+        inputLayoutStr != "BNSD_NBSD" && *context_->innerPrecise != ATB_INNER_PRECISE;
     OPS_ERR_IF((kDimNum == DIM_BNSD && isPAinputLayoutStr),
         OPS_LOG_E(context_->opName, "when Page Attention scene, kvcache is BNBD, query layout must be BNSD, BNSD_NBSD, TND or TND_NTD"),
         return ge::GRAPH_FAILED);
@@ -2632,6 +2637,9 @@ ge::graphStatus IFATiling::GenTilingKey()
     uint8_t paVal = pageAttentionFlag_ == true ? 1 * 2 : 0;
     uint8_t antiquantModeVal = antiquantMode_ == PER_TOKEN_MODE ? 1 * 4 : 0;
     uint64_t modeVal = sysPrefixFlag_ ? 2 : 1;
+    if(atbRunFlag_){ 
+        modeVal = static_cast<uint64_t>(ATB_MODE_VAL); 
+    }
     uint8_t kvLayoutVal = 0;
     uint8_t amlaMode = 0;
     uint8_t balanceMode = static_cast<uint8_t>(balanceModeFlag_);
@@ -2911,6 +2919,7 @@ ge::graphStatus IFATiling::ConvertContext(gert::TilingContext &context, IncreFla
     ifaContext.antiquantScale.desc = context.GetOptionalInputDesc(ANTIQUANT_SCALE_INPUT_INDEX);
     ifaContext.antiquantOffset.desc = context.GetOptionalInputDesc(ANTIQUANT_OFFSET_INPUT_INDEX);
     ifaContext.blockTable.tensor = context.GetOptionalInputTensor(BLOCK_TABLE_INPUT_INDEX);
+    ifaContext.blockTable.desc = context.GetOptionalInputDesc(BLOCK_TABLE_INPUT_INDEX);
     ifaContext.kvPaddingSize.tensor = context.GetOptionalInputTensor(KV_PADDING_SIZE_INPUT_INDEX);
     ifaContext.kvPaddingSize.desc = context.GetOptionalInputDesc(KV_PADDING_SIZE_INPUT_INDEX);
 
@@ -2943,6 +2952,11 @@ ge::graphStatus IFATiling::RunBigKernelTiling(IncreFlashAttentionContext &contex
     if (this->context_->actualSeqLengths.tensor && !this->context_->actualSeqLengths.tensor->GetData<int64_t>()) {
         this->isWorkspace_ = true;
     }
+
+    if (ProcessCheckAtbFormat() == ge::GRAPH_SUCCESS && atbRunFlag_) {
+        return AtbTilingProcess();
+    }
+
     if ((GetNpuInfo() != ge::GRAPH_SUCCESS) || (PreProcess() != ge::GRAPH_SUCCESS)) {
         return ge::GRAPH_FAILED;
     }
@@ -2975,9 +2989,14 @@ ge::graphStatus IFATiling::IncreFlashAttentionSetTilingData(gert::TilingContext 
         context.GetRawTilingData()->SetDataSize(tilingDataMla_.GetDataSize());
         return ge::GRAPH_SUCCESS;
     }
-
-    tilingData.SaveToBuffer(context.GetRawTilingData()->GetData(), context.GetRawTilingData()->GetCapacity());
-    context.GetRawTilingData()->SetDataSize(tilingData.GetDataSize());
+    
+    if (atbRunFlag_ && pageAttentionFlag_) {
+        ifaTilingAtbData.SaveToBuffer(context.GetRawTilingData()->GetData(), context.GetRawTilingData()->GetCapacity());
+        context.GetRawTilingData()->SetDataSize(ifaTilingAtbData.GetDataSize());
+    } else {
+        tilingData.SaveToBuffer(context.GetRawTilingData()->GetData(), context.GetRawTilingData()->GetCapacity());
+        context.GetRawTilingData()->SetDataSize(tilingData.GetDataSize());
+    }
 
     return ge::GRAPH_SUCCESS;
 }
@@ -3023,6 +3042,207 @@ ge::graphStatus TilingIncreFlashAttentionAdapter(gert::TilingContext *context, I
     }
 
     return ge::GRAPH_FAILED;
+}
+
+ge::graphStatus IFATiling::ProcessCheckAtbFormat()
+{
+    OPS_ERR_IF(context_->platformInfo == nullptr,
+            OPS_REPORT_VECTOR_INNER_ERR(context_->opName, "GetPlatformInfo is nullptr."), return ge::GRAPH_FAILED);
+    auto ascendcPlatform = platform_ascendc::PlatformAscendC(context_->platformInfo);
+    pageAttentionFlag_ = context_->blockTable.tensor != nullptr;
+    ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubSize_);
+    ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L1, l1Size_);
+    ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_C, l0cSize_);
+    ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_B, l0bSize_);
+    aicNum_ = ascendcPlatform.GetCoreNumAic();
+    aivNum_ = ascendcPlatform.GetCoreNumAiv();
+    libapiSize_ = ascendcPlatform.GetLibApiWorkSpaceSize();
+    context_->blockDim = ascendcPlatform.CalcTschBlockDim(aivNum_, aicNum_, aivNum_);
+    if (ascendcPlatform.GetSocVersion() == platform_ascendc::SocVersion::ASCEND310P) {
+        socVersion_ = IfaSocVersion::SOC_ASCEND_310P;
+        coreNum_ = aicNum_;
+    } else {
+        socVersion_ = IfaSocVersion::SOC_ASCEND_910B;
+        coreNum_ = aivNum_;
+    }
+    if (ascendcPlatform.GetSocVersion() == platform_ascendc::SocVersion::ASCEND310P 
+        && *context_->innerPrecise == ATB_INNER_PRECISE
+        && pageAttentionFlag_){
+        atbRunFlag_ = AtbCheckFlag();
+    }
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus IFATiling::AtbCheckFlag()
+{
+    if(context_->query.shape->GetStorageShape().GetDimNum() == DIM_NUM_TWO){
+        return context_->query.shape->GetStorageShape().GetDim(1) == *context_->numHeads * BLOCK_SIZE;
+    }else if(context_->query.shape->GetStorageShape().GetDimNum() == DIM_NUM_THREE){
+        return context_->query.shape->GetStorageShape().GetDim(DIM_NUM_TWO) == *context_->numHeads * BLOCK_SIZE;
+    }else if(context_->query.shape->GetStorageShape().GetDimNum() == DIM_NUM_FOUR){
+        return context_->query.shape->GetStorageShape().GetDim(DIM_NUM_THREE) == BLOCK_SIZE;
+    }else{
+        return false;
+    }
+}
+
+ge::graphStatus IFATiling::AtbCheckMask()
+{
+    if (!attenMaskFlag_) {
+        return ge::GRAPH_SUCCESS;
+    }
+
+    OPS_LOG_D(context_->opName, "attenMaskFlag_:%d", attenMaskFlag_);
+    auto maskShape = context_->pseShift.tensor;
+    auto maxPromptLen = maskShape->GetStorageShape().GetDim(1) * BLOCK_SIZE;
+    auto maskDimZero = maskShape->GetStorageShape().GetDim(0);
+    switch (sparseMode_) {
+        case IfaMaskType::NO_MASK:
+            maskHeadStride_ = 0;
+            maskBatchStride_ = (maskDimZero == static_cast<int64_t>(batchSize_)) ?
+                                maskShape->GetStorageShape().GetDim(DIM_NUM_TWO) * maxPromptLen : 0;
+            break;
+        default:
+            return ge::GRAPH_FAILED;
+    }
+    return ge::GRAPH_SUCCESS;
+}
+ge::graphStatus IFATiling::AtbTilingCheck()
+{
+    numHeads_ = *context_->numHeads;
+    numKvHeads_ = *context_->kvHeadNums == 0 ? numHeads_ : *context_->kvHeadNums;
+    blockSize_ = *context_->blockSize;
+
+    inputQType_ = context_->query.desc->GetDataType();
+    inputKvType_ = context_->key.desc->GetDataType();
+    outputType_ = context_->attenOut.desc->GetDataType();
+    batchSize_ = pageAttentionFlag_ ? context_->blockTable.tensor->GetStorageShape().GetDim(0):
+                                      context_->actualSeqLengths.tensor->GetShapeSize();
+    headDim_ = context_->query.shape->GetStorageShape().GetDim(1) * BLOCK_SIZE / numHeads_;
+    std::string layout(context_->layOut);
+    if (layout == "BSH" || layout == "BSND") {
+        inputLayout_ = IfaLayout::BSH_BSND;
+    } else if (layout == "BNSD") {
+        inputLayout_ = IfaLayout::BNSD;
+    } else {
+        return ge::GRAPH_FAILED;
+    }
+    OPS_ERR_IF(context_->attenMask.tensor != nullptr,
+            OPS_REPORT_VECTOR_INNER_ERR(context_->opName, "increFlashAttention gqa mode not support mask tensor, please use pseShift tensor for input"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(context_->deqScale1.tensor != nullptr,
+            OPS_REPORT_VECTOR_INNER_ERR(context_->opName, "increFlashAttention gqa mode not support deqScale1"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(context_->quantScale1.tensor != nullptr,
+            OPS_REPORT_VECTOR_INNER_ERR(context_->opName, "increFlashAttention gqa mode not support quantScale1"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(context_->deqScale2.tensor != nullptr,
+            OPS_REPORT_VECTOR_INNER_ERR(context_->opName, "increFlashAttention gqa mode not support deqScale2"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(context_->quantScale2.tensor != nullptr,
+            OPS_REPORT_VECTOR_INNER_ERR(context_->opName, "increFlashAttention gqa mode not support quantScale2"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(context_->quantOffset2.tensor != nullptr,
+            OPS_REPORT_VECTOR_INNER_ERR(context_->opName, "increFlashAttention gqa mode not support quantOffset2"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(context_->antiquantScale.tensor != nullptr,
+            OPS_REPORT_VECTOR_INNER_ERR(context_->opName, "increFlashAttention gqa mode not support antiquantScale"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(context_->kvPaddingSize.tensor != nullptr,
+            OPS_REPORT_VECTOR_INNER_ERR(context_->opName, "increFlashAttention gqa mode not support kvPaddingSize"), return ge::GRAPH_FAILED);
+    if (CheckInputFormatAndLimits() != ge::SUCCESS) {
+        return ge::GRAPH_FAILED;
+    }
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus IFATiling::AtbParamGet()
+{
+    scaleValue_ = *context_->scaleValue;
+    qTokens_ = context_->query.shape->GetStorageShape().GetDim(DIM_NUM_TWO);
+    if (pageAttentionFlag_) {
+        maxBlockNumPerBatch_ = context_->blockTable.tensor->GetStorageShape().GetDim(1);
+        totalBlockNum_ = context_->kCache[0]->GetStorageShape().GetDim(0);
+        sMax_ = maxBlockNumPerBatch_ * blockSize_;
+        const uint32_t headUBSize = 128;
+        headSplit_ = std::max(1u, headUBSize / ((blockSize_ + BLOCK_SIZE * 4 - 1) / BLOCK_SIZE * 4));
+    }
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus IFATiling::AtbParamSet()
+{
+    tilingDataBase_->set_batchSize(batchSize_);
+    tilingDataBase_->set_headSize(headDim_);
+    tilingDataBase_->set_qHeadNum(numHeads_);
+    tilingDataBase_->set_kvHeadNum(numKvHeads_);
+    tilingDataBase_->set_totalBlockNum(totalBlockNum_);
+    tilingDataBase_->set_scaleValue(scaleValue_);
+    tilingDataCore_->set_qTokens(qTokens_);
+    tilingDataCore_->set_isTriu(0);
+    if (attenMaskFlag_) {
+        sparseMode_ = sparseMode_ == 0 ? 1 : sparseMode_;
+        attenMaskFlag_ = sparseMode_;
+    }
+    tilingDataBase_->set_attenMaskFlag(attenMaskFlag_);
+    tilingDataCore_->set_maskHeadStride(maskHeadStride_);
+    tilingDataCore_->set_maskBatchStride(maskBatchStride_);
+    if (pageAttentionFlag_) {
+        tilingDataBase_->set_blockSize(blockSize_);
+        tilingDataBase_->set_maxBlockNumPerBatch(maxBlockNumPerBatch_);
+        tilingDataCore_->set_headSplit(headSplit_);
+    }
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus IFATiling::AtbSplitBlock()
+{
+    const uint32_t taskNum = batchSize_ * numHeads_;
+    context_->blockDim = taskNum < context_->blockDim ? taskNum : context_->blockDim;
+    const uint32_t taskNumPerCore = taskNum / context_->blockDim;
+    const uint32_t tailTaskNum = taskNum % context_->blockDim;
+    uint32_t taskStart = 0;
+    uint32_t taskEnd = 0;
+    std::vector<uint32_t> startBlk(MAX_CORE_NUM, 0U);
+    std::vector<uint32_t> endBlk(MAX_CORE_NUM, 0U);
+    std::vector<uint32_t> startBatch(MAX_CORE_NUM, 0U);
+    std::vector<uint32_t> endBatch(MAX_CORE_NUM, 0U);
+    for (uint32_t blockIdx = 0; blockIdx < context_->blockDim; blockIdx++) {
+        taskStart = taskEnd;
+        taskEnd = blockIdx < tailTaskNum ? taskEnd + taskNumPerCore + 1 : taskEnd + taskNumPerCore;
+        startBlk[blockIdx] = taskStart;
+        endBlk[blockIdx] = taskEnd;
+        startBatch[blockIdx] = static_cast<uint32_t>(taskStart / numHeads_);
+        endBatch[blockIdx] = static_cast<uint32_t>((taskEnd - 1) / numHeads_);
+    }
+    tilingDataCore_->set_startBlk(startBlk.data());
+    tilingDataCore_->set_endBlk(endBlk.data());
+    tilingDataCore_->set_startBatch(startBatch.data());
+    tilingDataCore_->set_endBatch(endBatch.data());
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus IFATiling::AtbTilingProcess()
+{
+    pageAttentionFlag_ = context_->blockTable.tensor != nullptr;
+    if (pageAttentionFlag_) {
+        this->tilingDataBase_ = &ifaTilingAtbData.tilingBase;
+        this->tilingDataCore_ = &ifaTilingAtbData.tilingPerCore;
+    }
+    
+    if (CheckBaseInputsNull() != ge::SUCCESS || AtbTilingCheck() != ge::SUCCESS || AtbParamGet() != ge::SUCCESS ||
+        AtbCheckMask() != ge::SUCCESS || AtbParamSet() != ge::SUCCESS || AtbSplitBlock() != ge::SUCCESS) {
+        return ge::GRAPH_FAILED;
+    }
+
+    workspaceSize_ = libapiSize_;
+    if (context_->workSpaces) {
+        context_->workSpaces[0] = workspaceSize_;
+    }
+    OPS_LOG_D(context_->opName, "IFA block dim:%u aivNum:%u aicNum:%u", context_->blockDim, aivNum_, aicNum_);
+    OPS_LOG_D(context_->opName, "batchSize_:%d", batchSize_);
+
+    OPS_LOG_D(context_->opName, "headDim_:%d", headDim_);
+    OPS_LOG_D(context_->opName, "numHeads_:%d", numHeads_);
+    OPS_LOG_D(context_->opName, "numKvHeads_:%d", numKvHeads_);
+    OPS_LOG_D(context_->opName, "maxBlockNumPerBatch_:%d", maxBlockNumPerBatch_);
+    OPS_LOG_D(context_->opName, "totalBlockNum_:%d", totalBlockNum_);
+    OPS_LOG_D(context_->opName, "scaleValue_:%lf", scaleValue_);
+
+    return GenTilingKey();
 }
 
 IFA_EXTERN_C ge::graphStatus TilingIncreFlashAttention(gert::TilingContext *context)

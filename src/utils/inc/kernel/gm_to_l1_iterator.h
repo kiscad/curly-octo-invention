@@ -13,9 +13,12 @@
  * \brief
  */
 
+#ifndef GM_TO_L1_ITERATOR_H
+#define GM_TO_L1_ITERATOR_H
+
 #include "iterator.h"
 
-extern constexpr uint32_t STRIDE_LIMIT = 65536;
+constexpr uint32_t STRIDE_LIMIT_H = 65536;
 
 // Partial specialization for V220, ND_in, ND_out
 template <ArchType ArchTag, typename DataType>
@@ -57,7 +60,7 @@ struct gm_to_l1<ArchTag, DataType, DataFormatT::NZ, DataFormatT::NZ> {
                         uint32_t dVal)
     {
         uint64_t srcStride = nTileCeil - nTileActual;
-        if (srcStride < STRIDE_LIMIT) {
+        if (srcStride < STRIDE_LIMIT_H) {
             AscendC::DataCopy(l1Tensor, gmTensor,
                               AscendC::DataCopyParams(dTileActual / BLOCK_SIZE, // nBurst
                                                       nTileActual,              // lenBurst
@@ -92,7 +95,7 @@ struct gm_to_l1<ArchTag, DataType, DataFormatT::ND, DataFormatT::NZ> {
                         uint32_t dTileCeil,
                         uint32_t dVal)
     {
-        if (dVal < STRIDE_LIMIT) {
+        if (dVal < STRIDE_LIMIT_H) {
             AscendC::DataCopy(l1Tensor,
                               gmTensor,
                               AscendC::Nd2NzParams(1,           // ndNum
@@ -135,7 +138,7 @@ struct gm_to_l1<ArchTag, DataType, DataFormatT::ND, DataFormatT::ZN> {
                         uint32_t dTileCeil,
                         uint32_t dVal)
     {
-        if (dVal < STRIDE_LIMIT) {
+        if (dVal < STRIDE_LIMIT_H) {
             AscendC::DataCopy(l1Tensor,
                               gmTensor,
                               AscendC::Nd2NzParams(1,           // ndNum
@@ -162,3 +165,5 @@ struct gm_to_l1<ArchTag, DataType, DataFormatT::ND, DataFormatT::ZN> {
         }
     };
 };
+
+#endif // GM_TO_L1_ITERATOR_H

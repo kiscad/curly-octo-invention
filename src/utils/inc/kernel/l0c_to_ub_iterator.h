@@ -12,6 +12,9 @@
  * \file l0c_to_ub_iterator.h
  * \brief
  */
+#ifndef L0C_TO_UB_ITERATOR_H
+#define L0C_TO_UB_ITERATOR_H
+
 #include "iterator.h"
 
 /////////////////////////////////////////////////////
@@ -65,3 +68,5 @@ struct l0c_to_ub<ArchTag, int32_t, half> {
         );
     };
 };
+
+#endif // L0C_TO_UB_ITERATOR_H

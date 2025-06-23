@@ -13,6 +13,9 @@
  * \brief
  */
 
+#ifndef L1_TO_UB_ITERATOR_H
+#define L1_TO_UB_ITERATOR_H
+
 #include "iterator.h"
 
 /////////////////////////////////////////////////////
@@ -46,3 +49,4 @@ struct ub_to_l1 {
         AscendC::DataCopy(l1Tensor, ubTensor, AscendC::DataCopyParams(nBurst, lenBurst, srcStride, dstStride));
     };
 };
+#endif // L1_TO_UB_ITERATOR_H

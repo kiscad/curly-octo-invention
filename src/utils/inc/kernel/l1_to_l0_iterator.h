@@ -13,6 +13,9 @@
  * \brief
  */
 
+#ifndef L1_TO_L0_ITERATOR_H
+#define L1_TO_L0_ITERATOR_H
+
 #include "iterator.h"
 
 /////////////////////////////////////////////////////
@@ -252,3 +255,5 @@ struct l1_to_l0_b<ArchTag, DataType, true, DataFormatT::ZN, DataFormatT::NZ> {
                                       0));                                                         // addr_cal_mode_t
     };
 };
+
+#endif // L1_TO_L0_ITERATOR_H

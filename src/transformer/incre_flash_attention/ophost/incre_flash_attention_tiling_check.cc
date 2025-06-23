@@ -184,6 +184,95 @@ ge::graphStatus IFATiling::CheckInputAntiquantFormat()
     return ge::GRAPH_SUCCESS;
 }
 
+ge::graphStatus IFATiling::ProcessCheckATBInput()
+{
+    OPS_ERR_IF((numHeads_ <= 0),
+        OPS_LOG_E(context_->opName, "headSize is invalid."),
+        return ge::GRAPH_FAILED); //headsize和headnum
+
+    OPS_ERR_IF((numKvHeads_ <= 0 || numKvHeads_ > numHeads_ || numHeads_ % numKvHeads_ != 0),
+            OPS_LOG_E(context_->opName, "kvHead is invalid."),
+            return ge::GRAPH_FAILED);
+
+    static const size_t Q_CACHE_DIM_NUM = 4;
+    static const size_t KV_CACHE_DIM_NUM = 4;
+    static const size_t BLOCK_TABLE_DIM_NUM = 2;
+    const gert::StorageShape *queryShape = context_->query.shape;
+    const gert::StorageShape *keyShape = context_->kCache[0];
+    const gert::StorageShape *valueShape = context_->vCache[0];
+
+    OPS_ERR_IF((inputQType_ != ge::DT_FLOAT16),
+        OPS_LOG_E(context_->opName, "query dtype %u invalid, should be float16", inputQType_),
+        return ge::GRAPH_FAILED);
+    OPS_ERR_IF((inputKvType_ != ge::DT_FLOAT16),
+        OPS_LOG_E(context_->opName, "key and vaule dtype %u invalid, should be float16", inputKvType_),
+        return ge::GRAPH_FAILED);
+    if (pageAttentionFlag_) {
+        auto blockTablesShape = context_->blockTable.tensor->GetStorageShape();
+        ge::DataType inputBlockTableType_ = context_->blockTable.desc->GetDataType();
+        int64_t taskNumI64 = numHeads_ * batchSize_;
+        uint32_t uint32_max = 4294967295;
+        OPS_ERR_IF((inputBlockTableType_ != ge::DT_INT32),
+                OPS_LOG_E(context_->opName, "block_table dtype dtype %u invalid, should be int32", inputKvType_),
+                return ge::GRAPH_FAILED);
+        OPS_ERR_IF((blockTablesShape.GetDimNum() != BLOCK_TABLE_DIM_NUM),
+                OPS_LOG_E(context_->opName, "blockTables dim num %lu, invalid, should be %lu",
+                blockTablesShape.GetDimNum(), BLOCK_TABLE_DIM_NUM),
+                return ge::GRAPH_FAILED);
+        OPS_ERR_IF((taskNumI64 > uint32_max || taskNumI64 < 0),
+                OPS_LOG_E(context_->opName, "param is invalid"),
+                return ge::GRAPH_FAILED);
+        OPS_ERR_IF((blockSize_ <= 0 || blockSize_ % 16 != 0),
+                OPS_LOG_E(context_->opName, "blockSize is invalid"),
+                return ge::GRAPH_FAILED);
+        OPS_ERR_IF((headDim_ * blockSize_ > 128 * 128),
+                OPS_LOG_E(context_->opName, "headDim * blockSize should no greater than 128 * 128"),
+                return ge::GRAPH_FAILED);
+    }
+    OPS_ERR_IF((context_->actualSeqLengths.tensor == nullptr),
+            OPS_LOG_E(context_->opName, "only support the length of actualSeqLength is batch in gqa mode, not nullptr"),
+            return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF((queryShape->GetStorageShape().GetDimNum() != Q_CACHE_DIM_NUM),
+            OPS_LOG_E(context_->opName,
+            "query dim num %lu, invalid, should be %lu", queryShape->GetStorageShape().GetDimNum(), Q_CACHE_DIM_NUM),
+            return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF((keyShape->GetStorageShape().GetDimNum() != KV_CACHE_DIM_NUM),
+            OPS_LOG_E(context_->opName,
+            "key dim num %lu, invalid, should be %lu", keyShape->GetStorageShape().GetDimNum(), KV_CACHE_DIM_NUM),
+            return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF((valueShape->GetStorageShape().GetDimNum() != KV_CACHE_DIM_NUM),
+            OPS_LOG_E(context_->opName,
+            "value dim num %lu, invalid, should be %lu", valueShape->GetStorageShape().GetDimNum(), KV_CACHE_DIM_NUM),
+            return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF((keyShape->GetStorageShape().GetDim(3) != 16),
+            OPS_LOG_E(context_->opName, "K_cache Shape should be in nz format"),
+            return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF((valueShape->GetStorageShape().GetDim(3) != 16),
+            OPS_LOG_E(context_->opName, "V_cache Shape should be in nz format"),
+            return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF((headDim_ > 256 || headDim_ <= 0),
+            OPS_LOG_E(context_->opName, "headdim is invalid"),
+            return ge::GRAPH_FAILED);
+
+    int32_t numTokens = queryShape->GetStorageShape().GetDim(2);
+
+    OPS_ERR_IF((numTokens <= 0 || batchSize_ <= 0 || numHeads_ <= 0),
+            OPS_LOG_E(context_->opName, "param must > 0"),
+            return ge::GRAPH_FAILED);
+
+    if (context_->pseShift.tensor != nullptr) {
+        attenMaskFlag_ = true;
+    }
+    
+    return ge::GRAPH_SUCCESS;
+}
+
 ge::graphStatus IFATiling::CheckInputFormatAndLimits()
 {
     if (CheckInputParameterFormat() != ge::GRAPH_SUCCESS ||
@@ -219,6 +308,9 @@ ge::graphStatus IFATiling::CheckInputFormatAndLimits()
     }
 
     if (socVersion_ == IfaSocVersion::SOC_ASCEND_310P) {
+		if(atbRunFlag_ ){
+            return ProcessCheckATBInput();
+        }
         std::string layOutStr = context_->layOut;
         OPS_ERR_IF(
             (((layOutStr != "BNSD") || (headDim_ > 128U)) && (numHeads_ != numKvHeads_)) || (numHeads_ / numKvHeads_ > 8), // unsupport gqa

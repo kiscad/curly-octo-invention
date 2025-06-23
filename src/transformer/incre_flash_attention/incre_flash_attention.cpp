@@ -39,6 +39,8 @@
 #endif
 #endif // FIA_ENABLE_MLA
 
+#else
+#include "unpad_paged_attention_decoder.h"
 #endif
 #endif // CCE_AICORE 310
 using namespace AscendC;
@@ -121,6 +123,16 @@ using namespace AscendC;
     const IncreFlashAttentionTilingData *__restrict tiling_data = &tiling_data_in;                                     \
     const TCubeTiling *__restrict bmm1tiling = nullptr;                                                                \
     const TCubeTiling *__restrict bmm2tiling = nullptr;
+
+#define INVOKE_IFA_NEW_GQA_OP_IMPL(templateClass, ...)                                                                 \
+    do {                                                                                                               \
+        templateClass<IFAType<__VA_ARGS__>> op;                                                                        \
+        GET_TILING_DATA_WITH_STRUCT(IncreFlashAttentionTilingAtbDataV2, tiling_data_in, tiling);                       \
+        const IncreFlashAttentionTilingAtbDataV2 *__restrict tiling_data = &tiling_data_in;                            \
+        op.Init(query, key, value, pseShift, actualSeqLengths, blocktable, attentionOut, user, tiling_data);           \
+        op.Process();                                                                                                  \
+    } while (0)
+
 
 #define COPY_TILING_DATA_MLA(tiling)                                                                                   \
     GET_TILING_DATA_WITH_STRUCT(IncreFlashAttentionTilingDataMla, tiling_data_in, tiling);                                         \
@@ -332,7 +344,8 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
     TILING_KEY_IS(11000000000300000);
     TILING_KEY_IS(11000000000200001);
     TILING_KEY_IS(11000000000300001);
-
+	TILING_KEY_IS(30000000000200000);
+	TILING_KEY_IS(30000000000200001);
     #if TILING_KEY_VAR == 11000000000100000
         INVOKE_IFA_ALL_VEC_OP_IMPL(IncreFlashAttentionAttenAllVecNew, half, half, half, half, false, true,
                                    LAYOUT::BNSD);
@@ -703,6 +716,12 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
     #elif TILING_KEY_VAR == 11000000000300001
         INVOKE_IFA_ALL_VEC_OP_IMPL(IncreFlashAttentionAttenAllVecNew, half, half, half, half, true, true,
                                    LAYOUT::BSH);
+	#elif TILING_KEY_VAR == 30000000000200000
+		INVOKE_IFA_NEW_GQA_OP_IMPL(PagedAttentionDecoderMask, half, half, half, half, true, false, LAYOUT::BNSD,
+                                    false, false, LAYOUT::BNSD, AMLAMODE::NORMAL, false, IncreFlashAttentionTilingAtbDataV2);
+	#elif TILING_KEY_VAR == 30000000000200001
+		INVOKE_IFA_NEW_GQA_OP_IMPL(PagedAttentionDecoderMask, half, half, half, half, true, false, LAYOUT::BSND,
+                                    false, false, LAYOUT::BSND, AMLAMODE::NORMAL, false, IncreFlashAttentionTilingAtbDataV2);
     #endif
 #endif
 #endif

@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2023-2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -13,8 +13,8 @@
  * \brief
  */
 
-#ifndef UNPAD_PAGED_ATTENTION_DECODER
-#define UNPAD_PAGED_ATTENTION_DECODER
+#ifndef UNPAD_PAGED_ATTENTION_DECODER_H
+#define UNPAD_PAGED_ATTENTION_DECODER_H
 
 #include "common.h"
 #include "common_func.h"
@@ -25,8 +25,17 @@
 #include "kernel_operator_list_tensor_intf.h"
 #include "kernel_tiling/kernel_tiling.h"
 #include "ifa_public_define.h"
+#include "gm_to_l1_iterator.h"
+#include "gm_to_ub_iterator.h"
+#include "l0c_to_gm_iterator.h"
+#include "l0c_to_l1_iterator.h"
+#include "l0c_to_ub_iterator.h"
+#include "l1_to_bt_iterator.h"
+#include "l1_to_fb_iterator.h"
+#include "l1_to_l0_iterator.h"
+#include "l1_to_ub_iterator.h"
 
-extern constexpr int32_t LOCAL_STORAGE_BUFFER_SIZE = 4096;
+constexpr int32_t LOCAL_STORAGE_BUFFER_SIZE = 4096;
 
 template <CalcMode DECODE_MODE = CalcMode::CALC_MODE_DEFAULT>
 class PagedAttentionDecoder {
@@ -73,12 +82,12 @@ public:
 
     __aicore__ inline void SetMask(int32_t len)
     {
-        if (len >= VECTOR_SIZE) {
+        if (len >= VECTOR_SIZE_I) {
             SetVectorMask<int8_t>((uint64_t)-1, (uint64_t)-1);
             return;
         }
-        int32_t highMask = len - MAX_LEN_64_BYTES > 0 ? len - MAX_LEN_64_BYTES : 0;
-        int32_t lowMask = len - MAX_LEN_64_BYTES >= 0 ? MAX_LEN_64_BYTES : len;
+        int32_t highMask = len - static_cast<int32_t>(MAX_LEN_64_BYTES) > 0 ? len - MAX_LEN_64_BYTES : 0;
+        int32_t lowMask = len -static_cast<int32_t>(MAX_LEN_64_BYTES) >= 0 ? MAX_LEN_64_BYTES : len;
         if (len < MAX_LEN_64_BYTES) {
             SetVectorMask<int8_t>(0x0, ((uint64_t)1 << lowMask) - 1);
             return;
@@ -88,7 +97,7 @@ public:
 
     __aicore__ inline void SetVcgMask(int32_t len)
     {
-        if (len > BLOCK_SIZE) {
+        if (len > BLOCK_SIZE_I) {
             SetVectorMask<int8_t>((uint64_t)-1, (uint64_t)-1);
             return;
         }
@@ -105,16 +114,16 @@ public:
         // (len,) -> len / 16 个 (16, 16)
         for (int32_t vaddsIdx = 0; vaddsIdx < BLOCK_TWO; ++vaddsIdx) {
             adds_v<ArchType::ASCEND_V200, half>(
-                dstTensor[vaddsIdx * BLOCK_NUM * BLOCK_SIZE],
+                dstTensor[vaddsIdx * BLOCK_NUM * BLOCK_SIZE_I],
                 srcTensor,
-                0.0, len / BLOCK_SIZE, 1, 0, BLOCK_TWO * BLOCK_NUM, 1);
+                0.0, len / BLOCK_SIZE_I, 1, 0, BLOCK_TWO * BLOCK_NUM, 1);
         }
         PIPE_BARRIER(V);
         // (16, len) -> (len, 16)
-        for (int32_t vtransIdx = 0; vtransIdx < (len / BLOCK_SIZE); ++vtransIdx) {
+        for (int32_t vtransIdx = 0; vtransIdx < (len / BLOCK_SIZE_I); ++vtransIdx) {
             tranpose_v<ArchType::ASCEND_V200, half>(
-                dstTensor[vtransIdx * CUBE_MATRIX_SIZE],
-                dstTensor[vtransIdx * CUBE_MATRIX_SIZE]);
+                dstTensor[vtransIdx * CUBE_MATRIX_SIZE_I],
+                dstTensor[vtransIdx * CUBE_MATRIX_SIZE_I]);
         }
         PIPE_BARRIER(V);
     }
@@ -134,16 +143,16 @@ public:
 
         lsUbufOffset = 0; // 初始化为两个UB_UINT8_BLOCK_SIZE的偏移量
         lpUbufOffset = 0; // 初始化为两个UB_UINT8_BLOCK_SIZE的偏移量
-        ls32UbufOffset = ls32_pre_index * UB_UINT8_BLOCK_SIZE; // 初始化为两个UB_UINT8_BLOCK_SIZE的偏移量
-        loUbufOffset = ls32_pre_index * UB_UINT8_BLOCK_SIZE; // 初始化为两个UB_UINT8_BLOCK_SIZE的偏移量
-        lmUbufOffset = lm_pre_block_index * UB_UINT8_BLOCK_SIZE; // 初始化为一个UB_UINT8_LINE_SIZE的偏移量
-        hmUbufOffset = lm_pre_block_index * UB_UINT8_BLOCK_SIZE + hm_pre_line_index * UB_UINT8_LINE_SIZE; // 初始化为一个UB_UINT8_LINE_SIZE的偏移量
-        gmUbufOffset = lm_pre_block_index * UB_UINT8_BLOCK_SIZE + gm_pre_line_index * UB_UINT8_LINE_SIZE; // 初始化为一个UB_UINT8_LINE_SIZE的偏移量
-        dmUbufOffset = lm_pre_block_index * UB_UINT8_BLOCK_SIZE + dm_pre_line_index * UB_UINT8_LINE_SIZE; // 初始化为两个UB_UINT8_LINE_SIZE的偏移量
-        llUbufOffset = lm_pre_block_index * UB_UINT8_BLOCK_SIZE + ll_pre_line_index * UB_UINT8_LINE_SIZE; // 初始化为两个UB_UINT8_LINE_SIZE的偏移量
-        glUbufOffset = lm_pre_block_index * UB_UINT8_BLOCK_SIZE + gl_pre_line_index * UB_UINT8_LINE_SIZE; // 初始化为二十五个UB_UINT8_LINE_SIZE的偏移量
-        tvUbufOffset = tv_pre_block_index * UB_UINT8_BLOCK_SIZE; // 初始化为一个UB_UINT8_LINE_SIZE的偏移量
-        goUbufOffset = go_pre_block_index * UB_UINT8_BLOCK_SIZE; 
+        ls32UbufOffset = ls32_pre_block_index * UB_UINT8_BLOCK_SIZE_I; // 初始化为两个UB_UINT8_BLOCK_SIZE的偏移量
+        loUbufOffset = ls32_pre_block_index * UB_UINT8_BLOCK_SIZE_I; // 初始化为两个UB_UINT8_BLOCK_SIZE的偏移量
+        lmUbufOffset = lm_pre_block_index * UB_UINT8_BLOCK_SIZE_I; // 初始化为一个UB_UINT8_LINE_SIZE的偏移量
+        hmUbufOffset = lm_pre_block_index * UB_UINT8_BLOCK_SIZE_I + hm_pre_line_index * UB_UINT8_LINE_SIZE_I; // 初始化为一个UB_UINT8_LINE_SIZE的偏移量
+        gmUbufOffset = lm_pre_block_index * UB_UINT8_BLOCK_SIZE_I + gm_pre_line_index * UB_UINT8_LINE_SIZE_I; // 初始化为一个UB_UINT8_LINE_SIZE的偏移量
+        dmUbufOffset = lm_pre_block_index * UB_UINT8_BLOCK_SIZE_I + dm_pre_line_index * UB_UINT8_LINE_SIZE_I; // 初始化为两个UB_UINT8_LINE_SIZE的偏移量
+        llUbufOffset = lm_pre_block_index * UB_UINT8_BLOCK_SIZE_I + ll_pre_line_index * UB_UINT8_LINE_SIZE_I; // 初始化为两个UB_UINT8_LINE_SIZE的偏移量
+        glUbufOffset = lm_pre_block_index * UB_UINT8_BLOCK_SIZE_I + gl_pre_line_index * UB_UINT8_LINE_SIZE_I; // 初始化为二十五个UB_UINT8_LINE_SIZE的偏移量
+        tvUbufOffset = tv_pre_block_index * UB_UINT8_BLOCK_SIZE_I; // 初始化为一个UB_UINT8_LINE_SIZE的偏移量
+        goUbufOffset = go_pre_block_index * UB_UINT8_BLOCK_SIZE_I; 
     }
 
     __aicore__ inline void InitOffsetDefault()
@@ -168,14 +177,14 @@ public:
         ls32UbufOffset = ls_dec_block_index * DEC_UB_UINT8_BLOCK_SIZE; // 初始化为四个DEC_UB_UINT8_BLOCK_SIZE的偏移量
         maskUbufOffset = mask_dec_block_index * DEC_UB_UINT8_BLOCK_SIZE; // 初始化为两个DEC_UB_UINT8_BLOCK_SIZE的偏移量
         loUbufOffset = lo_dec_block_index * DEC_UB_UINT8_BLOCK_SIZE; 
-        lmUbufOffset = lm_block_index * UB_UINT8_BLOCK_SIZE; // 初始化为一个UB_UINT8_LINE_SIZE的偏移量
-        hmUbufOffset = lm_block_index * UB_UINT8_BLOCK_SIZE + hm_line_index * UB_UINT8_LINE_SIZE; // 初始化为一个UB_UINT8_LINE_SIZE的偏移量
-        dmUbufOffset = lm_block_index * UB_UINT8_BLOCK_SIZE + dm_line_index * UB_UINT8_LINE_SIZE; // 初始化为两个UB_UINT8_LINE_SIZE的偏移量
-        llUbufOffset = lm_block_index * UB_UINT8_BLOCK_SIZE + ll_line_index * UB_UINT8_LINE_SIZE; // 初始化为两个UB_UINT8_LINE_SIZE的偏移量
-        gmUbufOffset = lm_block_index * UB_UINT8_BLOCK_SIZE + gm_line_index * UB_UINT8_LINE_SIZE; // 初始化为二十六个UB_UINT8_LINE_SIZE的偏移量
-        tvUbufOffset = tv_block_index * UB_UINT8_BLOCK_SIZE; // 初始化为十六个UB_UINT8_LINE_SIZE的偏移量
-        glUbufOffset = tv_block_index * UB_UINT8_BLOCK_SIZE + gl_line_index * UB_UINT8_LINE_SIZE; // 初始化为十六个UB_UINT8_LINE_SIZE的偏移量
-        goUbufOffset = go_block_index * UB_UINT8_BLOCK_SIZE;
+        lmUbufOffset = lm_block_index * UB_UINT8_BLOCK_SIZE_I; // 初始化为一个UB_UINT8_LINE_SIZE的偏移量
+        hmUbufOffset = lm_block_index * UB_UINT8_BLOCK_SIZE_I + hm_line_index * UB_UINT8_LINE_SIZE_I; // 初始化为一个UB_UINT8_LINE_SIZE的偏移量
+        dmUbufOffset = lm_block_index * UB_UINT8_BLOCK_SIZE_I + dm_line_index * UB_UINT8_LINE_SIZE_I; // 初始化为两个UB_UINT8_LINE_SIZE的偏移量
+        llUbufOffset = lm_block_index * UB_UINT8_BLOCK_SIZE_I + ll_line_index * UB_UINT8_LINE_SIZE_I; // 初始化为两个UB_UINT8_LINE_SIZE的偏移量
+        gmUbufOffset = lm_block_index * UB_UINT8_BLOCK_SIZE_I + gm_line_index * UB_UINT8_LINE_SIZE_I; // 初始化为二十六个UB_UINT8_LINE_SIZE的偏移量
+        tvUbufOffset = tv_block_index * UB_UINT8_BLOCK_SIZE_I; // 初始化为十六个UB_UINT8_LINE_SIZE的偏移量
+        glUbufOffset = tv_block_index * UB_UINT8_BLOCK_SIZE_I + gl_line_index * UB_UINT8_LINE_SIZE_I; // 初始化为十六个UB_UINT8_LINE_SIZE的偏移量
+        goUbufOffset = go_block_index * UB_UINT8_BLOCK_SIZE_I;
     }
 
     __aicore__ inline void Init(uint64_t srcqOffsetReal, uint64_t srckOffsetReal, uint64_t srcvOffsetReal,
@@ -218,9 +227,9 @@ private:
     AsdopsBuffer<ArchType::ASCEND_V200> buf;
 
     uint32_t l1qBufAddrOffset = 0;
-    uint32_t l1kBufAddrOffset = 2 * UB_UINT8_BLOCK_SIZE;
+    uint32_t l1kBufAddrOffset = 2 * UB_UINT8_BLOCK_SIZE_I;
     uint32_t l1pBufAddrOffset = 2 * L1_UINT8_BLOCK_SIZE;
-    uint32_t l1vBufAddrOffset = 2 * L1_UINT8_BLOCK_SIZE + 2 * UB_UINT8_BLOCK_SIZE;
+    uint32_t l1vBufAddrOffset = 2 * L1_UINT8_BLOCK_SIZE + 2 * UB_UINT8_BLOCK_SIZE_I;
     uint32_t l1maskBufAddrOffset = 4 * L1_UINT8_BLOCK_SIZE;
 
     uint32_t l0aBufOffset = 0;
@@ -268,7 +277,7 @@ private:
 
     half tor = 1.0;
     uint32_t ntokensQ = 0;
-    uint32_t blockSize = VECTOR_SIZE;
+    uint32_t blockSize = VECTOR_SIZE_I;
 
     uint64_t srcqOffset = 0;
     uint64_t srckOffset = 0;
@@ -315,20 +324,20 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
         l1pBufAddrTensor.ReinterpretCast<uint8_t>()[PongFlag * 4 * L1_UINT8_BLOCK_SIZE].ReinterpretCast<half>();
 
     uint32_t oSize = fm * fk;
-    uint32_t mAlignFloat = (fm + FLOAT_VECTOR_SIZE - 1) / FLOAT_VECTOR_SIZE;
-    uint32_t kAlignFloat = (fk + FLOAT_VECTOR_SIZE - 1) / FLOAT_VECTOR_SIZE;
-    uint32_t n0AlignFloat = (fn + FLOAT_VECTOR_SIZE - 1) / FLOAT_VECTOR_SIZE;
-    uint32_t n1AlignFloat = (bn + FLOAT_VECTOR_SIZE - 1) / FLOAT_VECTOR_SIZE;
-    uint32_t mAlignVector = (fm + VECTOR_SIZE - 1) / VECTOR_SIZE;
-    uint32_t kAlignVector = (fk + VECTOR_SIZE - 1) / VECTOR_SIZE;
-    uint32_t n0AlignVector = (fn + VECTOR_SIZE - 1) / VECTOR_SIZE;
-    uint32_t n1AlignVector = (bn + VECTOR_SIZE - 1) / VECTOR_SIZE;
+    uint32_t mAlignFloat = (fm + FLOAT_VECTOR_SIZE_I - 1) / FLOAT_VECTOR_SIZE_I;
+    uint32_t kAlignFloat = (fk + FLOAT_VECTOR_SIZE_I - 1) / FLOAT_VECTOR_SIZE_I;
+    uint32_t n0AlignFloat = (fn + FLOAT_VECTOR_SIZE_I - 1) / FLOAT_VECTOR_SIZE_I;
+    uint32_t n1AlignFloat = (bn + FLOAT_VECTOR_SIZE_I - 1) / FLOAT_VECTOR_SIZE_I;
+    uint32_t mAlignVector = (fm + VECTOR_SIZE_I - 1) / VECTOR_SIZE_I;
+    uint32_t kAlignVector = (fk + VECTOR_SIZE_I - 1) / VECTOR_SIZE_I;
+    uint32_t n0AlignVector = (fn + VECTOR_SIZE_I - 1) / VECTOR_SIZE_I;
+    uint32_t n1AlignVector = (bn + VECTOR_SIZE_I - 1) / VECTOR_SIZE_I;
     uint32_t initGgDm = (initG == 1) ? 1 : 0;
     uint32_t initGgO = (initG == 1) ? 1 : 0;
     uint32_t initKVG = (initG && initKV) ? 1 : 0; // synchronization for head loop start
     uint32_t initGgMask = (initG == 1) ? 1 : 0;
-    uint32_t qOffset = headOffset * FLOAT_VECTOR_SIZE * kAlignFloat;
-    uint32_t gmUOffset = headOffset * BLOCK_SIZE;
+    uint32_t qOffset = headOffset * FLOAT_VECTOR_SIZE_I * kAlignFloat;
+    uint32_t gmUOffset = headOffset * BLOCK_SIZE_I;
     uint32_t glUOffset = gmUOffset;
     uint32_t goUOffset = qOffset;
 
@@ -355,7 +364,7 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
     if (maskType != 0) {
         WAIT_FLAG(MTE1, MTE2, PingFlag + 2);
         gm_to_l1<ArchType::ASCEND_V200, half, DataFormatT::NZ, DataFormatT::NZ>(
-            l1maskBufAddr_tensor[PingFlag * L0AB_HALF_BUF_SIZE],
+            l1maskBufAddr_tensor[PingFlag * L0AB_HALF_BUF_SIZE_I],
             gmSrcMTensor[srcmOffset],
             1, maskStride, 1, fn, fn, fn);
         SET_FLAG(MTE2, MTE1, PingFlag + 2);
@@ -363,14 +372,14 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
         WAIT_FLAG(V, MTE1, PingFlag);
         l1_to_ub<ArchType::ASCEND_V200, half>(
             maskUbufTensor[PingFlag * LOCAL_STORAGE_BUFFER_SIZE],
-            l1maskBufAddr_tensor[PingFlag * L0AB_HALF_BUF_SIZE],
-            1, fn / BLOCK_SIZE, 0, 0);
+            l1maskBufAddr_tensor[PingFlag * L0AB_HALF_BUF_SIZE_I],
+            1, fn / BLOCK_SIZE_I, 0, 0);
         SET_FLAG(MTE1, V, PingFlag);
         SET_FLAG(MTE1, MTE2, PingFlag + 2);
         if (n1Actual != 0) {
             WAIT_FLAG(MTE1, MTE2, PongFlag + 2);
             gm_to_l1<ArchType::ASCEND_V200, half, DataFormatT::NZ, DataFormatT::NZ>(
-                l1maskBufAddr_tensor[PongFlag * L0AB_HALF_BUF_SIZE],
+                l1maskBufAddr_tensor[PongFlag * L0AB_HALF_BUF_SIZE_I],
                 gmSrcMTensor[srcmOffset + maskStride * blockSize],
                 1, maskStride, 1, bn, bn, bn);
             SET_FLAG(MTE2, MTE1, PongFlag + 2);
@@ -378,8 +387,8 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
             WAIT_FLAG(V, MTE1, PongFlag);
             l1_to_ub<ArchType::ASCEND_V200, half>(
                 maskUbufTensor[PongFlag * LOCAL_STORAGE_BUFFER_SIZE],
-                l1maskBufAddr_tensor[PongFlag * L0AB_HALF_BUF_SIZE],
-                1, bn / BLOCK_SIZE, 0, 0);
+                l1maskBufAddr_tensor[PongFlag * L0AB_HALF_BUF_SIZE_I],
+                1, bn / BLOCK_SIZE_I, 0, 0);
             SET_FLAG(MTE1, V, PongFlag);
             SET_FLAG(MTE1, MTE2, PongFlag + 2);
         }
@@ -390,7 +399,7 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
         WAIT_FLAG(MTE2, MTE1, PingFlag);
     }
     l1_to_l0_a<ArchType::ASCEND_V200, half, false, DataFormatT::VECTOR, DataFormatT::VECTOR>(
-        l0aBufTensor[PingFlag * L0AB_HALF_BUF_SIZE],
+        l0aBufTensor[PingFlag * L0AB_HALF_BUF_SIZE_I],
         l1qBufAddrTensor[qOffset].ReinterpretCast<half>(),
         0, 1, 0, 1, 0, 0);
     SET_FLAG(MTE1, M, PingFlag);
@@ -409,9 +418,9 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
     WAIT_FLAG(MTE2, MTE1, PingFlag);
     WAIT_FLAG(M, MTE1, PingFlag + 2);
     l1_to_l0_b<ArchType::ASCEND_V200, half, false, DataFormatT::VECTOR, DataFormatT::VECTOR>(
-        l0bBufTensor[PingFlag * L0AB_HALF_BUF_SIZE],
+        l0bBufTensor[PingFlag * L0AB_HALF_BUF_SIZE_I],
         l1kPingBufTensor,
-        0, fk * fn / CUBE_MATRIX_SIZE, 0, 1, 0, 0);
+        0, fk * fn / CUBE_MATRIX_SIZE_I, 0, 1, 0, 0);
 #if __CCE_AICORE__ == 100
     SET_FLAG(MTE1, MTE2, PingFlag + 2);
 #else
@@ -426,7 +435,7 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
             WAIT_FLAG(MTE2, MTE1, PongFlag);
         }
         l1_to_l0_a<ArchType::ASCEND_V200, half, false, DataFormatT::VECTOR, DataFormatT::VECTOR>(
-            l0aBufTensor[PongFlag * L0AB_HALF_BUF_SIZE],
+            l0aBufTensor[PongFlag * L0AB_HALF_BUF_SIZE_I],
             l1qBufAddrTensor[qOffset],
             0, 1, 0, 1, 0, 0);
         SET_FLAG(MTE1, M, PongFlag);
@@ -445,9 +454,9 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
         WAIT_FLAG(MTE2, MTE1, PongFlag);
         WAIT_FLAG(M, MTE1, PongFlag + 2);
         l1_to_l0_b<ArchType::ASCEND_V200, half, false, DataFormatT::VECTOR, DataFormatT::VECTOR>(
-            l0bBufTensor[PongFlag * L0AB_HALF_BUF_SIZE],
+            l0bBufTensor[PongFlag * L0AB_HALF_BUF_SIZE_I],
             l1kPongBufTensor,
-            0, fk * bn / CUBE_MATRIX_SIZE, 0, 1, 0, 0);
+            0, fk * bn / CUBE_MATRIX_SIZE_I, 0, 1, 0, 0);
         SET_FLAG(MTE1, M, PongFlag + 2);
 #if __CCE_AICORE__ == 100
         SET_FLAG(MTE1, MTE2, PongFlag + 2);
@@ -477,9 +486,9 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
     WAIT_FLAG(V, M, PingFlag);
 
     mmad<ArchType::ASCEND_V200, half, half, float, false>(
-        l0cBufTensor[PingFlag * L0AB_HALF_BUF_SIZE],
-        l0aBufTensor[PingFlag * L0AB_HALF_BUF_SIZE],
-        l0bBufTensor[PingFlag * L0AB_HALF_BUF_SIZE],
+        l0cBufTensor[PingFlag * L0AB_HALF_BUF_SIZE_I],
+        l0aBufTensor[PingFlag * L0AB_HALF_BUF_SIZE_I],
+        l0bBufTensor[PingFlag * L0AB_HALF_BUF_SIZE_I],
         mActual, n0Actual, fk, 1);
     
     SET_FLAG(M, V, PingFlag);
@@ -493,15 +502,15 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
     WAIT_FLAG(M, MTE1, PingFlag + 2);
     if (fk == 16) {
         l1_to_l0_b<ArchType::ASCEND_V200, half, 1, DataFormatT::VECTOR, DataFormatT::VECTOR>(
-            l0bBufTensor[PingFlag * L0AB_HALF_BUF_SIZE],
+            l0bBufTensor[PingFlag * L0AB_HALF_BUF_SIZE_I],
             l1vPingBufTensor,
-            0, fn / BLOCK_SIZE, 0, 1, 0, 0);
+            0, fn / BLOCK_SIZE_I, 0, 1, 0, 0);
     } else {
-        for (int32_t l0bLoadIdx = 0; l0bLoadIdx < (fn / BLOCK_SIZE); ++l0bLoadIdx) {
+        for (int32_t l0bLoadIdx = 0; l0bLoadIdx < (fn / BLOCK_SIZE_I); ++l0bLoadIdx) {
             l1_to_l0_b<ArchType::ASCEND_V200, half, 1, DataFormatT::VECTOR, DataFormatT::VECTOR>(
-                l0bBufTensor[PingFlag * L0AB_HALF_BUF_SIZE + l0bLoadIdx * fk * BLOCK_SIZE],
-                l1vPingBufTensor[l0bLoadIdx * CUBE_MATRIX_SIZE],
-                0, fk / BLOCK_SIZE, 0, fn / BLOCK_SIZE, 0, 0);
+                l0bBufTensor[PingFlag * L0AB_HALF_BUF_SIZE_I + l0bLoadIdx * fk * BLOCK_SIZE_I],
+                l1vPingBufTensor[l0bLoadIdx * CUBE_MATRIX_SIZE_I],
+                0, fk / BLOCK_SIZE_I, 0, fn / BLOCK_SIZE_I, 0, 0);
         }
     }
 #if __CCE_AICORE__ == 100
@@ -534,9 +543,9 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
         WAIT_FLAG(V, M, PongFlag);
 
         mmad<ArchType::ASCEND_V200, half, half, float, false>(
-            l0cBufTensor[PongFlag * L0AB_HALF_BUF_SIZE],
-            l0aBufTensor[PongFlag * L0AB_HALF_BUF_SIZE],
-            l0bBufTensor[PongFlag * L0AB_HALF_BUF_SIZE],
+            l0cBufTensor[PongFlag * L0AB_HALF_BUF_SIZE_I],
+            l0aBufTensor[PongFlag * L0AB_HALF_BUF_SIZE_I],
+            l0bBufTensor[PongFlag * L0AB_HALF_BUF_SIZE_I],
             mActual, n1Actual, fk, 1);
         
         SET_FLAG(M, V, PongFlag);
@@ -550,15 +559,15 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
         WAIT_FLAG(M, MTE1, PongFlag + 2);
         if (fk == 16) {
             l1_to_l0_b<ArchType::ASCEND_V200, half, true, DataFormatT::VECTOR, DataFormatT::VECTOR>(
-                l0bBufTensor[PongFlag * L0AB_HALF_BUF_SIZE],
+                l0bBufTensor[PongFlag * L0AB_HALF_BUF_SIZE_I],
                 l1vPongBufTensor,
-                0, bn / BLOCK_SIZE, 0, 1, 0, 0);
+                0, bn / BLOCK_SIZE_I, 0, 1, 0, 0);
         } else {
-            for (int32_t l0bLoadIdx = 0; l0bLoadIdx < (bn / BLOCK_SIZE); ++l0bLoadIdx) { // Nz -> nZ
+            for (int32_t l0bLoadIdx = 0; l0bLoadIdx < (bn / BLOCK_SIZE_I); ++l0bLoadIdx) { // Nz -> nZ
                 l1_to_l0_b<ArchType::ASCEND_V200, half, true, DataFormatT::VECTOR, DataFormatT::VECTOR>(
-                    l0bBufTensor[PongFlag * L0AB_HALF_BUF_SIZE + l0bLoadIdx * fk * BLOCK_SIZE],
-                    l1vPongBufTensor[l0bLoadIdx * CUBE_MATRIX_SIZE],
-                    0, fk / BLOCK_SIZE, 0, bn / BLOCK_SIZE, 0, 0);
+                    l0bBufTensor[PongFlag * L0AB_HALF_BUF_SIZE_I + l0bLoadIdx * fk * BLOCK_SIZE_I],
+                    l1vPongBufTensor[l0bLoadIdx * CUBE_MATRIX_SIZE_I],
+                    0, fk / BLOCK_SIZE_I, 0, bn / BLOCK_SIZE_I, 0, 0);
             }
         }
 #if __CCE_AICORE__ == 100
@@ -573,8 +582,8 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
     WAIT_FLAG(M, V, PingFlag);
     l0c_to_ub<ArchType::ASCEND_V200, float, half>(
         lsUbufTensor[PingFlag * LOCAL_STORAGE_BUFFER_SIZE],
-        l0cBufTensor[PingFlag * L0AB_HALF_BUF_SIZE],
-        1, pSize / CUBE_MATRIX_SIZE, 0, 0);
+        l0cBufTensor[PingFlag * L0AB_HALF_BUF_SIZE_I],
+        1, pSize / CUBE_MATRIX_SIZE_I, 0, 0);
     PIPE_BARRIER(V);
     SET_FLAG(V, M, PingFlag);
     muls_v<ArchType::ASCEND_V200, half>(
@@ -588,14 +597,14 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
         add_v<ArchType::ASCEND_V200, half>(lsUbufTensor[PingFlag * LOCAL_STORAGE_BUFFER_SIZE],
                                            lsUbufTensor[PingFlag * LOCAL_STORAGE_BUFFER_SIZE],
                                            maskUbufTensor[PingFlag * LOCAL_STORAGE_BUFFER_SIZE],
-                                           n0Actual / VECTOR_SIZE, 
+                                           n0Actual / VECTOR_SIZE_I, 
                                            1, 1, 1, 8, 8, 8);
         PIPE_BARRIER(V);
-        if (n0Actual % VECTOR_SIZE != 0) {
-            SetMask(n0Actual % VECTOR_SIZE);
-            add_v<ArchType::ASCEND_V200, half>(lsUbufTensor[PingFlag * LOCAL_STORAGE_BUFFER_SIZE + (n0Actual / VECTOR_SIZE) * VECTOR_SIZE],
-                                               lsUbufTensor[PingFlag * LOCAL_STORAGE_BUFFER_SIZE + (n0Actual / VECTOR_SIZE) * VECTOR_SIZE],
-                                               maskUbufTensor[PingFlag * LOCAL_STORAGE_BUFFER_SIZE + (n0Actual / VECTOR_SIZE) * VECTOR_SIZE],
+        if (n0Actual % VECTOR_SIZE_I != 0) {
+            SetMask(n0Actual % VECTOR_SIZE_I);
+            add_v<ArchType::ASCEND_V200, half>(lsUbufTensor[PingFlag * LOCAL_STORAGE_BUFFER_SIZE + (n0Actual / VECTOR_SIZE_I) * VECTOR_SIZE_I],
+                                               lsUbufTensor[PingFlag * LOCAL_STORAGE_BUFFER_SIZE + (n0Actual / VECTOR_SIZE_I) * VECTOR_SIZE_I],
+                                               maskUbufTensor[PingFlag * LOCAL_STORAGE_BUFFER_SIZE + (n0Actual / VECTOR_SIZE_I) * VECTOR_SIZE_I],
                                                1, 1, 1, 1, 8, 8, 8);
             PIPE_BARRIER(V);
             SetVectorMask<int8_t>(0xffffffffffffffff, 0xffffffffffffffff);
@@ -603,9 +612,9 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
         SET_FLAG(V, MTE1, PingFlag);
     }
 
-    if (n0Actual <= VECTOR_SIZE) {
-        if (n0Actual != VECTOR_SIZE) {
-            SetMask(n0Actual % VECTOR_SIZE);
+    if (n0Actual <= VECTOR_SIZE_I) {
+        if (n0Actual != VECTOR_SIZE_I) {
+            SetMask(n0Actual % VECTOR_SIZE_I);
         }
         cmax_v<ArchType::ASCEND_V200, half, AscendC::ReduceOrder::ORDER_ONLY_VALUE>(
             lmUbufTensor,
@@ -618,13 +627,13 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
             lsUbufTensor[PingFlag * LOCAL_STORAGE_BUFFER_SIZE],
             0, 1, 8, 8, 8);
         PIPE_BARRIER(V);
-        if (n0Actual % VECTOR_SIZE != 0) {
-            SetMask(n0Actual % VECTOR_SIZE);
+        if (n0Actual % VECTOR_SIZE_I != 0) {
+            SetMask(n0Actual % VECTOR_SIZE_I);
         }
         max_v<ArchType::ASCEND_V200, half>(
             tvUbufTensor,
             tvUbufTensor,
-            lsUbufTensor[PingFlag * LOCAL_STORAGE_BUFFER_SIZE + VECTOR_SIZE],
+            lsUbufTensor[PingFlag * LOCAL_STORAGE_BUFFER_SIZE + VECTOR_SIZE_I],
             1, 1, 1, 1, 8, 8, 8);
         PIPE_BARRIER(V);
         SetVectorMask<int8_t>(0xffffffffffffffff, 0xffffffffffffffff);
@@ -645,7 +654,7 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
             1, 1, 1, 1, 8, 8, 8);
         PIPE_BARRIER(V);
         sub_v<ArchType::ASCEND_V200, half>(
-            dmUbufTensor[PingFlag * UB_HALF_LINE_SIZE],
+            dmUbufTensor[PingFlag * UB_HALF_LINE_SIZE_I],
             gmUbufTensor[gmUOffset],
             hmUbufTensor,
             1, 1, 1, 1, 8, 8, 8);
@@ -689,12 +698,12 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
     SET_FLAG(V, MTE3, PingFlag);
     SetMaskNorm();
 
-    if (n0Actual < FLOAT_VECTOR_SIZE) {
-        if (n0Actual != FLOAT_VECTOR_SIZE) {
+    if (n0Actual < FLOAT_VECTOR_SIZE_I) {
+        if (n0Actual != FLOAT_VECTOR_SIZE_I) {
             SetVectorMask<int8_t>(0x0, ((long)1 << n0Actual) - 1);
         }
         cadd_v<ArchType::ASCEND_V200, float>(
-            llUbufTensor[PingFlag * UB_FLOAT_LINE_SIZE],
+            llUbufTensor[PingFlag * UB_FLOAT_LINE_SIZE_I],
             ls32UbufTensor[PingFlag * LOCAL_STORAGE_BUFFER_SIZE],
             1,
             1,
@@ -702,26 +711,26 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
             2);
         SetVectorMask<int8_t>(0xffffffffffffffff, 0xffffffffffffffff);
     } else {
-        for (int64_t vcalcIdx = 1; vcalcIdx < n0Actual / FLOAT_VECTOR_SIZE; vcalcIdx++) {
+        for (int64_t vcalcIdx = 1; vcalcIdx < n0Actual / FLOAT_VECTOR_SIZE_I; vcalcIdx++) {
             add_v<ArchType::ASCEND_V200, float>(
                 ls32UbufTensor[PingFlag * LOCAL_STORAGE_BUFFER_SIZE],
                 ls32UbufTensor[PingFlag * LOCAL_STORAGE_BUFFER_SIZE],
-                ls32UbufTensor[PingFlag * LOCAL_STORAGE_BUFFER_SIZE + vcalcIdx * FLOAT_VECTOR_SIZE],
+                ls32UbufTensor[PingFlag * LOCAL_STORAGE_BUFFER_SIZE + vcalcIdx * FLOAT_VECTOR_SIZE_I],
                 1, 1, 1, 1, 8, 8, 8);
             PIPE_BARRIER(V);
         }
-        if (n0Actual % FLOAT_VECTOR_SIZE != 0) {
-            SetMask(n0Actual % FLOAT_VECTOR_SIZE);
+        if (n0Actual % FLOAT_VECTOR_SIZE_I != 0) {
+            SetMask(n0Actual % FLOAT_VECTOR_SIZE_I);
             add_v<ArchType::ASCEND_V200, float>(
                 ls32UbufTensor[PingFlag * LOCAL_STORAGE_BUFFER_SIZE],
                 ls32UbufTensor[PingFlag * LOCAL_STORAGE_BUFFER_SIZE],
-                ls32UbufTensor[PingFlag * LOCAL_STORAGE_BUFFER_SIZE + (n0Actual / FLOAT_VECTOR_SIZE) * FLOAT_VECTOR_SIZE],
+                ls32UbufTensor[PingFlag * LOCAL_STORAGE_BUFFER_SIZE + (n0Actual / FLOAT_VECTOR_SIZE_I) * FLOAT_VECTOR_SIZE_I],
                 1, 1, 1, 1, 8, 8, 8);
             PIPE_BARRIER(V);
             SetVectorMask<int8_t>(0xffffffffffffffff, 0xffffffffffffffff);
         }
         cadd_v<ArchType::ASCEND_V200, float>(
-            llUbufTensor[PingFlag * UB_FLOAT_LINE_SIZE],
+            llUbufTensor[PingFlag * UB_FLOAT_LINE_SIZE_I],
             ls32UbufTensor[PingFlag * LOCAL_STORAGE_BUFFER_SIZE],
             1, 1, 1, 2);
     }
@@ -732,9 +741,9 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
     WAIT_FLAG(MTE1, MTE3, PingFlag);
     WAIT_FLAG(V, MTE3, PingFlag);
     ub_to_l1<ArchType::ASCEND_V200, half>(
-        l1pPingBufTensor[PingFlag * L0AB_HALF_BUF_SIZE],
+        l1pPingBufTensor[PingFlag * L0AB_HALF_BUF_SIZE_I],
         lpUbufTensor[PingFlag * LOCAL_STORAGE_BUFFER_SIZE],
-        1, fn / BLOCK_SIZE, 0, 0);
+        1, fn / BLOCK_SIZE_I, 0, 0);
     SET_FLAG(MTE3, V, PingFlag);
     SET_FLAG(MTE3, MTE1, PingFlag);
     // 3. ################ Softmax Ping Ends #######################
@@ -743,8 +752,8 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
         WAIT_FLAG(M, V, PongFlag);
         l0c_to_ub<ArchType::ASCEND_V200, float, half>(
             lsUbufTensor[PongFlag * LOCAL_STORAGE_BUFFER_SIZE],
-            l0cBufTensor[PongFlag * L0AB_HALF_BUF_SIZE],
-            1, pSize / CUBE_MATRIX_SIZE, 0, 0);
+            l0cBufTensor[PongFlag * L0AB_HALF_BUF_SIZE_I],
+            1, pSize / CUBE_MATRIX_SIZE_I, 0, 0);
         PIPE_BARRIER(V);
         SET_FLAG(V, M, PongFlag);
 
@@ -760,14 +769,14 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
                 lsUbufTensor[PongFlag * LOCAL_STORAGE_BUFFER_SIZE],
                 lsUbufTensor[PongFlag * LOCAL_STORAGE_BUFFER_SIZE],
                 maskUbufTensor[PongFlag * LOCAL_STORAGE_BUFFER_SIZE],
-                n1Actual / VECTOR_SIZE, 1, 1, 1, 8, 8, 8);
+                n1Actual / VECTOR_SIZE_I, 1, 1, 1, 8, 8, 8);
             PIPE_BARRIER(V);
-            if (n1Actual % VECTOR_SIZE != 0) {
-                SetMask(n1Actual % VECTOR_SIZE);
+            if (n1Actual % VECTOR_SIZE_I != 0) {
+                SetMask(n1Actual % VECTOR_SIZE_I);
                 add_v<ArchType::ASCEND_V200, half>(
-                    lsUbufTensor[PongFlag * LOCAL_STORAGE_BUFFER_SIZE + n1Actual / VECTOR_SIZE * VECTOR_SIZE],
-                    lsUbufTensor[PongFlag * LOCAL_STORAGE_BUFFER_SIZE + n1Actual / VECTOR_SIZE * VECTOR_SIZE],
-                    maskUbufTensor[PongFlag * LOCAL_STORAGE_BUFFER_SIZE + n1Actual / VECTOR_SIZE * VECTOR_SIZE],
+                    lsUbufTensor[PongFlag * LOCAL_STORAGE_BUFFER_SIZE + n1Actual / VECTOR_SIZE_I * VECTOR_SIZE_I],
+                    lsUbufTensor[PongFlag * LOCAL_STORAGE_BUFFER_SIZE + n1Actual / VECTOR_SIZE_I * VECTOR_SIZE_I],
+                    maskUbufTensor[PongFlag * LOCAL_STORAGE_BUFFER_SIZE + n1Actual / VECTOR_SIZE_I * VECTOR_SIZE_I],
                     1, 1, 1, 1, 8, 8, 8);
                 PIPE_BARRIER(V);
                 SetVectorMask<int8_t>(0xffffffffffffffff, 0xffffffffffffffff);
@@ -775,9 +784,9 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
             SET_FLAG(V, MTE1, PongFlag);
         }
 
-        if (n1Actual <= VECTOR_SIZE) {
-            if (n1Actual != VECTOR_SIZE) {
-                SetMask(n1Actual % VECTOR_SIZE);
+        if (n1Actual <= VECTOR_SIZE_I) {
+            if (n1Actual != VECTOR_SIZE_I) {
+                SetMask(n1Actual % VECTOR_SIZE_I);
             }
             cmax_v<ArchType::ASCEND_V200, half, AscendC::ReduceOrder::ORDER_ONLY_VALUE>(
                 lmUbufTensor,
@@ -790,13 +799,13 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
                 lsUbufTensor[PongFlag * LOCAL_STORAGE_BUFFER_SIZE],
                 0, 1, 8, 8, 8);
             PIPE_BARRIER(V);
-            if (n1Actual % VECTOR_SIZE != 0) {
-                SetMask(n1Actual % VECTOR_SIZE);
+            if (n1Actual % VECTOR_SIZE_I != 0) {
+                SetMask(n1Actual % VECTOR_SIZE_I);
             }
             max_v<ArchType::ASCEND_V200, half>(
                 tvUbufTensor,
                 tvUbufTensor,
-                lsUbufTensor[PongFlag * LOCAL_STORAGE_BUFFER_SIZE + VECTOR_SIZE],
+                lsUbufTensor[PongFlag * LOCAL_STORAGE_BUFFER_SIZE + VECTOR_SIZE_I],
                 1, 1, 1, 1, 8, 8, 8);
             PIPE_BARRIER(V);
             SetVectorMask<int8_t>(0xffffffffffffffff, 0xffffffffffffffff);
@@ -816,7 +825,7 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
             1, 1, 1, 1, 8, 8, 8);
         PIPE_BARRIER(V);
         sub_v<ArchType::ASCEND_V200, half>(
-            dmUbufTensor[PongFlag * UB_HALF_LINE_SIZE],
+            dmUbufTensor[PongFlag * UB_HALF_LINE_SIZE_I],
             gmUbufTensor[gmUOffset],
             hmUbufTensor,
             1, 1, 1, 1, 8, 8, 8);
@@ -852,36 +861,36 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
         SET_FLAG(V, MTE3, PongFlag);
         SetMaskNorm();
 
-        if (n1Actual < FLOAT_VECTOR_SIZE) {
-            if (n1Actual != FLOAT_VECTOR_SIZE) {
+        if (n1Actual < FLOAT_VECTOR_SIZE_I) {
+            if (n1Actual != FLOAT_VECTOR_SIZE_I) {
                 SetVectorMask<int8_t>(0x0, ((long)1 << n1Actual) - 1);
             }
             cadd_v<ArchType::ASCEND_V200, float>(
-                llUbufTensor[PongFlag * UB_FLOAT_LINE_SIZE],
+                llUbufTensor[PongFlag * UB_FLOAT_LINE_SIZE_I],
                 ls32UbufTensor[PongFlag * LOCAL_STORAGE_BUFFER_SIZE],
                 1, 1, 1, 2);
             SetVectorMask<int8_t>(0xffffffffffffffff, 0xffffffffffffffff);
         } else {
-            for (int64_t vcalcIdx = 1; vcalcIdx < n1Actual / FLOAT_VECTOR_SIZE; vcalcIdx++) {
+            for (int64_t vcalcIdx = 1; vcalcIdx < n1Actual / FLOAT_VECTOR_SIZE_I; vcalcIdx++) {
                 add_v<ArchType::ASCEND_V200, float>(
                     ls32UbufTensor[PongFlag * LOCAL_STORAGE_BUFFER_SIZE],
                     ls32UbufTensor[PongFlag * LOCAL_STORAGE_BUFFER_SIZE],
-                    ls32UbufTensor[PongFlag * LOCAL_STORAGE_BUFFER_SIZE + vcalcIdx * FLOAT_VECTOR_SIZE],
+                    ls32UbufTensor[PongFlag * LOCAL_STORAGE_BUFFER_SIZE + vcalcIdx * FLOAT_VECTOR_SIZE_I],
                     1, 1, 1, 1, 8, 8, 8);
                 PIPE_BARRIER(V);
             }
-            if (n1Actual % FLOAT_VECTOR_SIZE != 0) {
-                SetVectorMask<int8_t>(0x0, ((long)1 << (n1Actual % FLOAT_VECTOR_SIZE)) - 1);
+            if (n1Actual % FLOAT_VECTOR_SIZE_I != 0) {
+                SetVectorMask<int8_t>(0x0, ((long)1 << (n1Actual % FLOAT_VECTOR_SIZE_I)) - 1);
                 add_v<ArchType::ASCEND_V200, float>(
                     ls32UbufTensor[PongFlag * LOCAL_STORAGE_BUFFER_SIZE],
                     ls32UbufTensor[PongFlag * LOCAL_STORAGE_BUFFER_SIZE],
-                    ls32UbufTensor[PongFlag * LOCAL_STORAGE_BUFFER_SIZE + (n1Actual / FLOAT_VECTOR_SIZE) * FLOAT_VECTOR_SIZE],
+                    ls32UbufTensor[PongFlag * LOCAL_STORAGE_BUFFER_SIZE + (n1Actual / FLOAT_VECTOR_SIZE_I) * FLOAT_VECTOR_SIZE_I],
                     1, 1, 1, 1, 8, 8, 8);
                 PIPE_BARRIER(V);
                 SetVectorMask<int8_t>(0xffffffffffffffff, 0xffffffffffffffff);
             }
             cadd_v<ArchType::ASCEND_V200, float>(
-                llUbufTensor[PongFlag * UB_FLOAT_LINE_SIZE],
+                llUbufTensor[PongFlag * UB_FLOAT_LINE_SIZE_I],
                 ls32UbufTensor[PongFlag * LOCAL_STORAGE_BUFFER_SIZE],
                 1, 1, 1, 2);
         }
@@ -892,9 +901,9 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
         WAIT_FLAG(MTE1, MTE3, PongFlag);
         WAIT_FLAG(V, MTE3, PongFlag);
         ub_to_l1<ArchType::ASCEND_V200, half>(
-            l1pPongBufTensor[PongFlag * L0AB_HALF_BUF_SIZE],
+            l1pPongBufTensor[PongFlag * L0AB_HALF_BUF_SIZE_I],
             lpUbufTensor[PongFlag * LOCAL_STORAGE_BUFFER_SIZE],
-            1, bn / BLOCK_SIZE, 0, 0);
+            1, bn / BLOCK_SIZE_I, 0, 0);
         SET_FLAG(MTE3, V, PongFlag);
         SET_FLAG(MTE3, MTE1, PongFlag);
     }
@@ -903,8 +912,8 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
     WAIT_FLAG(MTE3, MTE1, PingFlag);
     WAIT_FLAG(M, MTE1, PingFlag);
     l1_to_l0_a<ArchType::ASCEND_V200, half, false, DataFormatT::VECTOR, DataFormatT::VECTOR>(
-        l0aBufTensor[PingFlag * L0AB_HALF_BUF_SIZE],
-        l1pPingBufTensor[PingFlag * L0AB_HALF_BUF_SIZE],
+        l0aBufTensor[PingFlag * L0AB_HALF_BUF_SIZE_I],
+        l1pPingBufTensor[PingFlag * L0AB_HALF_BUF_SIZE_I],
         0, 1, 0, 1, 0, 0);
     SET_FLAG(MTE1, MTE3, PingFlag);
     SET_FLAG(MTE1, M, PingFlag);
@@ -912,10 +921,10 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
     WAIT_FLAG(MTE1, M, PingFlag + 2);
     WAIT_FLAG(V, M, PingFlag);
 
-    mmad<ArchType::ASCEND_V200, __fp16, __fp16, float, false>(
-        l0cBufTensor[PingFlag * L0AB_HALF_BUF_SIZE],
-        l0aBufTensor.ReinterpretCast<__fp16>()[PingFlag * L0AB_HALF_BUF_SIZE],
-        l0bBufTensor.ReinterpretCast<__fp16>()[PingFlag * L0AB_HALF_BUF_SIZE],
+    mmad<ArchType::ASCEND_V200, half, half, float, false>(
+        l0cBufTensor[PingFlag * L0AB_HALF_BUF_SIZE_I],
+        l0aBufTensor.ReinterpretCast<half>()[PingFlag * L0AB_HALF_BUF_SIZE_I],
+        l0bBufTensor.ReinterpretCast<half>()[PingFlag * L0AB_HALF_BUF_SIZE_I],
         mActual, fk, n0Actual, 1);
     
     SET_FLAG(M, MTE1, PingFlag);
@@ -933,8 +942,8 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
         WAIT_FLAG(MTE3, MTE1, PongFlag);
         WAIT_FLAG(M, MTE1, PongFlag);
         l1_to_l0_a<ArchType::ASCEND_V200, half, false, DataFormatT::VECTOR, DataFormatT::VECTOR>(
-            l0aBufTensor[PongFlag * L0AB_HALF_BUF_SIZE],
-            l1pPongBufTensor[PongFlag * L0AB_HALF_BUF_SIZE],
+            l0aBufTensor[PongFlag * L0AB_HALF_BUF_SIZE_I],
+            l1pPongBufTensor[PongFlag * L0AB_HALF_BUF_SIZE_I],
             0, 1, 0, 1, 0, 0);
         SET_FLAG(MTE1, MTE3, PongFlag);
         SET_FLAG(MTE1, M, PongFlag);
@@ -942,10 +951,10 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
         WAIT_FLAG(MTE1, M, PongFlag + 2);
         WAIT_FLAG(V, M, PongFlag);
 
-        mmad<ArchType::ASCEND_V200, __fp16, __fp16, float, false>(
-            l0cBufTensor[PongFlag * L0AB_HALF_BUF_SIZE],
-            l0aBufTensor.ReinterpretCast<__fp16>()[PongFlag * L0AB_HALF_BUF_SIZE],
-            l0bBufTensor.ReinterpretCast<__fp16>()[PongFlag * L0AB_HALF_BUF_SIZE],
+        mmad<ArchType::ASCEND_V200, half, half, float, false>(
+            l0cBufTensor[PongFlag * L0AB_HALF_BUF_SIZE_I],
+            l0aBufTensor.ReinterpretCast<half>()[PongFlag * L0AB_HALF_BUF_SIZE_I],
+            l0bBufTensor.ReinterpretCast<half>()[PongFlag * L0AB_HALF_BUF_SIZE_I],
             mActual, fk, n1Actual, 1);
         
         SET_FLAG(M, MTE1, PongFlag);
@@ -960,22 +969,22 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
     WAIT_FLAG(M, V, PingFlag);
     l0c_to_ub<ArchType::ASCEND_V200, float, float, false>(
         loUbufTensor,
-        l0cBufTensor[PingFlag * L0AB_HALF_BUF_SIZE],
-        fk / BLOCK_SIZE, 1, 0, 0);
+        l0cBufTensor[PingFlag * L0AB_HALF_BUF_SIZE_I],
+        fk / BLOCK_SIZE_I, 1, 0, 0);
     PIPE_BARRIER(V);
     // 8. ################ Update Pong Starts #######################
     if (n1Actual != 0) {
         WAIT_FLAG(M, V, PongFlag);
         l0c_to_ub<ArchType::ASCEND_V200, float, float, false>(
             loUbufTensor[PongFlag * LOCAL_STORAGE_BUFFER_SIZE],
-            l0cBufTensor[PongFlag * L0AB_HALF_BUF_SIZE],
-            fk / BLOCK_SIZE, 1, 0, 0);
+            l0cBufTensor[PongFlag * L0AB_HALF_BUF_SIZE_I],
+            fk / BLOCK_SIZE_I, 1, 0, 0);
         PIPE_BARRIER(V);
     }
     if (initGgO == 0) {
         conv_v<ArchType::ASCEND_V200, half, float>(
             tvUbufTensor.ReinterpretCast<float>(),
-            dmUbufTensor[PingFlag * UB_HALF_LINE_SIZE],
+            dmUbufTensor[PingFlag * UB_HALF_LINE_SIZE_I],
             mAlignFloat, 1, 1, uint16_t(8), uint16_t(4));
         PIPE_BARRIER(V);
         exp_v<ArchType::ASCEND_V200, float>(
@@ -993,14 +1002,14 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
         add_v<ArchType::ASCEND_V200, float>(
             glUbufTensor[glUOffset],
             glUbufTensor[glUOffset],
-            llUbufTensor[PingFlag * UB_FLOAT_LINE_SIZE],
+            llUbufTensor[PingFlag * UB_FLOAT_LINE_SIZE_I],
             mAlignFloat, 1, 1, 1, 8, 8, 8);
         PIPE_BARRIER(V);
         SetVectorMask<int8_t>(0xffffffffffffffff, 0xffffffffffffffff);
-        ExpandToBlockHalf(tvUbufTensor, dmUbufTensor[PingFlag * UB_HALF_LINE_SIZE], fm);
+        ExpandToBlockHalf(tvUbufTensor, dmUbufTensor[PingFlag * UB_HALF_LINE_SIZE_I], fm);
 
         adds_v<ArchType::ASCEND_V200, half>(
-            tvUbufTensor[BLOCK_SIZE],
+            tvUbufTensor[BLOCK_SIZE_I],
             tvUbufTensor,
             0.0, kAlignFloat, 1, 0, 8, 0);
         PIPE_BARRIER(V);
@@ -1033,7 +1042,7 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
     } else {
         ub_to_ub<ArchType::ASCEND_V200, float>(
             glUbufTensor[glUOffset],
-            llUbufTensor[PingFlag * UB_FLOAT_LINE_SIZE],
+            llUbufTensor[PingFlag * UB_FLOAT_LINE_SIZE_I],
             0, 1, 1, 0, 0);
         PIPE_BARRIER(V);
         if (vmPingPongFlag == 1) {
@@ -1053,7 +1062,7 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
     if (n1Actual != 0) {
         conv_v<ArchType::ASCEND_V200, half, float>(
             tvUbufTensor.ReinterpretCast<float>(),
-            dmUbufTensor[PongFlag * UB_HALF_LINE_SIZE],
+            dmUbufTensor[PongFlag * UB_HALF_LINE_SIZE_I],
             mAlignFloat, 1, 1, uint16_t(8), uint16_t(4));
         PIPE_BARRIER(V);
         exp_v<ArchType::ASCEND_V200, float>(
@@ -1071,14 +1080,14 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
         add_v<ArchType::ASCEND_V200, float>(
             glUbufTensor[glUOffset],
             glUbufTensor[glUOffset],
-            llUbufTensor[PongFlag * UB_FLOAT_LINE_SIZE],
+            llUbufTensor[PongFlag * UB_FLOAT_LINE_SIZE_I],
             mAlignFloat, 1, 1, 1, 8, 8, 8);
         PIPE_BARRIER(V);
         SetVectorMask<int8_t>(0xffffffffffffffff, 0xffffffffffffffff);
-        ExpandToBlockHalf(tvUbufTensor, dmUbufTensor[PongFlag * UB_HALF_LINE_SIZE], fm);
+        ExpandToBlockHalf(tvUbufTensor, dmUbufTensor[PongFlag * UB_HALF_LINE_SIZE_I], fm);
 
         adds_v<ArchType::ASCEND_V200, half>(
-            tvUbufTensor[BLOCK_SIZE],
+            tvUbufTensor[BLOCK_SIZE_I],
             tvUbufTensor,
             0.0, kAlignFloat, 1, 0, 8, 0);
         PIPE_BARRIER(V);
@@ -1132,10 +1141,10 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
         ExpandToBlockHalf(tvUbufTensor, glUbufTensor[glUOffset].ReinterpretCast<half>(), fm);
 
         SetVectorMask<int8_t>(0x0, ((long)1 << (16)) - 1);
-        for (int32_t vdivIdx = 0; vdivIdx < (fk / BLOCK_SIZE); ++vdivIdx) { // Oi / li
+        for (int32_t vdivIdx = 0; vdivIdx < (fk / BLOCK_SIZE_I); ++vdivIdx) { // Oi / li
             div_v<ArchType::ASCEND_V200, half>(
-                goUbufTensor[goUOffset].ReinterpretCast<half>()[vdivIdx * BLOCK_SIZE],
-                goUbufTensor[goUOffset].ReinterpretCast<half>()[vdivIdx * BLOCK_SIZE],
+                goUbufTensor[goUOffset].ReinterpretCast<half>()[vdivIdx * BLOCK_SIZE_I],
+                goUbufTensor[goUOffset].ReinterpretCast<half>()[vdivIdx * BLOCK_SIZE_I],
                 tvUbufTensor,
                 1, 1, 1, 1, 8, 8, 8);
             PIPE_BARRIER(V);
@@ -1147,7 +1156,7 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
         ub_to_gm<ArchType::ASCEND_V200, half>(
             gmDstOTensor[(int64_t)dstoOffset],
             goUbufTensor[goUOffset].ReinterpretCast<half>(),
-            0, fk / BLOCK_SIZE, mActual, 0, ntokensQ - mActual);
+            0, fk / BLOCK_SIZE_I, mActual, 0, ntokensQ - mActual);
 
         if (vmPingPongFlag == 0) {
             SET_FLAG(MTE3, V, EVENT_ID2);
@@ -1156,7 +1165,8 @@ __aicore__ inline void PagedAttentionDecoder<CalcMode::CALC_MODE_DEFAULT>::Decod
     }
 }
 
-template <typename IFAT> class PagedAttentionDecoderMask {
+template <typename IFAT>
+class PagedAttentionDecoderMask {
 public:
     __aicore__ inline PagedAttentionDecoderMask(){};
     __aicore__ inline void Init(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value,
@@ -1291,10 +1301,14 @@ __aicore__ inline void PagedAttentionDecoderMask<IFAT>::Init(__gm__ uint8_t *que
 {
     contextLensGmTensor.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t *>(actualSeqLengths));
     blockTablesGmTensor.SetGlobalBuffer(reinterpret_cast<__gm__ int32_t *>(blockTable));
+    ListTensorDesc keyListTensorDesc((__gm__ void *)key);
+    ListTensorDesc valueListTensorDesc((__gm__ void *)value);
+    __gm__ uint8_t *key_ = (__gm__ uint8_t *)keyListTensorDesc.GetDataPtr<__gm__ uint8_t>(0);
+    __gm__ uint8_t *value_ = (__gm__ uint8_t *)valueListTensorDesc.GetDataPtr<__gm__ uint8_t>(0);
     this->tilingData = tiling;
     this->query = query;
-    this->key = key;
-    this->value = value;
+    this->key = key_;
+    this->value = value_;
     this->attenMask = attenMask;
     this->attentionOut = attentionOut;
 
@@ -1345,13 +1359,13 @@ __aicore__ inline void PagedAttentionDecoderMask<IFAT>::InitTilingData()
     maxNumBlocksPerQuery = tilingData->tilingBase.maxBlockNumPerBatch;
     tor = tilingData->tilingBase.scaleValue;
     kvHeads = tilingData->tilingBase.kvHeadNum;
-    headSplit = tilingData->tilingBase.headSplit;
+    headSplit = tilingData->tilingPerCore.headSplit;
     maskType = tilingData->tilingBase.attenMaskFlag;
-    headMaskStride = tilingData->tilingBase.maskHeadStride;
-    batchMaskStride = tilingData->tilingBase.maskBatchStride;
-    numTokensPad = Align<uint32_t>(numTokens, BLOCK_SIZE);
+    headMaskStride = tilingData->tilingPerCore.maskHeadStride;
+    batchMaskStride = tilingData->tilingPerCore.maskBatchStride;
+    numTokensPad = 1;
     groupNum = numHeads / kvHeads;
-    maskStride = BLOCK_SIZE;
+    maskStride = BLOCK_SIZE_I;
     runMode = 0;
 }
 
@@ -1367,10 +1381,10 @@ __aicore__ inline void PagedAttentionDecoderMask<IFAT>::RunDefault(uint32_t star
                                                                    PagedAttentionDecoder<CalcMode::CALC_MODE_PREFILL> &paPrefill,
                                                                    uint32_t scaleType, half tor)
 {
-    const uint32_t contextLenUbOffset = 4 * UB_UINT8_BLOCK_SIZE + 10 * UB_UINT8_LINE_SIZE;
-    const uint32_t blockTablesUbOffset = 4 * UB_UINT8_BLOCK_SIZE + 12 * UB_UINT8_LINE_SIZE;
-    const uint32_t contextLenUbLen = 2 * UB_UINT8_LINE_SIZE;
-    const uint32_t blockTablesUbLen = 20 * UB_UINT8_LINE_SIZE;
+    const uint32_t contextLenUbOffset = 4 * UB_UINT8_BLOCK_SIZE_I + 10 * UB_UINT8_LINE_SIZE_I;
+    const uint32_t blockTablesUbOffset = 4 * UB_UINT8_BLOCK_SIZE_I + 12 * UB_UINT8_LINE_SIZE_I;
+    const uint32_t contextLenUbLen = 2 * UB_UINT8_LINE_SIZE_I;
+    const uint32_t blockTablesUbLen = 20 * UB_UINT8_LINE_SIZE_I;
     __ubuf__ int64_t *contextLenUb = (__ubuf__ int64_t *)get_imm(contextLenUbOffset);
     __ubuf__ int32_t *blockTablesUb = (__ubuf__ int32_t *)get_imm(blockTablesUbOffset);
     AscendC::LocalTensor<int64_t> contextLenUbTensor;
@@ -1380,7 +1394,7 @@ __aicore__ inline void PagedAttentionDecoderMask<IFAT>::RunDefault(uint32_t star
     gm_to_ub<ArchType::ASCEND_V200, int64_t>(
         contextLenUbTensor,
         contextLensGmTensor[startBatch],
-        0, 1, Align<uint32_t>((endBatch - startBatch + 1) * 4, BUFFER_SIZE_BYTE_32B) + 1, 0, 0);
+        0, 1, Align<uint32_t>((endBatch - startBatch + 1) * 4, BUFFER_SIZE_BYTE_32B) / BUFFER_SIZE_BYTE_32B + 1, 0, 0);
     for (uint32_t taskId = startBlk; taskId < endBlk; taskId++) {
         uint32_t curBatch = taskId / numHeads;
         uint32_t headId = taskId % numHeads;
@@ -1388,7 +1402,7 @@ __aicore__ inline void PagedAttentionDecoderMask<IFAT>::RunDefault(uint32_t star
         gm_to_ub<ArchType::ASCEND_V200, int32_t>(
             blockTablesUbTensor,
             blockTablesGmTensor[curBatch * maxNumBlocksPerQuery],
-            0, 1, Align<uint32_t>(maxNumBlocksPerQuery * 4, BUFFER_SIZE_BYTE_32B) + 1, 0, 0);
+            0, 1, Align<uint32_t>(maxNumBlocksPerQuery * 4, BUFFER_SIZE_BYTE_32B) / BUFFER_SIZE_BYTE_32B + 1, 0, 0);
         SET_FLAG(MTE2, S, EVENT_ID0);
         WAIT_FLAG(MTE2, S, EVENT_ID0);
         uint32_t contextLen = (uint32_t)(*((__ubuf__ int64_t *)contextLenUb + curBatch - startBatch));
@@ -1418,7 +1432,7 @@ __aicore__ inline void PagedAttentionDecoderMask<IFAT>::RunDefault(uint32_t star
             if ((nIdx + 1) == (nLoop)) {
                 n1Actual = 0;
             }
-            uint64_t qOffset = curBatch * 16 + headId * strideQO;
+            uint64_t qOffset = curBatch * embeddingSize * numHeads + headId * strideQO;
             uint64_t maskOffset = curBatch * batchMaskStride + nIdx * blockSize * 16 + headId * headMaskStride;
             for (uint32_t headOffset = 0; headOffset < repeatLen; ++headOffset) {
                 uint32_t initKV = (headOffset == 0) ? 1 : 0; // kv move to L1 flags
@@ -1433,4 +1447,4 @@ __aicore__ inline void PagedAttentionDecoderMask<IFAT>::RunDefault(uint32_t star
         taskId += repeatLen - 1;
     }
 }
-#endif // UNPAD_PAGED_ATTENTION_DECODER
+#endif // UNPAD_PAGED_ATTENTION_DECODER_H

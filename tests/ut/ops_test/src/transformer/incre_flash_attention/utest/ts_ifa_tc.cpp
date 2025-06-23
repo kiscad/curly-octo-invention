@@ -2240,3 +2240,72 @@ TEST_F(Ts_Ifa_Ascend910_9591, case_pa_bnsd_big_batch_long_sequence)
     cs.mOpInfo.mExp.mSuccess = true;
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
+
+TEST_F(Ts_Ifa_Ascend310P3, case_atb_pa_fp16)
+{
+    IfaCase cs;
+    cs.mParam.b = 1;
+    cs.mParam.n = 48;
+    cs.mParam.s = 10;
+    cs.mParam.d = 16;
+    cs.mParam.layout = "BNSD";
+    cs.mParam.numHeads = 48;
+    cs.mParam.scaleValue = 1.0f;
+    cs.mParam.blockSize = 16;
+    cs.mParam.actualSeqLength = {1};
+    cs.mParam.blocktable = {5, 5};
+    cs.mParam.innerPrecise = 2;
+    ASSERT_TRUE(cs.Init());
+    cs.query = Tensor("query", {1, 48, 1, 16}, "BNSD", cs.mParam.qDataType, ge::FORMAT_ND);
+    cs.key = Tensor("key", {1, 1, 1, 16}, "BNSD", cs.mParam.qDataType, ge::FORMAT_ND);
+    cs.value = Tensor("value", {1, 1, 1, 16}, "BNSD", cs.mParam.qDataType, ge::FORMAT_ND);
+    cs.mOpInfo.mExp.mSuccess = true;
+    ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
+}
+
+TEST_F(Ts_Ifa_Ascend310P3, case_atb_pa_fp16_)
+{
+    IfaCase cs;
+    cs.mParam.b = 1;
+    cs.mParam.n = 48;
+    cs.mParam.s = 10;
+    cs.mParam.d = 16;
+    cs.mParam.layout = "BNSD";
+    cs.mParam.numHeads = 48;
+    cs.mParam.kvNumHeads = 48;
+    cs.mParam.scaleValue = 1.0f;
+    cs.mParam.blockSize = 16;
+    cs.mParam.actualSeqLength = {1};
+    cs.mParam.innerPrecise = 2;
+    cs.mParam.blocktable = {5, 5};
+    ASSERT_TRUE(cs.Init());
+    cs.query = Tensor("query", {1, 48, 1, 16}, "BNSD", ge::DT_FLOAT16, ge::FORMAT_ND);
+    cs.key = Tensor("key", {1, 48, 1, 16}, "BNSD", ge::DT_FLOAT16, ge::FORMAT_ND);
+    cs.value = Tensor("value", {1, 48, 1, 16}, "BNSD", ge::DT_FLOAT16, ge::FORMAT_ND);
+    cs.mOpInfo.mExp.mSuccess = true;
+    ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
+}
+
+TEST_F(Ts_Ifa_Ascend310P3, case_atb_pa_bsnd_fp16)
+{
+    IfaCase cs;
+    cs.mParam.b = 1;
+    cs.mParam.n = 16;
+    cs.mParam.s = 512;
+    cs.mParam.d = 16;
+    cs.mParam.layout = "BSND";
+    cs.mParam.numHeads = 16;
+    cs.mParam.kvNumHeads = 16;
+    cs.mParam.scaleValue = 1.0f;
+    cs.mParam.blockSize = 16;
+    cs.mParam.actualSeqLength = {512};
+    cs.mParam.innerPrecise = 2;
+    cs.mParam.blocktable = {512, 512};
+    ASSERT_TRUE(cs.Init());
+    cs.query = Tensor("query", {1, 1, 16, 16}, "BSND", ge::DT_FLOAT16, ge::FORMAT_ND);
+    cs.key = Tensor("key", {1, 512, 16, 16}, "BSND", ge::DT_FLOAT16, ge::FORMAT_ND);
+    cs.value = Tensor("value", {1, 512, 16, 16}, "BSND", ge::DT_FLOAT16, ge::FORMAT_ND);
+    cs.attentionOut = Tensor("attentionOut", {1, 1, 48, 16}, "BSND", ge::DT_FLOAT16, ge::FORMAT_ND);
+    cs.mOpInfo.mExp.mSuccess = true;
+    ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
+}

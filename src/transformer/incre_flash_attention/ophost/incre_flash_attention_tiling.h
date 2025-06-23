@@ -101,6 +101,20 @@ TILING_DATA_FIELD_DEF_ARR(uint32_t, 66, coreSposStartRegbase); // 66:MAX_CORE_NU
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(IncreFlashAttentionCoreParamsOp, IncreFlashAttentionCoreParams);
 
+BEGIN_TILING_DATA_DEF(IncreFlashAttentionSplitCoreParams)
+TILING_DATA_FIELD_DEF(uint32_t, headSplit)
+TILING_DATA_FIELD_DEF(uint32_t, maskHeadStride)
+TILING_DATA_FIELD_DEF(uint32_t, maskBatchStride)
+TILING_DATA_FIELD_DEF(uint32_t, qTokens)
+TILING_DATA_FIELD_DEF(uint32_t, isTriu)
+TILING_DATA_FIELD_DEF(uint32_t, maxSeqlen)
+TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, startBlk); 
+TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, endBlk); 
+TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, startBatch); 
+TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, endBatch);
+END_TILING_DATA_DEF;
+REGISTER_TILING_DATA_CLASS(IncreFlashAttentionSplitCoreParamsOp, IncreFlashAttentionSplitCoreParams);
+
 BEGIN_TILING_DATA_DEF(IncreFlashAttentionSingleCoreParams)
 TILING_DATA_FIELD_DEF(uint32_t, sInnerLoopTimes);
 TILING_DATA_FIELD_DEF(uint32_t, singleProcessSInnerSize);
@@ -159,6 +173,13 @@ TILING_DATA_FIELD_DEF_STRUCT(IncreFlashAttentionTilingData, tilingBase);
 TILING_DATA_FIELD_DEF_STRUCT(IncreFlashAttentionTilingDataPrefix, tilingPrefix);
 END_TILING_DATA_DEF
 REGISTER_TILING_DATA_CLASS(IncreFlashAttention, IncreFlashAttentionTilingDataV2)
+
+BEGIN_TILING_DATA_DEF(IncreFlashAttentionTilingAtbDataV2)
+TILING_DATA_FIELD_DEF_STRUCT(IncreFlashAttentionBaseParams, tilingBase);
+TILING_DATA_FIELD_DEF_STRUCT(IncreFlashAttentionSplitCoreParams, tilingPerCore);
+END_TILING_DATA_DEF
+REGISTER_TILING_DATA_CLASS(IncreFlashAttention_30000000000200000, IncreFlashAttentionTilingAtbDataV2)
+REGISTER_TILING_DATA_CLASS(IncreFlashAttention_30000000000200001, IncreFlashAttentionTilingAtbDataV2)
 
 BEGIN_TILING_DATA_DEF(IncreFlashAttentionEmptyInputTilingData)
 TILING_DATA_FIELD_DEF_STRUCT(IncreFlashAttentionInitOutputParams, outputParams);
@@ -286,6 +307,13 @@ enum IfaAmlaMode : uint32_t {
     AMLA_3BUF = 2
 };
 
+enum IfaMaskType : uint32_t {
+    NO_MASK = 0,
+    MASK_NORM = 1,
+    MASK_SWA_NORM = 2,
+    MASK_SWA_COMPRESS = 3,
+};
+
 constexpr uint32_t BYTE_BLOCK = 32;
 constexpr uint32_t KVINT4_BYTE_BLOCK = 64;
 constexpr uint32_t NUM_BYTES_FLOAT = 4;
@@ -318,6 +346,7 @@ constexpr uint32_t DIM_PER_CHANNEL_BNSD = 4;
 constexpr uint32_t DIM_PER_CHANNEL_BSND = 3;
 constexpr uint32_t DIM_PER_CHANNEL_BSH = 2;
 constexpr uint32_t DIM_PER_TENSOR = 1;
+constexpr uint32_t BLOCK_SIZE = 16;
 constexpr uint32_t PER_TOKEN_N = 0;
 constexpr uint32_t PER_TOKEN_B = 1;
 constexpr uint32_t PER_TOKEN_S = 2;
@@ -340,6 +369,10 @@ public:
         return passToOldTiling_;
     }
 
+    bool TilingDataBack()
+    {
+        return !atbRunFlag_;
+    }
     uint32_t GetAntiquantSeqLength();
     bool IsBalanceSplitCore();
 
@@ -361,7 +394,14 @@ private:
     ge::graphStatus ProcessSharedPrefix();
     ge::graphStatus ProcessSharedPrefixLen();
     ge::graphStatus ProcessMlaRope();
-
+    ge::graphStatus ProcessCheckAtbFormat();
+    ge::graphStatus AtbTilingProcess();
+    ge::graphStatus AtbTilingCheck();
+    ge::graphStatus AtbParamSet();
+    ge::graphStatus AtbParamGet();
+    ge::graphStatus AtbSplitBlock();
+    ge::graphStatus AtbCheckMask();
+    ge::graphStatus AtbCheckFlag();
     void SetupPerfMode();
     bool EnableAllVec();
     bool EnableCubeViewMM();
@@ -414,6 +454,7 @@ private:
     ge::graphStatus CheckInputFormatAndLimits();
     ge::graphStatus CheckInputParameterFormat();
     ge::graphStatus CheckInputAntiquantFormat();
+    ge::graphStatus ProcessCheckATBInput();
     bool IsSupportFormat(const ge::Format format);
     uint32_t GetTypeSize(ge::DataType dtype);
 
@@ -504,6 +545,7 @@ private:
     uint32_t numHeads_ = 0;
     float scaleValue_ = 0;
     uint32_t numKvHeads_ = 0;
+    uint32_t qTokens_ = 0;
     uint32_t blockSize_ = 0;
     uint32_t innerPrecise_ = 0;
     uint32_t nNumOfQInOneGroup_ = 1;
@@ -513,6 +555,9 @@ private:
     uint32_t antiquantPerHeadFlag_ = 0;
     uint32_t antiquantParamsInPagedAttentionFlag_ = 0;
     uint32_t antiquantNum_ = 2;
+    uint32_t maskHeadStride_ = 0;
+    uint32_t maskBatchStride_ = 0;
+    uint32_t headSplit_ = 0;
 
     uint32_t headDimRope_ = 64;
     uint32_t headDim_ = 0;
@@ -619,6 +664,8 @@ private:
     IncreFlashAttentionContext *context_ = nullptr;
     IncreFlashAttentionTilingData *tilingData_ = nullptr;
     IncreFlashAttentionTilingDataPrefix *tilingDataPrefix_ = nullptr;
+    IncreFlashAttentionBaseParams *tilingDataBase_ = nullptr;
+    IncreFlashAttentionSplitCoreParams *tilingDataCore_ = nullptr;
     bool isWorkspace_ = false;
 
     uint32_t formerCoreNum_ = 0;
@@ -641,6 +688,7 @@ private:
     bool isSysPrefixTiling_ = false;
     uint32_t batchSizeQ_ = 1;
     uint32_t actualLenDimsPrefix_ = 0;
+    bool atbRunFlag_ = false;
 
     uint64_t prefixAttenOutOffset_ = 0;
     uint64_t userPromptAttenOutOffset_ = 0;
@@ -651,6 +699,7 @@ private:
     uint32_t tailSplitedBatchRangeSp_ = 0;
     uint32_t combinUsedCore_ = 0;
 
+    IncreFlashAttentionTilingAtbDataV2 ifaTilingAtbData;
     IncreFlashAttentionTilingDataMla tilingDataMla_;
 
     bool balanceModeFlag_ = false;

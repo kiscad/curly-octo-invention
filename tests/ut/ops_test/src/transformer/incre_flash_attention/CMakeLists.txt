@@ -27,6 +27,11 @@ set(_IFA_KernelTilingDataDefH
 set(_IFA_TargetPrivateLinkLibrariesExt
         ops_utils_tiling_headers
 )
+
+set(_IFA_OpKernelPrivateIncludesExt
+        ${OPS_ADV_DIR}/src/utils/inc/kernel
+)
+
 aux_source_directory(${CMAKE_SOURCE_DIR}/src/transformer/incre_flash_attention _IFA_KernelSourcesExt)
 
 set(_IFA_KernelPrivateCompileDefinitionsExt
@@ -45,4 +50,5 @@ OpsTest_Level2_AddOp(
         KERNEL_PRIVATE_COMPILE_DEFINITIONS_EXT  ${_IFA_KernelPrivateCompileDefinitionsExt}
         TILING_SOURCES_EXT                      ${_IFA_TilingSourcesExt}
         UTEST_COMMON_PRIVATE_LINK_LIBRARIES_EXT ${_IFA_TargetPrivateLinkLibrariesExt}
+        KERNEL_PRIVATE_INCLUDES_EXT             ${_IFA_OpKernelPrivateIncludesExt}
 )

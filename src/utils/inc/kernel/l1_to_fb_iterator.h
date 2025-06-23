@@ -13,6 +13,9 @@
  * \brief
  */
 
+#ifndef L1_TO_FB_ITERATOR_H
+#define L1_TO_FB_ITERATOR_H
+
 #include "iterator.h"
 
 /////////////////////////////////////////////////////
@@ -36,3 +39,5 @@ struct l1_to_fb {
                           0);
     };
 };
+
+#endif // L1_TO_FB_ITERATOR_H

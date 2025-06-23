@@ -13,6 +13,9 @@
  * \brief
  */
 
+#ifndef L0C_TO_L1_ITERATOR_H
+#define L0C_TO_L1_ITERATOR_H
+
 #include "iterator.h"
 /////////////////////////////////////////////////////
 // l0c_to_l1
@@ -44,3 +47,5 @@ struct l0c_to_l1<ArchTag, DataFormatT::ZN, half, int32_t> {
         AscendC::Fixpipe(l1Tensor, l0cTensor, deqTensor, intriParams);
     };
 };
+
+#endif // L0C_TO_L1_ITERATOR_H

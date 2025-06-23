@@ -13,7 +13,12 @@
  * \brief
  */
 
+#ifndef GM_TO_UB_ITERATOR_H
+#define GM_TO_UB_ITERATOR_H
+
 #include "iterator.h"
+
+constexpr uint32_t STRIDE_LIMIT_I = 65536;
 
 template <ArchType ArchTag, typename DType> struct gm_to_ub {
     __aicore__ inline gm_to_ub(AscendC::LocalTensor<DType> dstTensor, AscendC::GlobalTensor<DType> srcTensor,
@@ -60,7 +65,7 @@ template <ArchType ArchTag, typename DataType> struct ub_to_gm<ArchTag, DataType
                         uint32_t dTileCeil, uint32_t dVal)
     {
         uint64_t dstStride = nTileCeil - nTileActual;
-        if (dstStride < STRIDE_LIMIT) {
+        if (dstStride < STRIDE_LIMIT_I) {
             AscendC::DataCopy(gmTensor, l1Tensor,
                               AscendC::DataCopyParams(dTileActual / BLOCK_SIZE, // nBurst
                                                       nTileActual,              // lenBurst
@@ -88,3 +93,5 @@ template <ArchType ArchTag, typename DType> struct ub_to_gm_align {
         AscendC::DataCopyPad(dstTensor, srcTensor, AscendC::DataCopyExtParams(nBurst, lenBurst, srcGap, dstGap, 0));
     };
 };
+
+#endif // GM_TO_UB_ITERATOR_H

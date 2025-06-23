@@ -13,9 +13,12 @@
  * \brief
  */
 
+#ifndef L0C_TO_GM_ITERATOR_H
+#define L0C_TO_GM_ITERATOR_H
+
 #include "iterator.h"
-extern constexpr uint32_t BLOCK_NUM = 16;
-extern constexpr uint32_t BLOCK_SIZE_INT8 = 32;
+constexpr uint32_t BLOCK_NUM = 16;
+constexpr uint32_t BLOCK_SIZE_INT8 = 32;
 
 template <>
 struct l0c_to_gm<ArchType::ASCEND_V220, DataFormatT::ND, half, float> {
@@ -202,3 +205,5 @@ struct l0c_to_gm<ArchType::ASCEND_V220, DataFormatT::ND, int32_t, int32_t> {
 #endif
 };
 };
+
+#endif // L0C_TO_GM_ITERATOR_H
