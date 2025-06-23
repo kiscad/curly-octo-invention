@@ -876,12 +876,14 @@ bool IFATiling::IsFlashDecode(uint32_t coreNum, IfaPerfMode perfMode)
 
     bool coreOkFlag = false;
     float flashDecodeBNRatio = static_cast<float>(0.4); // 0.4, 经验值
-    if (perfMode == IfaPerfMode::BMM_ALL_BY_VEC ||
-        perfMode == IfaPerfMode::CUBE_VIEW_MM_FULL_LOAD ||
+    if (perfMode == IfaPerfMode::CUBE_VIEW_MM_FULL_LOAD ||
         perfMode == IfaPerfMode::CUBE_VIEW_MM ||
         perfMode == IfaPerfMode::CUBE_VIEW_MM_MLA) {
-        flashDecodeBNRatio = 0.5; // 0.5, 全V模板可以按0.5切分
+        flashDecodeBNRatio = 0.5; // 0.5, 经验值
         coreOkFlag = (batchSize_ * numKvHeads_ <= flashDecodeBNRatio * coreNum);
+    } else if (perfMode == IfaPerfMode::BMM_ALL_BY_VEC) {
+        flashDecodeBNRatio = 0.5; // 0.5, 全V模板可以按0.5切分
+        coreOkFlag = (batchSize_ * numKvHeads_ < flashDecodeBNRatio * coreNum);
     } else {
         coreOkFlag = (batchSize_ * numKvHeads_ < flashDecodeBNRatio * coreNum);
     }
