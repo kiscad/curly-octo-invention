@@ -473,11 +473,6 @@ ge::graphStatus IFATiling::InputAttrsPreProcess()
             context_->blockTable.tensor->GetStorageShape().GetShapeSize() == 0,
             OPS_LOG_E(context_->opName, "check blockTable shape failed, blockTable shapeSize is zero."),
             return ge::GRAPH_FAILED);
-        if (inputLayout_ == IfaLayout::TND) {
-            OPS_ERR_IF(blockTableDim0 != actualLenQDims_, 
-                OPS_LOG_E(context_->opName, "The actual sequence length dimension for Q[%u] in TND must match the B-axis of block table[%u].", actualLenQDims_, blockTableDim0),
-                return ge::GRAPH_FAILED);
-        }
     }
 
     if (context_->softmaxLseFlag != nullptr) {
