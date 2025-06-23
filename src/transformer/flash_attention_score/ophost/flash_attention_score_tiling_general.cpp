@@ -117,9 +117,6 @@ static const int64_t TND_S1_BASICBLOCK_512 = 512L;
 static const int64_t SAMEAB_BASIC_BLOCK_OPTIMIZE = 2048L;
 static constexpr uint64_t B4_L2_CACHESIZE = static_cast<uint64_t>(96) * 1024 * 1024;
 static const int64_t S2_SPECIFIC_SIZE_18432 = 18432L;
-static const int64_t S1_BASIC_BLOCK_L1CARRY_MAX = 128L;
-static const int64_t D_SIZE_L1CARRY_MAX = 256L;
-static const int64_t D2_SIZE_L1CARRY_MAX = 256L;
 
 enum LayoutType : uint8_t {
     None = 0,
@@ -528,7 +525,6 @@ protected:
     bool hasRope = false;
     bool isSameAB = false;
     bool enableBestBlock = false;
-    bool needL1Carry = false;
     FlashAttentionScoreGeneralTilingData tilingData;
 };
 
@@ -4251,12 +4247,6 @@ protected:
         auto &inputParams = tilingData.inputParams;
         // TND EOD+Padding 场景下 kernel侧使用t1Size复用s1Size
         inputParams.set_s1Size(realT1Size);
-        if (!isSameAB && inputDtypeBytes != DATA_TYPE_FP32 && !hasRope && 
-            s1BasicBlock <= S1_BASIC_BLOCK_L1CARRY_MAX && 
-            dSize <= D_SIZE_L1CARRY_MAX && d2Size <= D2_SIZE_L1CARRY_MAX) {
-            this->needL1Carry = true;
-        }
-        inputParams.set_needL1Carry(this->needL1Carry);
         return ret;
     }
 };
