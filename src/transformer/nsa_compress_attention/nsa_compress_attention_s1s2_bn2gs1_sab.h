@@ -309,16 +309,18 @@ __aicore__ inline void NsaCompressAttentionS1s2Bn2gs1SameAB<layOutType, hasAtten
 {
     int64_t tempBufSize = 32 * 1024;
     int64_t availUbSize = 192 * 1024;
+    int64_t attenMaskAlign = CeilDiv(this->tilingData->inputParams.s2Size, 32) * 32;
     this->vecMaxG = (availUbSize - tempBufSize) /
                     (2 * sizeof(float) * this->tilingData->inputParams.alignedS2 +
                     1 * sizeof(INPUT_T) * this->tilingData->inputParams.alignedS2 +
-                    1 * sizeof(uint8_t) * this->tilingData->inputParams.alignedS2 +
+                    1 * sizeof(uint8_t) * attenMaskAlign +
                     2 * sizeof(float) * 8);
     this->vecMaxG = Min(this->vecMaxG, this->gSize);
     this->pipe->InitBuffer(this->allUbBuffer, availUbSize);
     allUbLocal = allUbBuffer.Get<uint8_t>();
     auto softmaxLen = this->vecMaxG * this->tilingData->inputParams.alignedS2;
     auto softmaxMaxLen = this->vecMaxG * 8;
+    auto attenMaskLen = this->vecMaxG * attenMaskAlign;
 
     // softmax ub
     int64_t addrOffset = 0;
@@ -334,7 +336,7 @@ __aicore__ inline void NsaCompressAttentionS1s2Bn2gs1SameAB<layOutType, hasAtten
     addrOffset = addrOffset + softmaxMaxLen * sizeof(float);
     softMaxSumLocal = allUbBuffer.GetWithOffset<T>(softmaxMaxLen, addrOffset);
     addrOffset = addrOffset + softmaxMaxLen * sizeof(float);
-    attenMaskLocal = allUbBuffer.GetWithOffset<uint8_t>(softmaxLen, addrOffset);
+    attenMaskLocal = allUbBuffer.GetWithOffset<uint8_t>(attenMaskLen, addrOffset);
 
     // importance score ub
     const auto &isInfo = this->tilingData->importanceScoreParams;
@@ -489,7 +491,7 @@ NsaCompressAttentionS1s2Bn2gs1SameAB<layOutType, hasAtten, hasTopkMask, INPUT_T,
                 AscendC::SelectWithBytesMaskShapeInfo selectShapeInfo;
                 selectShapeInfo.firstAxis = (uint32_t)extraInfo.vec1S1RealSize;
                 selectShapeInfo.srcLastAxis = (uint32_t)extraInfo.s2RealSizeAlign32;
-                selectShapeInfo.maskLastAxis = (uint32_t)this->tilingData->inputParams.alignedS2;
+                selectShapeInfo.maskLastAxis = (uint32_t)CeilDiv(extraInfo.s2RealSize, 32) * 32;
                 AscendC::SelectWithBytesMask(mm1ResultLocal, mm1ResultLocal, this->negativeFloatScalar, attenMaskLocal, softmaxTmpLocal, selectShapeInfo);
                 AscendC::PipeBarrier<PIPE_V>();
             }
@@ -801,6 +803,7 @@ NsaCompressAttentionS1s2Bn2gs1SameAB<layOutType, hasAtten, hasTopkMask, INPUT_T,
     SetFlag<HardEvent::V_MTE2>(eventIdVToMte2);
     SetFlag<HardEvent::MTE3_V>(eventIdMte3ToV);
 
+    AscendC::PipeBarrier<PIPE_ALL>();
     for(uint64_t taskLoop = 0; taskLoop < topkLoopNum; taskLoop++) {
         uint64_t topkOutNum = taskLoop == topkLoopNum - 1 ? topkBaseTail : topkBase;
         copyInParamsV1 = {1, (uint32_t)(topkOutNum * S2sizeTopK * sizeof(float)), 0, 0, 0};
@@ -812,8 +815,16 @@ NsaCompressAttentionS1s2Bn2gs1SameAB<layOutType, hasAtten, hasTopkMask, INPUT_T,
         }
 
         AscendC::PipeBarrier<PIPE_V>();
-        Duplicate(sorceResultLocal[S2sizeAlign32 - blockLength], (T)-1, blockLength, topkBase, 1, S2sizeAlign32 / 8);
+        uint32_t dstStride = S2sizeAlign32 / 8;
+        if (dstStride < 256) {
+            Duplicate(sorceResultLocal[S2sizeAlign32 - blockLength], (T)-1, blockLength, topkBase, 1, dstStride);
+        } else {
+            for (int i = 0; i < topkBase; i++) {
+                Duplicate(sorceResultLocal[S2sizeAlign32 * i + S2sizeAlign32 - blockLength], (T)-1, blockLength);
+            }
+        }
 
+        SetFlag<HardEvent::V_MTE2>(eventIdVToMte2);
         WaitFlag<HardEvent::V_MTE2>(eventIdVToMte2);
         if (S2sizeTopK % 32 == 0){
             DataCopyPad(sorceResultLocal, this->impScoreRes[extraInfo.taskIdMod2][(extraInfo.vecCoreOffset / this->gSize) * CeilDiv(extraInfo.s2RealSize, this->tilingData->importanceScoreParams.isM) + taskLoop * topkBase * S2sizeTopK], copyInParamsV1, padParamsFloatV1);
@@ -823,7 +834,7 @@ NsaCompressAttentionS1s2Bn2gs1SameAB<layOutType, hasAtten, hasTopkMask, INPUT_T,
 
         SetFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
         WaitFlag<HardEvent::MTE2_V>(eventIdMte2ToV);
-        SetFlag<HardEvent::MTE3_V>(eventIdMte3ToV);
+        WaitFlag<HardEvent::MTE3_V>(eventIdMte3ToV);
 
         AscendC::TopK<float, false, false, false, AscendC::TopKMode::TOPK_NORMAL>(
                 topKValueLocal, 
@@ -837,7 +848,6 @@ NsaCompressAttentionS1s2Bn2gs1SameAB<layOutType, hasAtten, hasTopkMask, INPUT_T,
                 topKInfoData, 
                 true);
         
-        SetFlag<HardEvent::V_MTE2>(eventIdVToMte2);
         SetFlag<HardEvent::V_MTE3>(eventIdVToMte3);
         WaitFlag<HardEvent::V_MTE3>(eventIdVToMte3);
         
@@ -846,7 +856,7 @@ NsaCompressAttentionS1s2Bn2gs1SameAB<layOutType, hasAtten, hasTopkMask, INPUT_T,
         } else {
             DataCopyPad(topkIndicesOutGm[TopkOutCoreOffset + taskLoop * topkBase * k], topKIdexLocal, {(uint16_t)topkOutNum, (uint32_t)(k * sizeof(int32_t)), 0, 0, 0});
         }
-        WaitFlag<HardEvent::MTE3_V>(eventIdMte3ToV);
+        SetFlag<HardEvent::MTE3_V>(eventIdMte3ToV);
     }
     WaitFlag<HardEvent::V_MTE2>(eventIdVToMte2);
     WaitFlag<HardEvent::MTE3_V>(eventIdMte3ToV);
@@ -946,9 +956,9 @@ NsaCompressAttentionS1s2Bn2gs1SameAB<layOutType, hasAtten, hasTopkMask, INPUT_T,
                     bmm1Format, mmPolicyType>::CopyInAttenMask(SplitSameABExtraInfo &extraInfo, LocalTensor<uint8_t> &attenMaskUb, int64_t s1LoopIdx)
 {
     if constexpr (hasAtten == true) {
-        auto attenMaskS2Align = this->tilingData->inputParams.alignedS2;
+        auto attenMaskS2Align = CeilDiv(extraInfo.s2RealSize, 32) * 32;
         int64_t maskOffset = (extraInfo.s1oIdx * this->cubeS1BaseSize + extraInfo.vecCoreOffset / this->gSize + s1LoopIdx) * this->tilingData->inputParams.s2Size; // attenMaskGm offset: [cubeS1Offset + vecS1Offset + s1LoopIdx] * maxS2
-        if (likely(extraInfo.s2RealSizeAlign32 == extraInfo.s2RealSize)) {
+        if (likely(attenMaskS2Align == extraInfo.s2RealSize)) {
             for (int i = 0; i < extraInfo.vec1S1RealSize; ++i) {
                 DataCopy(attenMaskUb[i * attenMaskS2Align], this->attenMaskGmInt[maskOffset], extraInfo.attenMaskS2Size);
             }
