@@ -118,6 +118,23 @@ constexpr static auto GetMMQnTiling(const MatmulApiStaticTiling& mmTiling) {
     return tiling;
 }
 
+template<typename T>
+constexpr static auto GetCfgCqCkvKr() {
+    constexpr int64_t singleCoreM = 128;
+    constexpr int64_t singleCoreN = 128;
+    constexpr int64_t singleCoreK = 7168;
+    constexpr int64_t basicM = 128;
+    constexpr int64_t basicN = 128;
+    constexpr int64_t basicKInt8 = 256; // 256: 128KB / (128 max baseN * 4 stepK * sizeof(type))
+    constexpr int64_t basicKFloat16 = 128; // 128: 128KB / (128 max baseN * 4 stepK * sizeof(type))
+
+    if constexpr (sizeof(T) == sizeof(int8_t)) {
+        return GetMmCfgMdl(singleCoreM, singleCoreN, singleCoreK, basicM, basicN, basicKInt8);
+    } else {
+        return GetMmCfgMdl(singleCoreM, singleCoreN, singleCoreK, basicM, basicN, basicKFloat16);
+    }
+}
+
 template <typename MLAPT>
 class MlaPrologVecS1CubS2 {
 public:
@@ -191,7 +208,7 @@ public:
     typedef MatmulType<TPosition::GM, CubeFormat::ND, mmCqOutputType> cCqCkvKrType;
     typedef MatmulType<TPosition::GM, CubeFormat::ND, mmInputType> biasCqCkvKrType;
     // singleM\K 不能同时等于baseM/K，进入L0缓存分支，当前调用写法支持不了（一些flag无法置位，这里single值配置不会影响其他mm计算）
-    constexpr static auto CFGCqCkvKr = GetMmCfgMdl(128, 128, 7168, 128, 128, 256);
+    constexpr static auto CFGCqCkvKr = GetCfgCqCkvKr<mmInputType>();
     constexpr static auto mmCqCkvKrTiling = GetMatmulApiTiling<aCqCkvKrType, bCqCkvKrType, cCqCkvKrType, biasCqCkvKrType>(CFGCqCkvKr);
     constexpr static auto mmCqCkvKrTilingUpdate = GetMMCqCkvKrTiling(mmCqCkvKrTiling);
     using mmCqCkvKrType = MatmulImpl<aCqCkvKrType, bCqCkvKrType, cCqCkvKrType, biasCqCkvKrType, mmCqCkvKrTilingUpdate>;
