@@ -310,8 +310,9 @@ ge::graphStatus IFATilingV2::ProcessBaseTensors() {
   uint32_t nOfQuery = 0;
   if (layout == "BSH") {
     inputLayout_ = IfaLayout::BSH_BSND;
-    OPS_ERR_IF(context_->query.shape->GetStorageShape().GetDim(2) % numHeads_ != 0,
-               OPS_LOG_E(context_->opName, "H should be an interger multiple of numHeads."),
+    uint32_t hOfQuery = context_->query.shape->GetStorageShape().GetDim(2);
+    OPS_ERR_IF(hOfQuery % numHeads_ != 0,
+               OPS_LOG_E(context_->opName, "H[%u] should be an interger multiple of numHeads[%u].", hOfQuery, numHeads_),
                return ge::GRAPH_FAILED);
     sOfQuery_ = context_->query.shape->GetStorageShape().GetDim(1);
     headDim_ = context_->query.shape->GetStorageShape().GetDim(2) / numHeads_;
@@ -540,7 +541,7 @@ ge::graphStatus IFATilingV2::CheckKVShape() {
     auto keyTensorInList = context_->kCache[size];
     auto valueTensorInList = context_->vCache[size];
     OPS_ERR_IF((keyTensorInList == nullptr) || (valueTensorInList == nullptr),
-      OPS_LOG_E("IncreFlashAttention", "IFA check input param failed, key/value tensor list length should be greater than or equal to query batch."),
+      OPS_LOG_E(context_->opName, "IFA check input param failed, key/value tensor list length should be greater than or equal to query batch."),
       return ge::GRAPH_FAILED);
     std::string layOutStr = context_->layOut;
     if (layOutStr == "BSH") {
@@ -579,21 +580,21 @@ ge::graphStatus IFATilingV2::CheckQKOutShape()
   auto dimOfOut = context_->attenOut.shape->GetStorageShape().GetDimNum();
   if (inputLayoutStr == "BSH") {
     OPS_ERR_IF((dimOfQ != DIM_BSH) || (dimOfK != DIM_BSH) || (dimOfOut != DIM_BSH),
-      OPS_LOG_E("[IFA]", "When inputLayout is BSH, the dimension should be 3, dimOfQ:%lu, dimOfK:%lu, dimOfOut:%lu.", dimOfQ, dimOfK, dimOfOut),
+      OPS_LOG_E(context_->opName, "When inputLayout is BSH, the dimension should be 3, dimOfQ:%lu, dimOfK:%lu, dimOfOut:%lu.", dimOfQ, dimOfK, dimOfOut),
       return ge::GRAPH_FAILED);
     OPS_ERR_IF(queryShape->GetStorageShape().GetDim(1) != 1 && !isPFAFlag_,
-      OPS_LOG_E("[IFA]", "When inputLayout is BSH, the 2nd dimOfQ should be 1,the 2nd dimOfQ:%ld.",
+      OPS_LOG_E(context_->opName, "When inputLayout is BSH, the 2nd dimOfQ should be 1,the 2nd dimOfQ:%ld.",
       queryShape->GetStorageShape().GetDim(1)), return ge::GRAPH_FAILED);
     OPS_ERR_IF(queryShape->GetStorageShape().GetDim(2) / numHeads_ != keyShape->GetStorageShape().GetDim(2) / numKvHeads_,
-      OPS_LOG_E("[IFA]", "When inputLayout is BSH, the 3rd dimOfQ/numHeads not equal the 3rd dimOfK/numKvHeads, dimOfQ/numHeads:%ld, dimOfK/numKvHeads:%ld.",
+      OPS_LOG_E(context_->opName, "When inputLayout is BSH, the 3rd dimOfQ/numHeads not equal the 3rd dimOfK/numKvHeads, dimOfQ/numHeads:%ld, dimOfK/numKvHeads:%ld.",
       queryShape->GetStorageShape().GetDim(2) / numHeads_, keyShape->GetStorageShape().GetDim(2) / numHeads_),
       return ge::GRAPH_FAILED);
   } else {
     OPS_ERR_IF((dimOfQ != DIM_BNSD_OR_BNSD) || (dimOfK != DIM_BNSD_OR_BNSD) || (dimOfOut != DIM_BNSD_OR_BNSD),
-      OPS_LOG_E("[IFA]", "When inputLayout is BNSD/BSND, the dimension should be 4, dimOfQ:%lu, dimOfK:%lu, dimOfOut:%lu.", dimOfQ, dimOfK, dimOfOut),
+      OPS_LOG_E(context_->opName, "When inputLayout is BNSD/BSND, the dimension should be 4, dimOfQ:%lu, dimOfK:%lu, dimOfOut:%lu.", dimOfQ, dimOfK, dimOfOut),
       return ge::GRAPH_FAILED);
     OPS_ERR_IF(queryShape->GetStorageShape().GetDim(3) != keyShape->GetStorageShape().GetDim(3),
-      OPS_LOG_E("[IFA]", "When inputLayout is BNSD/BSND, the headDims in queryShape[%ld] is not equal to the headDims in keyShape[%ld].",
+      OPS_LOG_E(context_->opName, "When inputLayout is BNSD/BSND, the headDims in queryShape[%ld] is not equal to the headDims in keyShape[%ld].",
       queryShape->GetStorageShape().GetDim(3), keyShape->GetStorageShape().GetDim(3)),return ge::GRAPH_FAILED);
   }
   return ge::GRAPH_SUCCESS;
@@ -636,7 +637,7 @@ ge::graphStatus IFATilingV2::CheckKvCache() {
     seqSize_ = sMax_;
     uint32_t kDimNum = context_->key.shape->GetStorageShape().GetDimNum();
     OPS_ERR_IF((kDimNum != 3 && kDimNum != 4),
-            OPS_LOG_E(context_->opName, "When Page Attention scene, kvCache dimensions[%u] should be 3 or 4", kDimNum),
+            OPS_LOG_E(context_->opName, "When Page Attention is enabled, kvCache dimensions[%u] should be 3 or 4", kDimNum),
             return ge::GRAPH_FAILED);
     if (kDimNum == 3U) { // BSH
       pageAttentionKvLayoutType_ = kvCacheLayout::KV_CACHE_BSH;
@@ -1891,7 +1892,7 @@ ge::graphStatus IFATilingV2::ProcessAntiQuant() {
       return ge::GRAPH_FAILED;
     }
   }
-  OPS_LOG_D(context_->opName, "Antiquant info, iterNum:%u, antiquantMode:%ld.", msdIterNum_, antiquantMode_);
+  OPS_LOG_D(context_->opName, "Antiquant info antiquantMode:%ld.", antiquantMode_);
   return ge::GRAPH_SUCCESS;
 }
 
