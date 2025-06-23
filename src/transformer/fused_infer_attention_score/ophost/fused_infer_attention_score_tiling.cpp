@@ -462,7 +462,7 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
                OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "Attention_Out is null pointer!"),
                return ge::GRAPH_FAILED);
     OPS_ERR_IF((tempQ->GetStorageShape().GetShapeSize() == 0) && (tempOut->GetStorageShape().GetShapeSize() != 0),
-               OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "Query input is empty!"), return ge::GRAPH_FAILED);
+               OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "Query head should not be 0， or when attentionOut is not empty tensor, query input shoud not be empty tensor!"), return ge::GRAPH_FAILED);
     OPS_ERR_IF((tempQ->GetStorageShape().GetShapeSize() == gert::Shape::kInvalidDimValue),
                OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "Query input dims are invalid!"),
                return ge::GRAPH_FAILED);

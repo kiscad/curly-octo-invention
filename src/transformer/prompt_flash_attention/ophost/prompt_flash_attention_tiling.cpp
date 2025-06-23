@@ -3505,6 +3505,20 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     // Set the last dim size of mask.
     SetMaskSize(attenMaskShape, tilingData);
 
+    if ((curShortSocName != platform_ascendc::SocVersion::ASCEND310P) && (SetInputLayout(contextKeyParams.layout) != GRAPH_FAILED)
+        && InputLayoutIsTNDLike()) {
+        const gert::StorageShape* queryRopeShapeParam = contextKeyParams.queryRope;
+        const gert::StorageShape* keyRopeShapeParam = contextKeyParams.keyRope;
+        if ((queryRopeShapeParam != nullptr) && (queryRopeShapeParam->GetStorageShape().GetShapeSize() == 0)) {
+            OPS_LOG_E(contextKeyParams.opName, "When layout is TND or NTD_TND, and queryRopeShape is not nullptr, queryRope should not be empty tensor.");
+            return ge::GRAPH_FAILED; 
+        }
+        if ((keyRopeShapeParam != nullptr) && (keyRopeShapeParam->GetStorageShape().GetShapeSize() == 0)) {
+            OPS_LOG_E(contextKeyParams.opName, "When layout is TND or NTD_TND, and keyRopeShape is not nullptr, keyRope should not be empty tensor.");
+            return ge::GRAPH_FAILED; 
+        }
+    }
+
     // Internal log printing, no need to print here, same below.
     if(CheckShape(contextKeyParams, queryShape, keyShape, valueShape, outShape, pseShiftShape, attenMaskShape) != ge::GRAPH_SUCCESS) {
         return ge::GRAPH_FAILED;
@@ -3593,10 +3607,6 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     OPS_ERR_IF(enablePA && (isActualSeqLengthsKVNull == 1) && (contextKeyParams.fromTilingSink == 0),
                         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "actual seq length kv can't be null when blockTable is not null"),
                         return ge::GRAPH_FAILED);
-    OPS_ERR_IF(InputLayoutIsTNDLike() && ((actualLenDims > MAX_VAR_LEN_SEQ_LEN) || (actualLenDimsKV > MAX_VAR_LEN_SEQ_LEN)),
-                        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                        "array length of actual_seq_lengths_q(%lu) and actual_seq_lengths_kv(%lu) must be less than or equal to %ld when input layout is TND.",
-                        actualLenDims, actualLenDimsKV,  MAX_VAR_LEN_SEQ_LEN), return ge::GRAPH_FAILED);
     if (inputLayout == (InputLayout::SH) && (actualLenDimsKV != 0)) {
         OPS_LOG_W(contextKeyParams.opName, "actual_seq_lengths_kv is useless for SH format!");
     }

@@ -338,14 +338,27 @@ static ge::graphStatus InferShapeFusedInferAttentionScore(gert::InferShapeContex
     if (softmaxLseFlag) {
         if (strcmp(inputLayoutPtr, "TND") == 0 || strcmp(inputLayoutPtr, "TND_NTD") == 0) { // TN1
             softmaxLseShape->SetDimNum(FIA_LAYOUT_DIM_NUMS_3);
-            (*softmaxLseShape)[FIA_LAYOUT_DIM0] = (*queryShape)[FIA_LAYOUT_DIM0];
-            (*softmaxLseShape)[FIA_LAYOUT_DIM1] = *numHeadsPtr;
-            (*softmaxLseShape)[FIA_LAYOUT_DIM2] = NUM_1;
+            if (!isPageAttention) { // PFA
+                (*softmaxLseShape)[FIA_LAYOUT_DIM0] = (*queryShape)[FIA_LAYOUT_DIM0];
+                (*softmaxLseShape)[FIA_LAYOUT_DIM1] = (*queryShape)[FIA_LAYOUT_DIM1];
+                (*softmaxLseShape)[FIA_LAYOUT_DIM2] = NUM_1;
+            } else { //IFA
+                (*softmaxLseShape)[FIA_LAYOUT_DIM0] = (*queryShape)[FIA_LAYOUT_DIM0];
+                (*softmaxLseShape)[FIA_LAYOUT_DIM1] = *numHeadsPtr;
+                (*softmaxLseShape)[FIA_LAYOUT_DIM2] = NUM_1;
+            }
+
         } else if (strcmp(inputLayoutPtr, "NTD_TND") == 0) {
             softmaxLseShape->SetDimNum(FIA_LAYOUT_DIM_NUMS_3);
-            (*softmaxLseShape)[FIA_LAYOUT_DIM0] = (*queryShape)[FIA_LAYOUT_DIM1];
-            (*softmaxLseShape)[FIA_LAYOUT_DIM1] = *numHeadsPtr;
-            (*softmaxLseShape)[FIA_LAYOUT_DIM2] = NUM_1;
+            if (!isPageAttention) { // PFA
+                (*softmaxLseShape)[FIA_LAYOUT_DIM0] = (*queryShape)[FIA_LAYOUT_DIM1];
+                (*softmaxLseShape)[FIA_LAYOUT_DIM1] = (*queryShape)[FIA_LAYOUT_DIM0];
+                (*softmaxLseShape)[FIA_LAYOUT_DIM2] = NUM_1;
+            } else { //IFA
+                (*softmaxLseShape)[FIA_LAYOUT_DIM0] = (*queryShape)[FIA_LAYOUT_DIM1];
+                (*softmaxLseShape)[FIA_LAYOUT_DIM1] = *numHeadsPtr;
+                (*softmaxLseShape)[FIA_LAYOUT_DIM2] = NUM_1;
+            }
         } else { // BNS1
             softmaxLseShape->SetDimNum(FIA_LAYOUT_DIM_NUMS_4);
             (*softmaxLseShape)[FIA_LAYOUT_DIM0] = batchOfQ;
