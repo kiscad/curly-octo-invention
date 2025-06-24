@@ -21,6 +21,11 @@ using namespace ge;
 namespace ops {
 
 static const uint64_t DIM_NUM_2 = 2;
+static const uint64_t INDEX_OUT_2 = 2;
+static const uint64_t INDEX_OUT_3 = 3;
+static const uint64_t INDEX_OUT_4 = 4;
+static const uint64_t INDEX_OUT_5 = 5;
+static const uint64_t INDEX_OUTDTYPE = 11;
 
 ge::graphStatus InferShape4FlashAttentionScoreGrad(gert::InferShapeContext *context)
 {
@@ -123,19 +128,60 @@ ge::graphStatus InferDataType4FlashAttentionScoreGrad(gert::InferDataTypeContext
     OPS_LOG_I(context, "Enter FlashAttentionScoreGrad infer data type impl.");
 
     auto dtype = context->GetInputDataType(0);
+    if (dtype == DT_FLOAT8_E5M2 || dtype == DT_FLOAT8_E4M3FN || dtype == DT_HIFLOAT8) {
+        auto attrs = context->GetAttrs();
+        OPS_LOG_E_IF_NULL(context, attrs, return ge::GRAPH_FAILED);
+
+        auto outDtypePtr = attrs->GetAttrPointer<int64_t>(INDEX_OUTDTYPE);
+        int64_t outDtype = *outDtypePtr;
+        if (outDtype == 0) {
+            // dq, outidx:0
+            context->SetOutputDataType(0, ge::DT_FLOAT16);
+            // dk, outidx:1
+            context->SetOutputDataType(1, ge::DT_FLOAT16);
+            // dv, outidx:2
+            context->SetOutputDataType(INDEX_OUT_2, ge::DT_FLOAT16);
+            // dpse, outidx:3
+            // 后续针对pse内部生成的场景，Dtype就不能跟随qkv了
+            context->SetOutputDataType(INDEX_OUT_3, ge::DT_FLOAT16);
+            // dq_rope, outidx:4
+            context->SetOutputDataType(INDEX_OUT_4, ge::DT_FLOAT16);
+            // dk_rope, outidx:5
+            context->SetOutputDataType(INDEX_OUT_5, ge::DT_FLOAT16);
+        } else if (outDtype == 1) {
+            // dq, outidx:0
+            context->SetOutputDataType(0, ge::DT_BF16);
+            // dk, outidx:1
+            context->SetOutputDataType(1, ge::DT_BF16);
+            // dv, outidx:2
+            context->SetOutputDataType(INDEX_OUT_2, ge::DT_BF16);
+            // dpse, outidx:3
+            // 后续针对pse内部生成的场景，Dtype就不能跟随qkv了
+            context->SetOutputDataType(INDEX_OUT_3, ge::DT_BF16);
+            // dq_rope, outidx:4
+            context->SetOutputDataType(INDEX_OUT_4, ge::DT_BF16);
+            // dk_rope, outidx:5
+            context->SetOutputDataType(INDEX_OUT_5, ge::DT_BF16);
+        } else {
+            OPS_LOG_E(context, "Context outDtype:%ld is invalid.", outDtype);
+            return GRAPH_FAILED;
+        }
+        return GRAPH_SUCCESS;
+    }
+
     // dq, outidx:0
     context->SetOutputDataType(0, dtype);
     // dk, outidx:1
     context->SetOutputDataType(1, dtype);
     // dv, outidx:2
-    context->SetOutputDataType(2, dtype);
+    context->SetOutputDataType(INDEX_OUT_2, dtype);
     // dpse, outidx:3
     // 后续针对pse内部生成的场景，Dtype就不能跟随qkv了
-    context->SetOutputDataType(3, dtype);
+    context->SetOutputDataType(INDEX_OUT_3, dtype);
     // dq_rope, outidx:4
-    context->SetOutputDataType(4, dtype);
+    context->SetOutputDataType(INDEX_OUT_4, dtype);
     // dk_rope, outidx:5
-    context->SetOutputDataType(5, dtype);
+    context->SetOutputDataType(INDEX_OUT_5, dtype);
     return GRAPH_SUCCESS;
 }
 

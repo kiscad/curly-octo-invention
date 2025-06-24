@@ -53,10 +53,10 @@ struct EmptyArgs
     uint64_t softmaxMaxTailCoreDataSize;
     uint64_t attentionOutLastCoreDataSize = 0ULL; // 最后一个核应该处理的数据量
     uint64_t attentionOutLastCoreIndex = 0ULL;    // 最后一个核起始地址
-    uint64_t tilingKey = 0ULL;
     uint64_t attentionOutBlockSize = 0ULL;
     uint64_t softmaxSumBlockSize = 0ULL;
     uint32_t aivActualNum = 0U;
+    uint64_t tilingKey = 0ULL;
 };
 
 static uint32_t Ceil(uint32_t num1, uint32_t num2)
@@ -100,11 +100,11 @@ void FlashAttentionScoreEmptyInputTiling::FlashAttentionScoreSetEmptyInputTiling
 
 static ge::graphStatus CheckParams(const gert::TilingContext *context)
 {
-    if (context->GetInputShape(QUERY_INPUT_INDEX) != nullptr && context->GetInputShape(KEY_INPUT_INDEX) != nullptr &&
-        context->GetInputShape(VALUE_INPUT_INDEX) != nullptr && context->GetAttrs() != nullptr) {
-        auto &queryShape = context->GetInputShape(QUERY_INPUT_INDEX)->GetStorageShape();
-        auto &keyShape = context->GetInputShape(KEY_INPUT_INDEX)->GetStorageShape();
+    if (context->GetAttrs() != nullptr && context->GetInputShape(QUERY_INPUT_INDEX) != nullptr &&
+        context->GetInputShape(KEY_INPUT_INDEX) != nullptr && context->GetInputShape(VALUE_INPUT_INDEX) != nullptr) {
         auto &valueShape = context->GetInputShape(VALUE_INPUT_INDEX)->GetStorageShape();
+        auto &keyShape = context->GetInputShape(KEY_INPUT_INDEX)->GetStorageShape();
+        auto &queryShape = context->GetInputShape(QUERY_INPUT_INDEX)->GetStorageShape();
         const char *inputLayout = context->GetAttrs()->GetAttrPointer<char>(INPUTLAYOUT_ATTRS_INDEX);
         if (strlen(inputLayout) == 3) { // 3: BSH or SBH
             if (inputLayout[0] == 'B') {
@@ -127,8 +127,7 @@ static ge::graphStatus CheckParams(const gert::TilingContext *context)
             }
             // kD < vD
             OPS_ERR_IF((keyShape.GetDim(2) < valueShape.GetDim(2)),
-                OPS_REPORT_VECTOR_INNER_ERR(context, "key or value shape is invalid"),
-                return ge::GRAPH_FAILED);
+                OPS_REPORT_VECTOR_INNER_ERR(context, "key or value shape is invalid"), return ge::GRAPH_FAILED);
         } else if (strlen(inputLayout) == 4) { // 4: layout is BNSD or BSND
             OPS_ERR_IF((queryShape.GetDim(0) != keyShape.GetDim(0)),
                        OPS_REPORT_VECTOR_INNER_ERR(context, "query or key shape is invalid"), return ge::GRAPH_FAILED);
@@ -153,55 +152,48 @@ static bool GetEmptyArgs(EmptyArgs &emptyArgs, gert::TilingContext *context, con
     OPS_ERR_IF((coreNum <= 0),
                 OPS_REPORT_VECTOR_INNER_ERR(context, "platform info is invalid, coreNum=%u.", coreNum), return false);
     auto kernelType = context->GetInputDesc(KEY_INPUT_INDEX)->GetDataType();
-    OPS_ERR_IF(
-        (kernelType != ge::DT_FLOAT16 && kernelType != ge::DT_FLOAT && kernelType != ge::DT_BF16), OPS_REPORT_VECTOR_INNER_ERR(context, "kernelType is invalid, kernelType is %d.", kernelType),
-                return false);
+    OPS_ERR_IF((kernelType != ge::DT_FLOAT16 && kernelType != ge::DT_FLOAT && kernelType != ge::DT_BF16),
+               OPS_REPORT_VECTOR_INNER_ERR(context, "kernelType is invalid, kernelType is %d.", kernelType),
+               return false);
     uint32_t kernelTypeSize = ge::GetSizeByDataType(kernelType);
     OPS_ERR_IF((kernelTypeSize <= 0),
-                OPS_REPORT_VECTOR_INNER_ERR(context, "kernelType size is invalid, kernelType size is %u.", kernelTypeSize),
-                return false);
-    uint32_t floatDataSize =  ge::GetSizeByDataType(ge::DT_FLOAT);
-    OPS_ERR_IF((floatDataSize <= 0),
-                OPS_REPORT_VECTOR_INNER_ERR(context, "float data size is invalid, size is %u.", floatDataSize),
-                return false);
-
+               OPS_REPORT_VECTOR_INNER_ERR(context, "kernelType size is invalid, kernelType size is %u.",
+               kernelTypeSize), return false);
     // 计算 MIN_COPY_UINT_SIZE 块数
-    emptyArgs.attentionOutBlockSize = Ceil(static_cast<uint32_t>(attentionOutShapeSize) * kernelTypeSize, MIN_COPY_UINT_SIZE);
-    // softmaxSum 和 softmaxMax 输出为 fp32
-    emptyArgs.softmaxSumBlockSize = Ceil(static_cast<uint32_t>(softmaxSumShapeSize) * floatDataSize, MIN_COPY_UINT_SIZE);
-
+    emptyArgs.attentionOutBlockSize = Ceil(static_cast<uint32_t>(attentionOutShapeSize) * kernelTypeSize,
+                                           MIN_COPY_UINT_SIZE);
     if (attentionOutShapeSize != 0ULL) {
         if (static_cast<uint64_t>(emptyArgs.attentionOutBlockSize % coreNum) == 0ULL) {
             emptyArgs.attentionOutTailCoreDataSize = 0ULL;
             emptyArgs.attentionOutFormerNum = coreNum;
             emptyArgs.attentionOutTailNum = 0U;
-            emptyArgs.attentionOutSingleCoreDataSize =
-                emptyArgs.attentionOutBlockSize / coreNum * MIN_COPY_UINT_SIZE / kernelTypeSize;
-            emptyArgs.attentionOutLastCoreDataSize =
-                emptyArgs.attentionOutSingleCoreDataSize -
-                (emptyArgs.attentionOutBlockSize * MIN_COPY_UINT_SIZE / kernelTypeSize -
-                    attentionOutShapeSize);
-            emptyArgs.attentionOutLastCoreIndex = static_cast<uint64_t>(emptyArgs.attentionOutFormerNum - 1U) * emptyArgs.attentionOutSingleCoreDataSize;
+            emptyArgs.attentionOutSingleCoreDataSize = emptyArgs.attentionOutBlockSize / coreNum * MIN_COPY_UINT_SIZE /
+                                                       kernelTypeSize;
+            emptyArgs.attentionOutLastCoreDataSize = emptyArgs.attentionOutSingleCoreDataSize -
+                (emptyArgs.attentionOutBlockSize * MIN_COPY_UINT_SIZE / kernelTypeSize - attentionOutShapeSize);
+            emptyArgs.attentionOutLastCoreIndex = static_cast<uint64_t>(emptyArgs.attentionOutFormerNum - 1U) *
+                                                  emptyArgs.attentionOutSingleCoreDataSize;
         } else {
-            emptyArgs.attentionOutTailCoreDataSize =
-                emptyArgs.attentionOutBlockSize / coreNum * MIN_COPY_UINT_SIZE / kernelTypeSize;
-            emptyArgs.attentionOutSingleCoreDataSize =
-                emptyArgs.attentionOutTailCoreDataSize + MIN_COPY_UINT_SIZE / kernelTypeSize;
+            emptyArgs.attentionOutTailCoreDataSize = emptyArgs.attentionOutBlockSize / coreNum * MIN_COPY_UINT_SIZE /
+                                                     kernelTypeSize;
+            emptyArgs.attentionOutSingleCoreDataSize = emptyArgs.attentionOutTailCoreDataSize + MIN_COPY_UINT_SIZE /
+                                                       kernelTypeSize;
             if (emptyArgs.attentionOutBlockSize > coreNum) {
                 emptyArgs.attentionOutFormerNum = static_cast<uint32_t>(emptyArgs.attentionOutBlockSize % coreNum);
                 emptyArgs.attentionOutTailNum = coreNum - emptyArgs.attentionOutFormerNum;
-                emptyArgs.attentionOutLastCoreIndex = static_cast<uint64_t>(emptyArgs.attentionOutFormerNum) * emptyArgs.attentionOutSingleCoreDataSize +
-                                            static_cast<uint64_t>(emptyArgs.attentionOutTailNum - 1U) * emptyArgs.attentionOutTailCoreDataSize;
+                emptyArgs.attentionOutLastCoreIndex = 
+                    static_cast<uint64_t>(emptyArgs.attentionOutFormerNum) * emptyArgs.attentionOutSingleCoreDataSize +
+                    static_cast<uint64_t>(emptyArgs.attentionOutTailNum - 1U) * emptyArgs.attentionOutTailCoreDataSize;
                 emptyArgs.attentionOutLastCoreDataSize =
-                    emptyArgs.attentionOutTailCoreDataSize -
-                    (emptyArgs.attentionOutSingleCoreDataSize * emptyArgs.attentionOutFormerNum +
-                        emptyArgs.attentionOutTailCoreDataSize * emptyArgs.attentionOutTailNum - attentionOutShapeSize);
+                    emptyArgs.attentionOutTailCoreDataSize - (emptyArgs.attentionOutSingleCoreDataSize *
+                    emptyArgs.attentionOutFormerNum + emptyArgs.attentionOutTailCoreDataSize *
+                    emptyArgs.attentionOutTailNum - attentionOutShapeSize);
             } else {
                 emptyArgs.attentionOutFormerNum = emptyArgs.attentionOutBlockSize;
                 emptyArgs.attentionOutTailNum = 0U;
-                emptyArgs.attentionOutLastCoreIndex = static_cast<uint64_t>(emptyArgs.attentionOutFormerNum - 1U) * emptyArgs.attentionOutSingleCoreDataSize;
-                emptyArgs.attentionOutLastCoreDataSize =
-                    emptyArgs.attentionOutSingleCoreDataSize -
+                emptyArgs.attentionOutLastCoreIndex = static_cast<uint64_t>(emptyArgs.attentionOutFormerNum - 1U) *
+                    emptyArgs.attentionOutSingleCoreDataSize;
+                emptyArgs.attentionOutLastCoreDataSize = emptyArgs.attentionOutSingleCoreDataSize -
                     (emptyArgs.attentionOutFormerNum * emptyArgs.attentionOutSingleCoreDataSize - attentionOutShapeSize);
             }
         }
@@ -214,9 +206,15 @@ static bool GetEmptyArgs(EmptyArgs &emptyArgs, gert::TilingContext *context, con
         emptyArgs.attentionOutLastCoreIndex = 0ULL;
     }
 
+    uint32_t floatDataSize =  ge::GetSizeByDataType(ge::DT_FLOAT);
+    OPS_ERR_IF((floatDataSize <= 0),
+               OPS_REPORT_VECTOR_INNER_ERR(context, "float data size is invalid, size is %u.", floatDataSize),
+               return false);
+    // softmaxSum 和 softmaxMax 输出为 fp32
+    emptyArgs.softmaxSumBlockSize = Ceil(static_cast<uint32_t>(softmaxSumShapeSize) * floatDataSize, MIN_COPY_UINT_SIZE);
     if (static_cast<uint64_t>(emptyArgs.softmaxSumBlockSize % coreNum) == 0ULL) {
-        emptyArgs.softmaxMaxSingleCoreDataSize =
-            emptyArgs.softmaxSumBlockSize / coreNum * MIN_COPY_UINT_SIZE / floatDataSize;
+        emptyArgs.softmaxMaxSingleCoreDataSize = emptyArgs.softmaxSumBlockSize / coreNum * MIN_COPY_UINT_SIZE /
+                                                 floatDataSize;
         emptyArgs.softmaxMaxTailCoreDataSize = 0U;
         emptyArgs.softmaxMaxFormerNum = coreNum;
         emptyArgs.softmaxMaxTailNum = 0U;
@@ -233,8 +231,8 @@ static bool GetEmptyArgs(EmptyArgs &emptyArgs, gert::TilingContext *context, con
         emptyArgs.softmaxMaxSingleCoreDataSize =
             emptyArgs.softmaxMaxTailCoreDataSize + MIN_COPY_UINT_SIZE / floatDataSize;
     }
-    emptyArgs.aivActualNum =
-            std::max((emptyArgs.attentionOutFormerNum + emptyArgs.attentionOutTailNum), (emptyArgs.softmaxMaxFormerNum + emptyArgs.softmaxMaxTailNum));
+    emptyArgs.aivActualNum = std::max((emptyArgs.attentionOutFormerNum + emptyArgs.attentionOutTailNum),
+                                      (emptyArgs.softmaxMaxFormerNum + emptyArgs.softmaxMaxTailNum));
     return true;
 }
 
@@ -242,16 +240,12 @@ static bool IsEmptyInputRegbase(gert::TilingContext *context)
 {
     auto attentionOutShape = context->GetOutputShape(ATTENTIONOUT_OUTPUT_INDEX);
     OPS_LOG_E_IF_NULL(context, attentionOutShape, return false)
-
     auto queryShape = context->GetInputShape(QUERY_INPUT_INDEX);
     OPS_LOG_E_IF_NULL(context, queryShape, return false)
-
     auto keyShape = context->GetInputShape(KEY_INPUT_INDEX);
     OPS_LOG_E_IF_NULL(context, keyShape, return false)
-
     auto valueShape = context->GetInputShape(VALUE_INPUT_INDEX);
     OPS_LOG_E_IF_NULL(context, valueShape, return false)
-
     auto softmaxSumShape = context->GetOutputShape(SOFTMAXSUM_OUTPUT_INDEX);
     OPS_LOG_E_IF_NULL(context, softmaxSumShape, return false)
 
@@ -277,7 +271,8 @@ static bool IsEmptyInputRegbase(gert::TilingContext *context)
         |                                   |                             |       |
         |--------n*(blocks/coreNum+1)-------|-----m*(blocks/coreNum)------|<32Byte|
         */
-        FlashAttentionScoreEmptyInputTilingDataRegbase* regbaseEmptyInputTiling = context->GetTilingData<FlashAttentionScoreEmptyInputTilingDataRegbase>();
+        FlashAttentionScoreEmptyInputTilingDataRegbase* regbaseEmptyInputTiling =
+            context->GetTilingData<FlashAttentionScoreEmptyInputTilingDataRegbase>();
         auto compileInfoPtr = reinterpret_cast<const FlashAttentionScoreCompileInfo *>(context->GetCompileInfo());
         OPS_ERR_IF(compileInfoPtr == nullptr, OPS_REPORT_VECTOR_INNER_ERR(context, "compileInfoPtr is null"),
                    return false);
@@ -302,7 +297,6 @@ static bool IsEmptyInputRegbase(gert::TilingContext *context)
         size_t *workspaces = context->GetWorkspaceSizes(1);
         // workspace上预留100M
         workspaces[0] = VALUE_100 * VALUE_1024 * VALUE_1024;
-
         return true;
     }
     return false;
@@ -368,7 +362,6 @@ static bool IsEmptyInput(gert::TilingContext *context)
         size_t *workspaces = context->GetWorkspaceSizes(1);
         // workspace上预留100M
         workspaces[0] = VALUE_100 * VALUE_1024 * VALUE_1024;
-
         return true;
     }
     return false;
@@ -376,6 +369,7 @@ static bool IsEmptyInput(gert::TilingContext *context)
 
 ASCENDC_EXTERN_C ge::graphStatus TilingFlashAttentionScore(gert::TilingContext *context)
 {
+    OPS_LOG_W(context, "Start registering tiling.");
     if (CheckParams(context) != ge::GRAPH_SUCCESS) {
         return ge::GRAPH_FAILED;
     }
@@ -383,12 +377,12 @@ ASCENDC_EXTERN_C ge::graphStatus TilingFlashAttentionScore(gert::TilingContext *
     OPS_LOG_E_IF(compileInfoPtr == nullptr, context, return ge::GRAPH_FAILED, "compileInfoPtr is null");
     auto socVersion = compileInfoPtr->socVersion;
     if (socVersion == platform_ascendc::SocVersion::ASCEND910_95) {
-        OPS_LOG_W(context, "Current soc version is ASCEND910_95");
+        OPS_LOG_W(context, "Current soc version is ASCEND910_95.");
         if (IsEmptyInputRegbase(context)) {
             return ge::GRAPH_SUCCESS;
         }
     } else {
-        OPS_LOG_W(context, "Current soc version is not ASCEND910_95");
+        OPS_LOG_W(context, "Current soc version is not ASCEND910_95.");
         if (IsEmptyInput(context)) {
             return ge::GRAPH_SUCCESS;
         }
@@ -402,7 +396,6 @@ ASCENDC_EXTERN_C ge::graphStatus TilingPrepareForFlashAttentionScore(gert::Tilin
 {
     auto platformInfoPtr = context->GetPlatformInfo();
     OPS_LOG_E_IF(platformInfoPtr == nullptr, context, return ge::GRAPH_FAILED, "platformInfoPtr is null");
-
     auto compileInfoPtr = context->GetCompiledInfo<FlashAttentionScoreCompileInfo>();
     OPS_LOG_E_IF(compileInfoPtr == nullptr, context, return ge::GRAPH_FAILED, "compileInfoPtr is null");
 
