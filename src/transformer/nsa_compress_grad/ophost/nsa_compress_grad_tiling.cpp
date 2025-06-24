@@ -63,7 +63,7 @@ bool NsaCompressGradTiling::PreparePlatformInfo()
     }
     OPS_LOG_I(
         context_,
-        "NsaCompressGrad Platform info: aicNum(%u) aivNum(%u) ubSize(%lu).",
+        "NsaCompressGrad Platform info: aicNum(%lu) aivNum(%lu) ubSize(%lu).",
         aicNum_,
         aivNum_,
         ubMaxSize_

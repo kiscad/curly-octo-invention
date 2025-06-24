@@ -133,7 +133,7 @@ private:
     uint32_t nRowsOnce_ = 1;
     uint32_t nHeadOnce_ = 1;
     bool isOverLap_ = true;
-    bool deterministicFlag_ = false;
+    bool deterministicFlag_ = true;
 };
 
 template<typename T>
