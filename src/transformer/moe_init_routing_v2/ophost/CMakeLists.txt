@@ -30,6 +30,14 @@ if (NOT BUILD_OPEN_PROJECT)
     target_sources(opmaster_ct PRIVATE
         moe_init_routing_v2_tiling.cpp
     )
+
+    target_sources(aclnn_ops_train PRIVATE
+            aclnn_moe_init_routing_v2.cpp
+    )
+
+    target_sources(aclnn_ops_infer PRIVATE
+            aclnn_moe_init_routing_v2.cpp
+    )
 endif ()
 
 target_include_directories(optiling PRIVATE
