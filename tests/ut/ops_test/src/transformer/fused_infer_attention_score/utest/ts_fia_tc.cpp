@@ -2202,3 +2202,87 @@ TEST_F(Ts_Fia_Ascend910_9591, case_deepseek_mla_keyrope_null) // for mla
     cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
+
+TEST_F(Ts_Fia_Ascend910_9591, case_deepseek_mla_keyrope_null_qactqlen32) // for mla
+{
+    FiaCase cs;
+    cs.mParam.b = 32;
+    cs.mParam.n = 32;
+    cs.mParam.s = 256;
+    cs.mParam.d = 512;
+    cs.mParam.layout = "BNSD";
+    cs.mParam.numHeads = 32;
+    cs.mParam.kvNumHeads = 1;
+    cs.mParam.scaleValue = 1.0f;
+    cs.mParam.kvDataType = ge::DT_FLOAT16;
+    cs.mParam.blockSize = 128;
+
+    ASSERT_TRUE(cs.Init());
+    cs.query = Tensor("query", {32, 32, 2, 512}, "BNSD", ge::DT_FLOAT16, ge::FORMAT_ND);
+    cs.key = Tensor("key", {64, 1, 128, 512}, "BNSD", ge::DT_INT8, ge::FORMAT_ND);
+    cs.value = Tensor("value", {64, 1, 128, 512}, "BNSD", ge::DT_INT8, ge::FORMAT_ND);
+    cs.attentionOut = Tensor("attentionOut", {32, 32, 2, 512}, "BNSD", ge::DT_FLOAT16, ge::FORMAT_ND);
+    cs.actualSeqLengthsKV = Tensor("actualSeqLengthsKV", {32}, "B", ge::DT_INT64, ge::FORMAT_ND);
+    cs.actualSeqLengths = Tensor("actualSeqLengths", {32}, "B", ge::DT_INT64, ge::FORMAT_ND);
+    cs.antiquantScale = Tensor("antiquantScale", {2}, "1", cs.mParam.kvDataType, ge::FORMAT_ND);
+    cs.antiquantOffset = Tensor("antiquantOffset", {2}, "1", ge::DT_FLOAT, ge::FORMAT_ND);
+    cs.blocktable = Tensor("blockTable", {32, 2}, "BNSD", ge::DT_INT32, ge::FORMAT_ND);
+
+    cs.mOpInfo.mExp.mSuccess = false;
+    ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
+}
+
+TEST_F(Ts_Fia_Ascend910_9591, case_deepseek_mla_keyrope_null_qactqlen1) // for mla
+{
+    FiaCase cs;
+    cs.mParam.b = 32;
+    cs.mParam.n = 32;
+    cs.mParam.s = 256;
+    cs.mParam.d = 512;
+    cs.mParam.layout = "BNSD";
+    cs.mParam.numHeads = 32;
+    cs.mParam.kvNumHeads = 1;
+    cs.mParam.scaleValue = 1.0f;
+    cs.mParam.kvDataType = ge::DT_FLOAT16;
+    cs.mParam.blockSize = 128;
+
+    ASSERT_TRUE(cs.Init());
+    cs.query = Tensor("query", {32, 32, 2, 512}, "BNSD", ge::DT_FLOAT16, ge::FORMAT_ND);
+    cs.key = Tensor("key", {64, 1, 128, 512}, "BNSD", ge::DT_INT8, ge::FORMAT_ND);
+    cs.value = Tensor("value", {64, 1, 128, 512}, "BNSD", ge::DT_INT8, ge::FORMAT_ND);
+    cs.attentionOut = Tensor("attentionOut", {32, 32, 2, 512}, "BNSD", ge::DT_FLOAT16, ge::FORMAT_ND);
+    cs.actualSeqLengthsKV = Tensor("actualSeqLengthsKV", {32}, "B", ge::DT_INT64, ge::FORMAT_ND);
+    cs.actualSeqLengths = Tensor("actualSeqLengths", {32}, "B", ge::DT_INT64, ge::FORMAT_ND);
+    cs.blocktable = Tensor("blockTable", {32, 2}, "BNSD", ge::DT_INT32, ge::FORMAT_ND);
+
+    cs.mOpInfo.mExp.mSuccess = false;
+    ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
+}
+
+TEST_F(Ts_Fia_Ascend910_9591, case_deepseek_mla_keyrope_null_qactqlenq) // for mla
+{
+    FiaCase cs;
+    cs.mParam.b = 32;
+    cs.mParam.n = 32;
+    cs.mParam.s = 256;
+    cs.mParam.d = 512;
+    cs.mParam.layout = "BNSD";
+    cs.mParam.numHeads = 32;
+    cs.mParam.kvNumHeads = 1;
+    cs.mParam.scaleValue = 1.0f;
+    cs.mParam.kvDataType = ge::DT_FLOAT16;
+    cs.mParam.blockSize = 128;
+    cs.mParam.actualSeqLength = {10};
+
+    ASSERT_TRUE(cs.Init());
+    cs.query = Tensor("query", {32, 32, 2, 512}, "BNSD", ge::DT_FLOAT16, ge::FORMAT_ND);
+    cs.key = Tensor("key", {64, 1, 128, 512}, "BNSD", ge::DT_INT8, ge::FORMAT_ND);
+    cs.value = Tensor("value", {64, 1, 128, 512}, "BNSD", ge::DT_INT8, ge::FORMAT_ND);
+    cs.attentionOut = Tensor("attentionOut", {32, 32, 2, 512}, "BNSD", ge::DT_FLOAT16, ge::FORMAT_ND);
+    cs.actualSeqLengthsKV = Tensor("actualSeqLengthsKV", {32}, "B", ge::DT_INT64, ge::FORMAT_ND);
+    cs.actualSeqLengths = Tensor("actualSeqLengths", {32,32,64}, "B", ge::DT_INT64, ge::FORMAT_ND);
+    cs.blocktable = Tensor("blockTable", {32, 2}, "BNSD", ge::DT_INT32, ge::FORMAT_ND);
+
+    cs.mOpInfo.mExp.mSuccess = false;
+    ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
+}

@@ -82,7 +82,6 @@ class IFATilingV2 {
   ge::graphStatus ProcessAttenMask();
   ge::graphStatus ProcessAttenMaskSparsePFA();
   ge::graphStatus ProcessActualSeqLen();
-  ge::graphStatus ProcessQuant1();
   ge::graphStatus ProcessQuant2();
   ge::graphStatus ProcessDequant1();
   ge::graphStatus ProcessDequant2();
@@ -90,6 +89,7 @@ class IFATilingV2 {
   ge::graphStatus ProcessBlockTable();
   ge::graphStatus ProcessQPaddingSize();
   ge::graphStatus ProcessKVPaddingSize();
+  ge::graphStatus VerifyQuantScale2();
   bool EnableC1V1();
   void UpdatePerfMode();
   ge::graphStatus InitInOutMode();
@@ -101,7 +101,7 @@ class IFATilingV2 {
   ge::graphStatus CheckLse();
   ge::graphStatus CheckKVHeadNum(const gert::StorageShape *inputShape);
   ge::graphStatus CheckKeyShapeTensor(const gert::Shape& aShape, size_t idx);
-  ge::graphStatus ZeroTensorProcess();
+  ge::graphStatus EmptyTensorProcess();
 
   ge::graphStatus CheckUbSpace();
   ge::graphStatus CheckPABlockSize();
@@ -111,7 +111,7 @@ class IFATilingV2 {
   ge::graphStatus CheckQuant2Shape(const gert::Shape &inputParaShape);
   ge::graphStatus ProcessQuant2Dtype();
   ge::graphStatus CheckKVAntiQuantPerChannel(const gert::Shape &inputParaShape);
-  ge::graphStatus CheckKVAntiQuantParamsShapeInPageAttention(const gert::Shape &inputParaShape);
+  ge::graphStatus CheckKVAntiQuantShapePA(const gert::Shape &inputParaShape);
   ge::graphStatus CheckKVAntiQuantParaShapeLegal(const int64_t antiquantMode, const gert::Shape &inputParaShape);
   ge::graphStatus CheckAntiQuantParam(const int64_t antiquantMode, const gert::Tensor* antiquantScaleTensor, const gert::Tensor* antiquantOffsetTensor,
                                       const gert::CompileTimeTensorDesc* antiquantScaleDesc, const gert::CompileTimeTensorDesc* antiquantOffsetDesc);

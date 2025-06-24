@@ -1119,12 +1119,6 @@ ge::graphStatus IFATiling::ProcessPseShift()
         return GRAPH_FAILED;
     }
 
-    // pse shift D is not 16 aligned
-    OPS_ERR_IF(
-        headDim_ % 16 != 0,
-        OPS_LOG_E(context_->opName, "When Pse shift is enabled, D should be 16 aligned."),
-        return ge::GRAPH_FAILED);
-
     pseShiftFlag_ = true;
     return ge::GRAPH_SUCCESS;
 }
