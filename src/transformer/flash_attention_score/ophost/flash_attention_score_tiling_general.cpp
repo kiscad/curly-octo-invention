@@ -3763,7 +3763,11 @@ protected:
     {
         auto &tensorSizeParams = tilingData.tensorSizeParams;
         auto &coreParams = tilingData.coreParams;
-
+        // 走SameAB模板并满足条件S1BaseSize <= 256 && dSize == 192时使能L1自主管理，shareL1Size需设为0
+	    if (isSameAB && coreParams.get_s1BaseSize() <= 256 && dSize == 192) {
+            tilingData.bmm1TilingData.set_shareL1Size(0);
+            tilingData.bmm2TilingData.set_shareL1Size(0);
+        }
         size_t *workspaces = context_->GetWorkspaceSizes(1);
         int64_t bmm1Byetes = coreParams.get_nRatio() * tensorSizeParams.get_bmm1ResUbSize() * calcTypeSize;
         int64_t stage1Bytes = 0;
