@@ -113,7 +113,7 @@
   -   perTokenScaleOptional（aclTensorList *，计算输入）：可选参数，Device侧的aclTensorList，代表量化参数中的由x量化引入的缩放因子，[数据格式](common/数据格式.md)支持ND，一般情况下，只支持1维且长度与x的M相同。综合约束请参见[约束说明](#约束说明)。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品/A200I A2 Box异构组件、Atlas A3 训练系列产品/Atlas A3 推理系列产品：数据类型支持FLOAT32。
       - Atlas 推理系列产品：功能不支持，需传空指针。
-  -   groupListOptional（aclTensor *，计算输入）：可选参数，Device侧的aclTensor类型，代表输入和输出分组轴方向的matmul大小分布，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND。
+  -   groupListOptional（aclTensor *，计算输入）：可选参数，Device侧的aclTensor类型，代表输入和输出分组轴方向的matmul大小分布，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND。需注意：当输出中TensorList的长度为1时，groupListOptional中的最后一个值约束了输出数据的有效部分，groupListOptional中未指定的部分将不会参与更新。
   -   activationInputOptional（aclTensorList *，计算输入）：可选参数，Device侧的aclTensorList类型，代表激活函数的反向输入，当前只支持传入nullptr。
   -   activationQuantScaleOptional（aclTensorList *，计算输入）：可选参数，Device侧的aclTensorList类型，当前只支持传入nullptr。
   -   activationQuantOffsetOptional（aclTensorList *，计算输入）：可选参数，Device侧的aclTensorList类型，当前只支持传入nullptr。
@@ -162,8 +162,8 @@
   1.x、weight、biasOptional、scaleOptional、offsetOptional、antiquantScaleOptional、antiquantOffsetOptional、groupListOptional、splitItem、groupType、actType、out的数据类型和数据格式不在支持的范围内。
   2.weight的长度大于128；若bias不为空，bias的长度不等于weight的长度。
   3.groupListOptional维度为1。
-  4.splitItem为2、3的场景，y长度不等于1。
-  5.splitItem为0、1的场景，y长度不等于weight的长度，groupListOptional长度不等于weight的长度。
+  4.splitItem为2、3的场景，out长度不等于1。
+  5.splitItem为0、1的场景，out长度不等于weight的长度，groupListOptional长度不等于weight的长度。
   6.传入参数tuningConfigOptional的元素为负数，或者大于x的行数m。
   ```
 
@@ -443,7 +443,7 @@ int main() {
   aclTensorList* activationInput = nullptr;
   aclTensorList* activationQuantScale = nullptr;
   aclTensorList* activationQuantOffset = nullptr;
-  aclTensorList* y = nullptr;
+  aclTensorList* out = nullptr;
   aclTensorList* activationFeatureOut = nullptr;
   aclTensorList* dynQuantScaleOut = nullptr;
   int64_t splitItem = 3;
@@ -462,7 +462,7 @@ int main() {
   ret = CreateAclTensorListNz(wHostData, weightShape, weightDeviceAddr, aclDataType::ACL_BF16, &weight);
   CHECK_RET(ret == ACL_SUCCESS, return ret);
   // 创建y aclTensorList
-  ret = CreateAclTensorList(yShape, yDeviceAddr, aclDataType::ACL_BF16, &y);
+  ret = CreateAclTensorList(yShape, yDeviceAddr, aclDataType::ACL_BF16, &out);
   CHECK_RET(ret == ACL_SUCCESS, return ret);
   // 创建group_list aclTensor
   ret = CreateAclTensor_New<int64_t>(groupListData, groupListShape, &groupListDeviceAddr, aclDataType::ACL_INT64, &groupedList);
@@ -473,7 +473,7 @@ int main() {
 
   // 3. 调用CANN算子库API
   // 调用aclnnGroupedMatmulWeightNz第一段接口
-  ret = aclnnGroupedMatmulWeightNzGetWorkspaceSize(x, weight, bias, scale, offset, antiquantScale, antiquantOffset, perTokenScale, groupedList, activationInput, activationQuantScale, activationQuantOffset, splitItem, groupType, groupListType, actType, tuningConfig, 0, y, activationFeatureOut, dynQuantScaleOut, &workspaceSize, &executor);
+  ret = aclnnGroupedMatmulWeightNzGetWorkspaceSize(x, weight, bias, scale, offset, antiquantScale, antiquantOffset, perTokenScale, groupedList, activationInput, activationQuantScale, activationQuantOffset, splitItem, groupType, groupListType, actType, tuningConfig, 0, out, activationFeatureOut, dynQuantScaleOut, &workspaceSize, &executor);
   CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnGroupedMatmulWeightNzGetWorkspaceSize failed. ERROR: %d\n", ret); return ret);
   // 根据第一段接口计算出的workspaceSize申请device内存
   void* workspaceAddr = nullptr;
@@ -505,7 +505,7 @@ int main() {
   aclDestroyTensorList(x);
   aclDestroyTensorList(weight);
   aclDestroyTensorList(bias);
-  aclDestroyTensorList(y);
+  aclDestroyTensorList(out);
 
   // 7. 释放device资源，需要根据具体API的接口定义修改
   for (int i = 0; i < 1; i++) {

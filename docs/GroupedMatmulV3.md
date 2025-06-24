@@ -105,7 +105,7 @@
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持FLOAT16、BFLOAT16。
       - Atlas 推理系列产品：数据类型支持FLOAT16，功能暂不支持，需传空指针。
       - 昇腾910_95 AI处理器：功能暂不支持，需传空指针。
-  -   groupListOptional（aclTensor\*，计算输入）：可选参数，Device侧的aclTensor类型，代表输入和输出分组轴方向的matmul大小分布，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND。
+  -   groupListOptional（aclTensor\*，计算输入）：可选参数，Device侧的aclTensor类型，代表输入和输出分组轴方向的matmul大小分布，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND。需注意：当输出中TensorList的长度为1时，groupListOptional中的最后一个值约束了输出数据的有效部分，groupListOptional中未指定的部分将不会参与更新。
   -   splitItem（int64\_t，计算输入）：整数型参数，代表输出是否要做tensor切分，0/1代表输出为多tensor；2/3代表输出为单tensor。
   -   groupType（int64\_t，计算输入）：整数型参数，代表需要分组的轴，如矩阵乘为C[m,n]=A[m,k]xB[k,n]，则groupType取值-1：不分组，0：m轴分组，1：n轴分组，2：k轴分组。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：当前不支持n轴分组。
@@ -130,7 +130,7 @@
   3.传入参数x的元素为空指针，且传出参数y的元素不为空指针。
   4.传入参数x的元素不为空指针，且传出参数y的元素为空指针。
   - 返回161002（ACLNN_ERR_PARAM_INVALID）：
-  1.x、weight、biasOptional、scaleOptional、offsetOptional、antiquantScaleOptional、antiquantOffsetOptional、groupListOptional、splitItem、groupType、out的数据类型和数据格式不在支持的范围内。
+  1.x、weight、biasOptional、scaleOptional、offsetOptional、antiquantScaleOptional、antiquantOffsetOptional、groupListOptional、splitItem、groupType、y的数据类型和数据格式不在支持的范围内。
   2.weight的长度大于128；若bias不为空，bias的长度不等于weight的长度。
   3.groupListOptional维度为1。
   4.splitItem为2、3的场景，y长度不等于1。

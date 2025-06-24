@@ -130,7 +130,7 @@
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品/A200I A2 Box异构组件、Atlas A3 训练系列产品/Atlas A3 推理系列产品：数据类型支持FLOAT32。
       - Atlas 推理系列产品：功能不支持，需传空指针。
       - 昇腾910_95 AI处理器：数据类型支持FLOAT32、FLOAT8_E8M0。
-  -   groupListOptional（aclTensor *，计算输入）：可选参数，Device侧的aclTensor类型，代表输入和输出分组轴方向的matmul大小分布，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND。
+  -   groupListOptional（aclTensor *，计算输入）：可选参数，Device侧的aclTensor类型，代表输入和输出分组轴方向的matmul大小分布，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND。需注意：当输出中TensorList的长度为1时，groupListOptional中的最后一个值约束了输出数据的有效部分，groupListOptional中未指定的部分将不会参与更新。
   -   activationInputOptional（aclTensorList *，计算输入）：可选参数，Device侧的aclTensorList类型，代表激活函数的反向输入，当前只支持传入nullptr。
   -   activationQuantScaleOptional（aclTensorList *，计算输入）：可选参数，Device侧的aclTensorList类型，当前只支持传入nullptr。
   -   activationQuantOffsetOptional（aclTensorList *，计算输入）：可选参数，Device侧的aclTensorList类型，当前只支持传入nullptr。
@@ -172,14 +172,14 @@
   - 返回161001（ACLNN_ERR_PARAM_NULLPTR）：
   1.如果传入参数是必选输入、输出或者必选属性，且是空指针。
   2.传入参数weight的元素存在空指针。
-  3.传入参数x的元素为空指针，且传出参数y的元素不为空指针。
-  4.传入参数x的元素不为空指针，且传出参数y的元素为空指针。
+  3.传入参数x的元素为空指针，且传出参数out的元素不为空指针。
+  4.传入参数x的元素不为空指针，且传出参数out的元素为空指针。
   - 返回161002（ACLNN_ERR_PARAM_INVALID）：
   1.x、weight、biasOptional、scaleOptional、offsetOptional、antiquantScaleOptional、antiquantOffsetOptional、groupListOptional、splitItem、groupType、actType、out的数据类型和数据格式不在支持的范围内。
   2.weight的长度大于128；若bias不为空，bias的长度不等于weight的长度。
   3.groupListOptional维度为1。
-  4.splitItem为2、3的场景，y长度不等于1。
-  5.splitItem为0、1的场景，y长度不等于weight的长度，groupListOptional长度不等于weight的长度。
+  4.splitItem为2、3的场景，out长度不等于1。
+  5.splitItem为0、1的场景，out长度不等于weight的长度，groupListOptional长度不等于weight的长度。
   ```
 
 ### aclnnGroupedMatmulV4
@@ -483,7 +483,7 @@ REG_OP(GroupedMatmul)
       aclTensorList* activationInput = nullptr;
       aclTensorList* activationQuantScale = nullptr;
       aclTensorList* activationQuantOffset = nullptr;
-      aclTensorList* y = nullptr;
+      aclTensorList* out = nullptr;
       aclTensorList* activationFeatureOut = nullptr;
       aclTensorList* dynQuantScaleOut = nullptr;
       int64_t splitItem = 3;
@@ -501,7 +501,7 @@ REG_OP(GroupedMatmul)
       ret = CreateAclTensorList(biasShape, biasDeviceAddr, aclDataType::ACL_FLOAT16, &bias);
       CHECK_RET(ret == ACL_SUCCESS, return ret);
       // 创建y aclTensorList
-      ret = CreateAclTensorList(yShape, yDeviceAddr, aclDataType::ACL_FLOAT16, &y);
+      ret = CreateAclTensorList(yShape, yDeviceAddr, aclDataType::ACL_FLOAT16, &out);
       CHECK_RET(ret == ACL_SUCCESS, return ret);
       // 创建group_list aclTensor
       ret = CreateAclTensor_New<int64_t>(groupListData, groupListShape, &groupListDeviceAddr, aclDataType::ACL_INT64, &groupedList);
@@ -512,7 +512,7 @@ REG_OP(GroupedMatmul)
 
       // 3. 调用CANN算子库API
       // 调用aclnnGroupedMatmulV4第一段接口
-      ret = aclnnGroupedMatmulV4GetWorkspaceSize(x, weight, bias, scale, offset, antiquantScale, antiquantOffset, perTokenScale, groupedList, activationInput, activationQuantScale, activationQuantOffset, splitItem, groupType, groupListType, actType, y, activationFeatureOut, dynQuantScaleOut, &workspaceSize, &executor);
+      ret = aclnnGroupedMatmulV4GetWorkspaceSize(x, weight, bias, scale, offset, antiquantScale, antiquantOffset, perTokenScale, groupedList, activationInput, activationQuantScale, activationQuantOffset, splitItem, groupType, groupListType, actType, out, activationFeatureOut, dynQuantScaleOut, &workspaceSize, &executor);
       CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnGroupedMatmulGetWorkspaceSize failed. ERROR: %d\n", ret); return ret);
       // 根据第一段接口计算出的workspaceSize申请device内存
       void* workspaceAddr = nullptr;
@@ -544,7 +544,7 @@ REG_OP(GroupedMatmul)
       aclDestroyTensorList(x);
       aclDestroyTensorList(weight);
       aclDestroyTensorList(bias);
-      aclDestroyTensorList(y);
+      aclDestroyTensorList(out);
 
       // 7. 释放device资源，需要根据具体API的接口定义修改
       for (int i = 0; i < 1; i++) {
