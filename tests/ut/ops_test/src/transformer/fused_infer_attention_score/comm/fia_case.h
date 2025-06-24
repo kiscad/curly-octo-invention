@@ -53,10 +53,19 @@ public:
         ge::DataType qDataType = ge::DataType::DT_FLOAT16;
         ge::DataType kvDataType = ge::DataType::DT_FLOAT16;
         ge::DataType outDataType = ge::DataType::DT_FLOAT16;
+        std::vector<int64_t> actualSeqLength = {};
+        std::vector<int64_t> actualSeqLengthKV = {};
 
         Param();
     };
 
+    class DoTilingParam {
+        public:
+        gert::TilingContext* ctx = nullptr;
+        ge::graphStatus ret = ge::GRAPH_SUCCESS;
+        gert::Tensor* actualSeqLengthsTensor = nullptr;
+        gert::Tensor* actualSeqLengthsKVTensor = nullptr;
+    };
 
     int64_t h;
     Tensor query, key, value, pseShift, attenMask, actualSeqLengths, actualSeqLengthsKV, deqScale1, quantScale1,
@@ -66,12 +75,14 @@ public:
     OpInfo mOpInfo;
     Context mCtx;
     Param mParam;
+    gert::OpImplRegisterV2::TilingKernelFunc fiaTilingFunc = nullptr;
     FiaCase();
     FiaCase(const char *name, bool enable, const char *dbgInfo, OpInfo incre, Param param);
     bool Run() override;
     bool InitParam() override;
     bool InitOpInfo() override;
     bool InitCurrentCasePtr() override;
+    bool DoOpTiling(DoTilingParam& tilingParam);
 };
 
 } // namespace ops::adv::tests::fia

@@ -61,6 +61,23 @@ bool RunFusedInferAttentionScore(void *func, uint64_t tilingKey, int64_t blockDi
     return true;
 }
 
+extern "C" ge::graphStatus TilingFusedInferAttentionStub(gert::TilingContext* context)
+{
+    auto* fiaCase = static_cast<FiaCase*>(Case::GetCurrentCase());
+    if (fiaCase != nullptr) {
+        FiaCase::DoTilingParam p;
+        p.ctx = context;
+        p.ret = ge::GRAPH_SUCCESS;
+        p.actualSeqLengthsTensor = const_cast<gert::Tensor*>(context->GetOptionalInputTensor(5)); // 5: the index of actual seqlength
+        p.actualSeqLengthsKVTensor = const_cast<gert::Tensor*>(context->GetOptionalInputTensor(6)); // 6: the index of actual kvseqlength
+        if (!fiaCase->DoOpTiling(p)) {
+            return p.ret;
+        }
+        return fiaCase->fiaTilingFunc(context);
+    }
+    return ge::GRAPH_FAILED;
+}
+
 bool FiaCase::InitParam()
 {
     h = mParam.n * mParam.d;
@@ -87,6 +104,12 @@ bool FiaCase::InitParam()
         value = Tensor("value", {mParam.b, mParam.s, kvNum, mParam.d}, "BSND", mParam.kvDataType, ge::FORMAT_ND);
         attentionOut =
             Tensor("attentionOut", {mParam.b, 1, mParam.n, mParam.d}, "BSND", mParam.outDataType, ge::FORMAT_ND);
+    }
+    if (mParam.actualSeqLength.size() != 0) {
+        actualSeqLengths = Tensor("actualSeqLengths", {mParam.b}, "B", ge::DataType::DT_INT64, ge::FORMAT_ND);
+    }
+    if (mParam.actualSeqLengthKV.size() != 0) {
+        actualSeqLengthsKV = Tensor("actualSeqLengthsKV", {mParam.b}, "B", ge::DataType::DT_INT64, ge::FORMAT_ND);
     }
     return true;
 }
@@ -140,6 +163,17 @@ bool FiaCase::InitOpInfo()
     rst = rst && mCtx.SetKernelRunCbf(RunFusedInferAttentionScore);
     rst = rst && mCtx.SetKernelMainFunc((void *)fused_infer_attention_score);
     rst = rst && mOpInfo.SetContext(&mCtx);
+    auto* platform = Platform::GetGlobalPlatform();
+    if (platform == nullptr) {
+        LOG_ERR("Global Platform is null");
+        return false;
+    }
+    fiaTilingFunc = (gert::OpImplRegisterV2::TilingKernelFunc)platform->LoadOpTilingSoSym("DoOpTilingFusedInferAttentionScore");
+    if(fiaTilingFunc == nullptr) {
+        LOG_ERR("Can't get origin tiling func");
+        return false;
+    }
+    IMPL_OP(FusedInferAttentionScore).Tiling(TilingFusedInferAttentionStub);
     return rst;
 }
 
@@ -174,4 +208,17 @@ FiaCase::FiaCase()
 }
 FiaCase::Param::Param()
 {
+}
+
+bool FiaCase::DoOpTiling(DoTilingParam &tilingParam) {
+    if (tilingParam.ctx == nullptr) {
+        return false;
+    }
+    if (tilingParam.actualSeqLengthsTensor != nullptr && mParam.actualSeqLength.size() != 0) {
+        tilingParam.actualSeqLengthsTensor->SetData(gert::TensorData{mParam.actualSeqLength.data()});
+    }
+    if (tilingParam.actualSeqLengthsKVTensor != nullptr && mParam.actualSeqLengthKV.size() != 0) {
+        tilingParam.actualSeqLengthsKVTensor->SetData(gert::TensorData{mParam.actualSeqLengthKV.data()});
+    }
+    return true;
 }
