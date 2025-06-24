@@ -1044,7 +1044,7 @@ ASCENDC_EXTERN_C ge::graphStatus TilingGMM(gert::TilingContext* context) {
       const uint32_t groupNum = context->GetDynamicInputTensor(WEIGHT_INDEX, 0)->GetStorageShape().GetDim(0);
       const uint32_t quantGroupNum = context->GetDynamicInputTensor(SCALE_INDEX, 0)->GetStorageShape().GetDim(1);
       std::array<int64_t, FIVE> mKNList = {groupNum, m, k, n, wNZ}; // 5: input shape info size
-      const int is_in_a8w4_white_list = A8W4_PRETILING_WHITE_LIST.count(mKNList);
+      const int is_in_a8w4_white_list = A8W4_PRETILING_WHITE_LIST.count(mKNList) && quantGroupNum != 0 && k / quantGroupNum == 256 && k % quantGroupNum == 0; // 256: 新方案只支持256 pergroup
 
       tilingData.gmmBaseParams.set_coreNum(usedCoreNum_);
       tilingData.gmmBaseParams.set_groupNum(groupNum);
@@ -1060,14 +1060,18 @@ ASCENDC_EXTERN_C ge::graphStatus TilingGMM(gert::TilingContext* context) {
       context->SetBlockDim(aicNum);
 
       //GEMM Tiling
-      constexpr uint32_t A8W4_MSD_BASE_M = 16;
+      const uint32_t avg_m = groupNum != 0 ? m / groupNum : 1;
+      const bool isShortM = avg_m < 128;
+      uint32_t A8W4_MSD_BASE_M = isShortM ? 64 : 128;
       constexpr uint32_t A8W4_MSD_BASE_M_NEW = 32;
       constexpr uint32_t A8W4_MSD_BASE_K = 256;
+      uint32_t A8W4_MSD_BASE_N = isShortM ? 512 : 256;
 #ifndef TESTS_UT_OPS_TEST_CI_PR
-      constexpr uint32_t A8W4_MSD_BASE_N = 512;
+      constexpr uint32_t A8W4_MSD_BASE_N_NEW = 512;
 #else
-      constexpr uint32_t A8W4_MSD_BASE_N = 256;
+      constexpr uint32_t A8W4_MSD_BASE_N_NEW = 256;
 #endif
+
       matmul_tiling::PlatformInfo platformInfo;
       InitPlatformInfo(compileInfoPtr, platformInfo);
       matmul_tiling::MultiCoreMatmulTiling mm(platformInfo);
@@ -1082,11 +1086,12 @@ ASCENDC_EXTERN_C ge::graphStatus TilingGMM(gert::TilingContext* context) {
       if (is_in_a8w4_white_list) {
         mm.SetOrgShape(A8W4_MSD_BASE_M_NEW, n, k);
         mm.SetShape(A8W4_MSD_BASE_M_NEW, n, k);
+        mm.SetFixSplit(A8W4_MSD_BASE_M_NEW, A8W4_MSD_BASE_N_NEW, A8W4_MSD_BASE_K);
       } else {
         mm.SetOrgShape(A8W4_MSD_BASE_M, n, k);
         mm.SetShape(A8W4_MSD_BASE_M, A8W4_MSD_BASE_N, k);
+        mm.SetFixSplit(A8W4_MSD_BASE_M, A8W4_MSD_BASE_N, A8W4_MSD_BASE_K);
       }
-      mm.SetFixSplit(A8W4_MSD_BASE_M, A8W4_MSD_BASE_N, A8W4_MSD_BASE_K);
       if (mm.GetTiling(tilingData.mmTilingData) == -1){
         return ge::GRAPH_FAILED;
       }
