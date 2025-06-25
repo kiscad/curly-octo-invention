@@ -1367,7 +1367,7 @@ __aicore__ inline void NsaSelectAttentionInfer<NSAT>::ComputeMm2(uint32_t loop) 
         } else if (actualLenDims == 1) {
             curActualSeqLenCurBatch = actualSeqLengthsGm.GetValue(0);
         } else {
-            curActualSeqLenCurBatch = actualSeqLengthsGm.GetValue(bIdx);
+            curActualSeqLenCurBatch = actualSeqLengthsGm.GetValue(info.bIdx);
         }
         while (copyStartRowCnt < kActCopyRowCount) {
             if (xMM2 == currentTopDealMM2) {
