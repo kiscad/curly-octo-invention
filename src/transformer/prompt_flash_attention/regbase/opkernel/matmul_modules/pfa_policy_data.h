@@ -113,7 +113,7 @@ struct IFAMLAPaMatmulPolicyData {
 namespace AscendC {
 namespace Impl {
 namespace Detail {
-static constexpr AscendC::TQueConfig TSCM_CONFIG = {.nd2nz = false,
+static constexpr AscendC::TQueConfig TSCM_CONFIG_PFA = {.nd2nz = false,
     .nz2nd = false,
     .scmBlockGroup = true,
     .bufferLen = 0,
@@ -123,15 +123,15 @@ static constexpr AscendC::TQueConfig TSCM_CONFIG = {.nd2nz = false,
     .enableStaticEvtId = true};
 
 // L1 global variable
-struct GlobalTscmArray {
-    __aicore__ inline GlobalTscmArray () {};
+struct PFAGlobalTscmArray {
+    __aicore__ inline PFAGlobalTscmArray () {};
 #ifndef __CCE_KT_TEST__
-    AscendC::TSCM<AscendC::TPosition::GM, 1, &TSCM_CONFIG> localScm[6]; // q k v各两块共6块常驻l1buf
+    AscendC::TSCM<AscendC::TPosition::GM, 1, &TSCM_CONFIG_PFA> localScm[6]; // q k v各两块共6块常驻l1buf
 #else
     AscendC::TSCM<TPosition::GM, 1, 0x4> localScm[6]; // q k v各两块共6块常驻l1buf
 #endif
 };
-__BLOCK_LOCAL__ __inline__ GlobalTscmArray* tscmGlobal;
+__BLOCK_LOCAL__ __inline__ PFAGlobalTscmArray* tscmGlobalPFA;
 }
 }
 }

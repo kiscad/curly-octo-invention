@@ -82,7 +82,7 @@ public:
     using mm2Type = typename AscendC::Conditional<PFAT::isUseNormMatmul,
         Matmul<a2Type, b2Type, c2Type, bias2Type, PFAT::GetMM2Config()>,
         Matmul<a2Type, b2Type, c2Type, bias2Type, stcMm2cfg, matmul::MatmulCallBackFunc<nullptr, nullptr, nullptr>,
-        Bmm2ConstPolicySelector<PFAT::MM_TYPE,
+        PFABmm2ConstPolicySelector<PFAT::MM_TYPE,
         ((PFAT::sInner == SINNER_CONST_256) && (PFAT::useDN))>::template Result>>::type;
 
     PromptFlashAttentionNormalMM1<PFAT, mm1Type> mm1;

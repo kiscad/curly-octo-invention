@@ -68,6 +68,50 @@ using namespace AscendC;
 #define COPY_BMM2_TILING_DATA(tiling, need_cube) COPY_TILING_DATA(tiling, need_cube)
 #endif
 
+#ifdef __DAV_C310_CUBE__ // CUBE 实现
+
+#define REGBASE_COPY_TILING_DATA(tiling)                            \
+
+#define INVOKE_IFA_GENERAL_OP_IMPL_ASCEND910_95_FA(templateClass, vec1ResultSize, qkvSize, ...)                   \
+  do {                                                                                                    \
+    templateClass<__VA_ARGS__> op;                                                                        \
+    AscendC::Impl::Detail::GlobalTscmArray tscmArray;                                                     \
+    AscendC::Impl::Detail::tscmGlobal = &tscmArray;                                                       \
+    TSCM<QuePosition::VECIN, 1, 0x4> vec1ScmPing;                                                         \
+    TSCM<QuePosition::VECIN, 1, 0x4> vec1ScmPong;                                                         \
+    tPipe.InitBuffer(vec1ScmPing, 1, vec1ResultSize);                                                     \
+    tPipe.InitBuffer(vec1ScmPong, 1, vec1ResultSize);                                                     \
+    tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobal->localQue[0], 1, qkvSize);                         \
+    tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobal->localQue[1], 1, qkvSize);                         \
+    tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobal->localQue[2], 1, qkvSize);                         \
+    tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobal->localQue[3], 1, qkvSize);                         \
+    tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobal->localQue[4], 1, qkvSize);                         \
+    tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobal->localQue[5], 1, qkvSize);                         \
+    REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.bmm1, (TCubeTiling *)nullptr, op.bmm2, (TCubeTiling *)nullptr);            \
+  } while (0)
+#else // VECTOR 实现
+
+#define REGBASE_COPY_TILING_DATA(tiling)                                                                                    \
+  GET_TILING_DATA_WITH_STRUCT(FlashAttentionScoreSimplifiedTilingData, tilingDataIn, tiling);                               \
+  const FlashAttentionScoreSimplifiedTilingData *__restrict tilingData = &tilingDataIn;                                     \
+
+#define INVOKE_IFA_GENERAL_OP_IMPL_ASCEND910_95_FA(templateClass, vec1ResultSize, qkvSize, ...)                             \
+  do {                                                                                                                      \
+    if (query == nullptr) {return;}                                                                                         \
+    REGBASE_COPY_TILING_DATA(tiling);                                                                                       \
+    templateClass<__VA_ARGS__> op;                                                                                          \
+    TSCM<QuePosition::VECIN, 1, 0x4> vec1ScmPing;                                                                           \
+    TSCM<QuePosition::VECIN, 1, 0x4> vec1ScmPong;                                                                           \
+    tPipe.InitBuffer(vec1ScmPing, 1, vec1ResultSize);                                                                       \
+    tPipe.InitBuffer(vec1ScmPong, 1, vec1ResultSize);                                                                       \
+    REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.bmm1, (TCubeTiling *)nullptr, op.bmm2, (TCubeTiling *)nullptr);      \
+    op.Init(query, key, value, pseShift, nullptr, nullptr, attenMask, nullptr, actualSeqLengthsQ,                           \
+      actualSeqLengths, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, attentionOut, user, vec1ScmPing,              \
+      vec1ScmPong, tilingData, &tPipe);                                                                                     \
+    op.Process();                                                                                                           \
+  } while (0)
+#endif
+
 #if (__CCE_AICORE__ == 310) || (defined __DAV_310R6__)
 #define MM1_OBJ op.mm1Processor.mm
 #define MM2_OBJ op.mm2Processor.bmm2

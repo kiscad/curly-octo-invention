@@ -49,8 +49,8 @@ constexpr uint32_t DSIZE_CONST_256 = 256;
 constexpr uint32_t DSIZE_CONST_512 = 512;
 constexpr uint32_t DSIZE_CONST_576 = 576;
 
-constexpr static uint32_t NEGATIVE_MIN_VAULE_FP32 = 0xFF7FFFFF;
-constexpr static uint32_t NEGATIVE_MIN_VAULE_FP16 = 0xC77FE000;
+constexpr static uint32_t PFA_NEGATIVE_MIN_VAULE_FP32 = 0xFF7FFFFF;
+constexpr static uint32_t PFA_NEGATIVE_MIN_VAULE_FP16 = 0xC77FE000;
 constexpr static uint32_t NEGATIVE_MAX_VAULE_FP32 = 0x7F7FFFFF;
 
 constexpr static int64_t SPARSE_MODE_INT_MAX = 2147483647;
@@ -693,7 +693,7 @@ enum class PFAMatMulType {
     MM_DN,
 };
 
-enum class DTemplateType {
+enum class PFADTemplateType {
     PFA_PA_BMM1 = 0,
     PFA_PA_BMM2
 };
@@ -820,7 +820,7 @@ struct ConstPolicySelector {
 };
 
 template<PFAMatMulType MM_TYPE, bool isSInner256>
-struct Bmm2ConstPolicySelector {
+struct PFABmm2ConstPolicySelector {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : AscendC::Impl::Detail::MatmulPolicy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
@@ -832,7 +832,7 @@ struct ConstPolicySelector<PFAMatMulType::MM_PFA> {
 };
 
 template<>
-struct Bmm2ConstPolicySelector<PFAMatMulType::MM_PFA, false> {
+struct PFABmm2ConstPolicySelector<PFAMatMulType::MM_PFA, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : AscendC::Impl::Detail::PFANormBmm2Policy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
@@ -844,7 +844,7 @@ struct ConstPolicySelector<PFAMatMulType::MM_IFA_MLA> {
 };
 
 template<>
-struct Bmm2ConstPolicySelector<PFAMatMulType::MM_IFA_MLA, false> {
+struct PFABmm2ConstPolicySelector<PFAMatMulType::MM_IFA_MLA, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : AscendC::Impl::Detail::IFAMLABmm2Policy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
@@ -856,7 +856,7 @@ struct ConstPolicySelector<PFAMatMulType::MM_PA> {
 };
 
 template<>
-struct Bmm2ConstPolicySelector<PFAMatMulType::MM_PA, false> {
+struct PFABmm2ConstPolicySelector<PFAMatMulType::MM_PA, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : AscendC::Impl::Detail::FAPaBmm2Policy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
@@ -868,7 +868,7 @@ struct ConstPolicySelector<PFAMatMulType::MM_PA_D512> {
 };
 
 template<>
-struct Bmm2ConstPolicySelector<PFAMatMulType::MM_PA_D512, false> {
+struct PFABmm2ConstPolicySelector<PFAMatMulType::MM_PA_D512, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : AscendC::Impl::Detail::FAPaBmm2Policy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
@@ -880,7 +880,7 @@ struct ConstPolicySelector<PFAMatMulType::MM_IFA_MLA_PA> {
 };
 
 template<>
-struct Bmm2ConstPolicySelector<PFAMatMulType::MM_IFA_MLA_PA, false> {
+struct PFABmm2ConstPolicySelector<PFAMatMulType::MM_IFA_MLA_PA, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : AscendC::Impl::Detail::IFAMLAPaBmm2Policy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
@@ -892,13 +892,13 @@ struct ConstPolicySelector<PFAMatMulType::MM_DN> {
 };
 
 template<>
-struct Bmm2ConstPolicySelector<PFAMatMulType::MM_DN, true> {
+struct PFABmm2ConstPolicySelector<PFAMatMulType::MM_DN, true> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : AscendC::Impl::Detail::PFABmm2PolicyDN<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<>
-struct Bmm2ConstPolicySelector<PFAMatMulType::MM_DN, false> {
+struct PFABmm2ConstPolicySelector<PFAMatMulType::MM_DN, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : AscendC::Impl::Detail::PFANormBmm2Policy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };

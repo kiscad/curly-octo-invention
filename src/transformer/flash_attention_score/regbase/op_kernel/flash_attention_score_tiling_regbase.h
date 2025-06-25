@@ -99,6 +99,30 @@ public:
     int64_t pseAlibiBaseS1;
     int64_t pseAlibiBaseS2;
 
+    // PFA
+    uint8_t deqScaleFlag;  // 0: uint64  1: float32
+    uint8_t deqScale2Flag;  // 0: uint64  1: float32
+    uint8_t isActualSeqLengthsNull;
+    uint8_t isActualSeqLengthsKVNull;
+    uint32_t actualSeqLengthsSize;
+    uint32_t actualSeqLengthsKVSize;
+    uint8_t isKvContinuous;
+    uint8_t fromFused;
+    uint8_t isBSNDOut;
+    uint8_t isGqa;
+    uint8_t isSoftMaxLseEnable;
+    uint8_t isActualSharedPrefixLenNull;
+    uint8_t isQHasLeftPadding;
+    uint8_t isKVHasLeftPadding;
+    uint32_t ropeHeadSize;
+    uint32_t prefixSeqInnerSize;
+    uint32_t gOfMla;
+    int32_t blockSize;
+    int32_t blockTableDim2;
+    int32_t paBlockNumSum;
+    uint32_t paLayoutType;
+    int32_t attenMaskS1Size;
+
     int64_t get_bSize() const {return bSize;}
 
     void set_bSize(int64_t bSize) {this->bSize = bSize;}
@@ -254,6 +278,94 @@ public:
     int64_t get_pseAlibiBaseS2() const {return pseAlibiBaseS2;}
 
     void set_pseAlibiBaseS2(int64_t pseAlibiBaseS2) {this->pseAlibiBaseS2 = pseAlibiBaseS2;}
+
+    uint8_t get_deqScaleFlag() const {return deqScaleFlag;}
+
+    void set_deqScaleFlag(uint8_t deqScaleFlag) {this->deqScaleFlag = deqScaleFlag;}
+
+    uint8_t get_deqScale2Flag() const {return deqScale2Flag;}
+
+    void set_deqScale2Flag(uint8_t deqScale2Flag) {this->deqScale2Flag = deqScale2Flag;}
+
+    uint8_t get_isActualSeqLengthsNull() const {return isActualSeqLengthsNull;}
+
+    void set_isActualSeqLengthsNull(uint8_t isActualSeqLengthsNull) {this->isActualSeqLengthsNull = isActualSeqLengthsNull;}
+
+    uint8_t get_isActualSeqLengthsKVNull() const {return isActualSeqLengthsKVNull;}
+
+    void set_isActualSeqLengthsKVNull(uint8_t isActualSeqLengthsKVNull) {this->isActualSeqLengthsKVNull = isActualSeqLengthsKVNull;}
+
+    uint32_t get_actualSeqLengthsSize() const {return actualSeqLengthsSize;}
+
+    void set_actualSeqLengthsSize(uint32_t actualSeqLengthsSize) {this->actualSeqLengthsSize = actualSeqLengthsSize;}
+
+    uint32_t get_actualSeqLengthsKVSize() const {return actualSeqLengthsKVSize;}
+
+    void set_actualSeqLengthsKVSize(uint32_t actualSeqLengthsKVSize) {this->actualSeqLengthsKVSize = actualSeqLengthsKVSize;}
+
+    uint8_t get_isKvContinuous() const {return isKvContinuous;}
+
+    void set_isKvContinuous(uint8_t isKvContinuous) {this->isKvContinuous = isKvContinuous;}
+
+    uint8_t get_fromFused() const {return fromFused;}
+
+    void set_fromFused(uint8_t fromFused) {this->fromFused = fromFused;}
+
+    uint8_t get_isBSNDOut() const {return isBSNDOut;}
+
+    void set_isBSNDOut(uint8_t isBSNDOut) {this->isBSNDOut = isBSNDOut;}
+
+    uint8_t get_isGqa() const {return isGqa;}
+
+    void set_isGqa(uint8_t isGqa) {this->isGqa = isGqa;}
+
+    uint8_t get_isSoftMaxLseEnable() const {return isSoftMaxLseEnable;}
+
+    void set_isSoftMaxLseEnable(uint8_t isSoftMaxLseEnable) {this->isSoftMaxLseEnable = isSoftMaxLseEnable;}
+
+    uint8_t get_isActualSharedPrefixLenNull() const {return isActualSharedPrefixLenNull;}
+
+    void set_isActualSharedPrefixLenNull(uint8_t isActualSharedPrefixLenNull) {this->isActualSharedPrefixLenNull = isActualSharedPrefixLenNull;}
+
+    uint8_t get_isQHasLeftPadding() const {return isQHasLeftPadding;}
+
+    void set_isQHasLeftPadding(uint8_t isQHasLeftPadding) {this->isQHasLeftPadding = isQHasLeftPadding;}
+
+    uint8_t get_isKVHasLeftPadding() const {return isKVHasLeftPadding;}
+
+    void set_isKVHasLeftPadding(uint8_t isKVHasLeftPadding) {this->isKVHasLeftPadding = isKVHasLeftPadding;}
+
+    uint32_t get_ropeHeadSize() const {return ropeHeadSize;}
+
+    void set_ropeHeadSize(uint32_t ropeHeadSize) {this->ropeHeadSize = ropeHeadSize;}
+
+    uint32_t get_prefixSeqInnerSize() const {return prefixSeqInnerSize;}
+
+    void set_prefixSeqInnerSize(uint32_t prefixSeqInnerSize) {this->prefixSeqInnerSize = prefixSeqInnerSize;}
+
+    uint32_t get_gOfMla() const {return gOfMla;}
+
+    void set_gOfMla(uint32_t gOfMla) {this->gOfMla = gOfMla;}
+
+    int32_t get_blockSize() const {return blockSize;}
+
+    void set_blockSize(int32_t blockSize) {this->blockSize = blockSize;}
+
+    int32_t get_blockTableDim2() const {return blockTableDim2;}
+
+    void set_blockTableDim2(int32_t blockTableDim2) {this->blockTableDim2 = blockTableDim2;}
+
+    int32_t get_paBlockNumSum() const {return paBlockNumSum;}
+
+    void set_paBlockNumSum(int32_t paBlockNumSum) {this->paBlockNumSum = paBlockNumSum;}
+
+    uint32_t get_paLayoutType() const {return paLayoutType;}
+
+    void set_paLayoutType(uint32_t paLayoutType) {this->paLayoutType = paLayoutType;}
+
+    uint32_t get_attenMaskS1Size() const {return attenMaskS1Size;}
+
+    void set_attenMaskS1Size(uint32_t attenMaskS1Size) {this->attenMaskS1Size = attenMaskS1Size;}
 };
 
 class MultiCoreParamsRegbase {
@@ -312,10 +424,43 @@ public:
     void set_shapeTotalSize(int64_t shapeTotalSize) {this->shapeTotalSize = shapeTotalSize;}
 };
 
+class InitOutputParams {
+public:
+    uint32_t singleCoreSize;
+    uint8_t needInit;
+    uint8_t isOneN;
+    uint8_t rsvd[2];
+    int64_t totalOutputSize;
+    int64_t totalSoftMaxLseOutputSize;
+
+    uint32_t get_singleCoreSize() const {return singleCoreSize;}
+
+    void set_singleCoreSize(uint32_t singleCoreSize) {this->singleCoreSize = singleCoreSize;}
+
+    uint8_t get_needInit() const {return needInit;}
+
+    void set_needInit(uint8_t needInit) {this->needInit = needInit;}
+
+    uint8_t get_isOneN() const {return isOneN;}
+
+    void set_isOneN(uint8_t isOneN) {this->isOneN = isOneN;}
+
+    uint8_t *get_rsvdPtr() {return rsvd;}
+
+    int64_t get_totalOutputSize() const {return totalOutputSize;}
+
+    void set_totalOutputSize(int64_t totalOutputSize) {this->totalOutputSize = totalOutputSize;}
+
+    int64_t get_totalSoftMaxLseOutputSize() const {return totalSoftMaxLseOutputSize;}
+
+    void set_totalSoftMaxLseOutputSize(int64_t totalSoftMaxLseOutputSize) {this->totalSoftMaxLseOutputSize = totalSoftMaxLseOutputSize;}
+};
+
 class FlashAttentionScoreSimplifiedTilingData {
 public:
     InputParamsRegbase inputParamsRegbase;
     MultiCoreParamsRegbase multiCoreParamsRegbase;
     DropmaskParamsRegbase dropmaskParamsRegbase;
+    InitOutputParams initOutputParams;
 };
 }  // namespace optiling

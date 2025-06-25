@@ -22,10 +22,14 @@
 #include <graph/utils/type_utils.h>
 #include "error/ops_error.h"
 #include "register/op_def_registry.h"
+#include "../../prompt_flash_attention/regbase/ophost/prompt_flash_attention_tiling_v2.h"
 
 using namespace ge;
 using namespace AscendC;
 namespace optiling {
+
+const int64_t tokenDefault = 2147483647; // 2147483647 for token default value
+const int32_t sparseDefault = 0;
 
 template <typename T> inline T Align(T num, T rnd)
 {
@@ -3005,6 +3009,74 @@ std::string DataTypeToSerialString(ge::DataType type)
         OPS_LOG_E("IncreFlashAttention", "datatype %d not support", type);
         return "UNDEFINED";
     }
+}
+
+ge::graphStatus PFAConvertContext(ContextParamsForPFATiling &contextKeyParams, gert::TilingContext *context)
+{
+    contextKeyParams.opName = context->GetNodeName();
+    contextKeyParams.isKvContinuous = 1;
+    contextKeyParams.emptyTensor = 0;
+    contextKeyParams.fromTilingSink = 0;
+    contextKeyParams.fromFused = 71; // 71 for default value
+    contextKeyParams.pseShift = context->GetOptionalInputTensor(PSE_SHIFT_INPUT_INDEX);
+    contextKeyParams.attentionMask = context->GetOptionalInputTensor(ATTEN_MASK_INPUT_INDEX);
+    contextKeyParams.actualSeqenceLengthQ = nullptr;
+    contextKeyParams.actualSeqenceLengthKV = nullptr;
+    contextKeyParams.antiquantScale = context->GetOptionalInputTensor(ANTIQUANT_SCALE_INPUT_INDEX);
+    contextKeyParams.antiquantOffset = context->GetOptionalInputTensor(ANTIQUANT_OFFSET_INPUT_INDEX);
+    contextKeyParams.inputDataType = context->GetInputDesc(QUERY_INPUT_INDEX)->GetDataType();
+    contextKeyParams.kDataType = context->GetInputDesc(KEY_INPUT_INDEX)->GetDataType();
+    contextKeyParams.vDataType = context->GetInputDesc(VALUE_INPUT_INDEX)->GetDataType();
+    contextKeyParams.blockTable = context->GetOptionalInputTensor(BLOCK_TABLE_INPUT_INDEX);
+    contextKeyParams.kvPaddingSize = context->GetOptionalInputTensor(KV_PADDING_SIZE_INPUT_INDEX);
+    contextKeyParams.keySharedPrefix = (nullptr);
+    contextKeyParams.valueSharedPrefix = (nullptr);
+    contextKeyParams.actualSharedPrefixLen = (nullptr);
+    contextKeyParams.pseShiftDataType = (contextKeyParams.pseShift != nullptr) ?
+        context->GetOptionalInputDesc(PSE_SHIFT_INPUT_INDEX)->GetDataType() : contextKeyParams.inputDataType;
+    contextKeyParams.maskDataType = (contextKeyParams.attentionMask != nullptr) ?
+        context->GetOptionalInputDesc(ATTEN_MASK_INPUT_INDEX)->GetDataType() : contextKeyParams.inputDataType;
+    contextKeyParams.blockTableType = (context->GetOptionalInputDesc(BLOCK_TABLE_INPUT_INDEX) != nullptr) ?
+        context->GetOptionalInputDesc(BLOCK_TABLE_INPUT_INDEX)->GetDataType() : ge::DT_INT32;
+    contextKeyParams.outputDataType = context->GetOutputDesc(0)->GetDataType();
+    contextKeyParams.queryInputShape = context->GetInputShape(QUERY_INPUT_INDEX);
+    contextKeyParams.keyInputShape = context->GetInputShape(KEY_INPUT_INDEX);
+    contextKeyParams.valueInputShape = context->GetInputShape(VALUE_INPUT_INDEX);
+    contextKeyParams.pseShiftShape = context->GetOptionalInputShape(PSE_SHIFT_INPUT_INDEX);
+    contextKeyParams.attentionMaskShape = context->GetOptionalInputShape(ATTEN_MASK_INPUT_INDEX);
+    contextKeyParams.deqScale1Shape = context->GetOptionalInputShape(DEQUANT_SCALE_1_INPUT_INDEX);
+    contextKeyParams.scale1Shape = context->GetOptionalInputShape(QUANT_SCALE_1_INPUT_INDEX);
+    contextKeyParams.deqScale2Shape = context->GetOptionalInputShape(DEQUANT_SCALE_2_INPUT_INDEX);
+    contextKeyParams.scale2Shape = context->GetOptionalInputShape(QUANT_SCALE_2_INPUT_INDEX);
+    contextKeyParams.offset2Shape = context->GetOptionalInputShape(QUANT_OFFSET_2_INPUT_INDEX);
+    contextKeyParams.antiquantScaleShape = context->GetOptionalInputShape(ANTIQUANT_SCALE_INPUT_INDEX);
+    contextKeyParams.antiquantOffsetShape = context->GetOptionalInputShape(ANTIQUANT_OFFSET_INPUT_INDEX);
+    contextKeyParams.blockTableShape = context->GetOptionalInputShape(BLOCK_TABLE_INPUT_INDEX);
+    contextKeyParams.outputShape = context->GetOutputShape(0);
+    auto attrs = context->GetAttrs();
+    contextKeyParams.innerPrecisePtr = attrs->GetAttrPointer<int64_t>(INNER_PRECISE_ATTR_INDEX);
+    contextKeyParams.headsNumber = attrs->GetAttrPointer<int32_t>(NUM_HEADS_ATTR_INDEX);
+    contextKeyParams.sparseMode = &sparseDefault;
+    contextKeyParams.preToken = &tokenDefault;
+    contextKeyParams.nextToken = &tokenDefault;
+    contextKeyParams.scaleValue = attrs->GetAttrPointer<float>(SCALE_VALUE_ATTR_INDEX);
+    contextKeyParams.layout = attrs->GetAttrPointer<char>(LAYOUT_ATTR_INDEX);
+    contextKeyParams.numKeyValueHeads = attrs->GetAttrPointer<int32_t>(KV_NUM_HEADS_ATTR_INDEX);
+    contextKeyParams.workspaceSize = context->GetWorkspaceSizes(1);
+    contextKeyParams.compileInfoPtr = reinterpret_cast<const PromptFlashAttentionCompileInfo *>(context->GetCompileInfo());
+    contextKeyParams.isBSNDOut = (string(contextKeyParams.layout) == "BNSD_BSND") ? 1 : 0;
+
+    contextKeyParams.deqScaleType = (context->GetOptionalInputDesc(DEQUANT_SCALE_1_INPUT_INDEX) != nullptr) ?
+        context->GetOptionalInputDesc(DEQUANT_SCALE_1_INPUT_INDEX)->GetDataType() : contextKeyParams.inputDataType;
+    contextKeyParams.deqScale2Type = (context->GetOptionalInputDesc(DEQUANT_SCALE_2_INPUT_INDEX) != nullptr) ?
+        context->GetOptionalInputDesc(DEQUANT_SCALE_2_INPUT_INDEX)->GetDataType() : contextKeyParams.inputDataType;
+
+    contextKeyParams.quantScale2Type = (context->GetOptionalInputDesc(QUANT_SCALE_2_INPUT_INDEX) != nullptr) ?
+        context->GetOptionalInputDesc(QUANT_SCALE_2_INPUT_INDEX)->GetDataType() : ge::DT_FLOAT;
+    contextKeyParams.quantOffset2Type = (context->GetOptionalInputDesc(QUANT_OFFSET_2_INPUT_INDEX) != nullptr) ?
+        context->GetOptionalInputDesc(QUANT_OFFSET_2_INPUT_INDEX)->GetDataType() : ge::DT_FLOAT;
+
+    return ge::GRAPH_SUCCESS;
 }
 
 ge::graphStatus TilingIncreFlashAttentionAdapter(gert::TilingContext *context, IncreFlashAttentionContext &ifaContext,

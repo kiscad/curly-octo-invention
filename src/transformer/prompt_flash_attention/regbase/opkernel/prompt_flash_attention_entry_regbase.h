@@ -29,17 +29,17 @@
     auto maskByteNum = baseParams.maskTypeByteNum;                                                                      \
     auto outputTypeByteNum = baseParams.outputTypeByteNum;                                                              \
     const PromptFlashAttentionTilingData* __restrict tiling_data = nullptr;                                             \
-    AscendC::Impl::Detail::GlobalTscmArray tscmArray;                                                                   \
-    AscendC::Impl::Detail::tscmGlobal = &tscmArray;                                                                     \
+    AscendC::Impl::Detail::PFAGlobalTscmArray tscmArray;                                                                   \
+    AscendC::Impl::Detail::tscmGlobalPFA = &tscmArray;                                                                     \
     TSCM<QuePosition::VECIN, 1, 0x4> bmm2Scm[2];                                                                        \
     tPipe.InitBuffer(bmm2Scm[0], 1, 65536);                                                                             \
     tPipe.InitBuffer(bmm2Scm[1], 1, 65536);                                                                             \
-    tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobal->localScm[0], 1, L1BUFSIZE);                                     \
-    tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobal->localScm[1], 1, L1BUFSIZE);                                     \
-    tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobal->localScm[2], 1, L1BUFSIZE);                                     \
-    tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobal->localScm[3], 1, L1BUFSIZE);                                     \
-    tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobal->localScm[4], 1, L1BUFSIZE);                                     \
-    tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobal->localScm[5], 1, L1BUFSIZE)
+    tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobalPFA->localScm[0], 1, L1BUFSIZE);                                     \
+    tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobalPFA->localScm[1], 1, L1BUFSIZE);                                     \
+    tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobalPFA->localScm[2], 1, L1BUFSIZE);                                     \
+    tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobalPFA->localScm[3], 1, L1BUFSIZE);                                     \
+    tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobalPFA->localScm[4], 1, L1BUFSIZE);                                     \
+    tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobalPFA->localScm[5], 1, L1BUFSIZE)
 
 #define INVOKE_PFA_TILING_DATA_55(tiling)                                                                               \
     KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_MIX_AIC_1_1);                                                                  \
@@ -51,17 +51,17 @@
     auto maskByteNum = baseParams.maskTypeByteNum;                                                                      \
     auto outputTypeByteNum = baseParams.outputTypeByteNum;                                                              \
     const PromptFlashAttentionTilingData* __restrict tiling_data = nullptr;                                             \
-    AscendC::Impl::Detail::GlobalTscmArray tscmArray;                                                                   \
-    AscendC::Impl::Detail::tscmGlobal = &tscmArray;                                                                     \
+    AscendC::Impl::Detail::PFAGlobalTscmArray tscmArray;                                                                   \
+    AscendC::Impl::Detail::tscmGlobalPFA = &tscmArray;                                                                     \
     TSCM<QuePosition::VECIN, 1, 0x4> bmm2Scm[2];                                                                        \
     tPipe.InitBuffer(bmm2Scm[0], 1, 32768);                                                                             \
     tPipe.InitBuffer(bmm2Scm[1], 1, 32768);                                                                             \
-    tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobal->localScm[0], 1, L1BUFSIZE);                                     \
-    tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobal->localScm[1], 1, L1BUFSIZE);                                     \
-    tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobal->localScm[2], 1, L1BUFSIZE);                                     \
-    tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobal->localScm[3], 1, L1BUFSIZE);                                     \
-    tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobal->localScm[4], 1, L1BUFSIZE);                                     \
-    tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobal->localScm[5], 1, L1BUFSIZE)
+    tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobalPFA->localScm[0], 1, L1BUFSIZE);                                     \
+    tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobalPFA->localScm[1], 1, L1BUFSIZE);                                     \
+    tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobalPFA->localScm[2], 1, L1BUFSIZE);                                     \
+    tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobalPFA->localScm[3], 1, L1BUFSIZE);                                     \
+    tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobalPFA->localScm[4], 1, L1BUFSIZE);                                     \
+    tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobalPFA->localScm[5], 1, L1BUFSIZE)
 
 #else
 #define INVOKE_PFA_TILING_DATA_V2(tiling)                                                                             \
@@ -117,6 +117,50 @@
     op.Init(attentionOut, tiling_data);                                                                 \
     op.Process();                                                                                       \
     return
+
+#ifdef __DAV_C310_CUBE__ // CUBE 实现
+
+#define REGBASE_COPY_TILING_DATA(tiling)                                                                                            \
+
+#define INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(templateClass, vec1ResultSize, qkvSize, ...)                                     \
+    do {                                                                                                     \
+        templateClass<__VA_ARGS__> op;                                                                       \
+        AscendC::Impl::Detail::GlobalTscmArray tscmArray;                                                    \
+        AscendC::Impl::Detail::tscmGlobal = &tscmArray;                                                      \
+        TSCM<QuePosition::VECIN, 1, 0x4> vec1ScmPing;                                                        \
+        TSCM<QuePosition::VECIN, 1, 0x4> vec1ScmPong;                                                        \
+        tPipe.InitBuffer(vec1ScmPing, 1, vec1ResultSize);                                                    \
+        tPipe.InitBuffer(vec1ScmPong, 1, vec1ResultSize);                                                    \
+        tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobal->localQue[0], 1, qkvSize);                        \
+        tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobal->localQue[1], 1, qkvSize);                        \
+        tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobal->localQue[2], 1, qkvSize);                        \
+        tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobal->localQue[3], 1, qkvSize);                        \
+        tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobal->localQue[4], 1, qkvSize);                        \
+        tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobal->localQue[5], 1, qkvSize);                        \
+        REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.bmm1, (TCubeTiling *)nullptr, op.bmm2, (TCubeTiling *)nullptr);           \
+  } while (0)
+#else // VECTOR 实现
+
+#define REGBASE_COPY_TILING_DATA(tiling)                                                                                                \
+    GET_TILING_DATA_WITH_STRUCT(FlashAttentionScoreSimplifiedTilingData, tilingDataIn, tiling);                                           \
+    const FlashAttentionScoreSimplifiedTilingData *__restrict tilingData = &tilingDataIn;                                                 \
+
+#define INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(templateClass, vec1ResultSize, qkvSize, ...)\
+    do {                                                                                                 \
+        if (query == nullptr) {return;}                                                                  \
+        REGBASE_COPY_TILING_DATA(tiling);                                                                \
+        templateClass<__VA_ARGS__> op;                                                                   \
+        TSCM<QuePosition::VECIN, 1, 0x4> vec1ScmPing;                                                    \
+        TSCM<QuePosition::VECIN, 1, 0x4> vec1ScmPong;                                                    \
+        tPipe.InitBuffer(vec1ScmPing, 1, vec1ResultSize);                                                \
+        tPipe.InitBuffer(vec1ScmPong, 1, vec1ResultSize);                                                \
+        REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.bmm1, (TCubeTiling *)nullptr, op.bmm2, (TCubeTiling *)nullptr);              \
+        op.Init(query, key, value, pseShift, nullptr, nullptr, attenMask, nullptr, actualSeqLengths,                                    \
+            actualSeqLengthsKV, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, attentionOut, user, vec1ScmPing,                  \
+            vec1ScmPong, tilingData, &tPipe);                                                                                           \
+        op.Process();                                                                                                                   \
+    } while (0)
+#endif
 
 constexpr uint32_t L1BUFSIZE = 65536; // D最大支持256, 65536: 128 * 256 * 2
 

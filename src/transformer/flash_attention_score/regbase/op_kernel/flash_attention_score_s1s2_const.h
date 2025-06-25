@@ -247,10 +247,11 @@ __aicore__ constexpr TPosition GetC2Position(DTemplateType dTemplateType, bool u
     template <typename INPUT_T, typename T, ImplModeEnum implMode, LayOutTypeEnum layout, \
     S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType, \
     DTemplateType dVTemplateType, PseTypeEnum pseMode, bool hasAtten, bool hasDrop, \
-    bool s2NonSplit, typename OUTPUT_T>
+    bool s2NonSplit, typename OUTPUT_T, bool isInfer, bool isPa>
 
 #define S1S2_TEMPLATE_ARGS \
-    INPUT_T, T, implMode, layout, s1TemplateType, s2TemplateType, dTemplateType, dVTemplateType, pseMode, hasAtten, hasDrop, s2NonSplit, OUTPUT_T
+    INPUT_T, T, implMode, layout, s1TemplateType, s2TemplateType, dTemplateType, dVTemplateType, pseMode, hasAtten, hasDrop, s2NonSplit, OUTPUT_T, \
+    isInfer, isPa
 
 template <typename INPUT_T, typename T = INPUT_T, ImplModeEnum implMode = ImplModeEnum::AA_HIGH_PRECISION,
     LayOutTypeEnum layout = LayOutTypeEnum::None,
@@ -259,7 +260,7 @@ template <typename INPUT_T, typename T = INPUT_T, ImplModeEnum implMode = ImplMo
     DTemplateType dTemplateType = DTemplateType::Aligned128,
     DTemplateType dVTemplateType = DTemplateType::Aligned128,
     PseTypeEnum pseMode = PseTypeEnum::PSE_NONE_TYPE, bool hasAtten = false, bool hasDrop = false,
-    bool s2NonSplit = false, typename OUTPUT_T = INPUT_T>
+    bool s2NonSplit = false, typename OUTPUT_T = INPUT_T, bool isInfer = false, bool isPa = false>
 class FlashAttentionScoreS1s2Const {
 public:
     __aicore__ inline FlashAttentionScoreS1s2Const() {};
@@ -286,7 +287,7 @@ public:
     matmul::Matmul<a1Type, b1Type, c1Type, bias1Type, stcMm1Cfg, matmul::MatmulCallBackFunc<nullptr, nullptr, nullptr>,
         Bmm1ConstPolicySelector<IsSameType<INPUT_T, float>::value, dTemplateType, s2TemplateType, s1TemplateType,
             ContainOptionalInput(pseMode, hasAtten, hasDrop) || IsSameType<INPUT_T, float8_e5m2_t>::value || IsSameType<INPUT_T, float8_e4m3_t>::value ||
-            IsSameType<INPUT_T, hifloat8_t>::value, s2NonSplit>::template Result> bmm1;
+            IsSameType<INPUT_T, hifloat8_t>::value, s2NonSplit, isPa>::template Result> bmm1;
 
     // define matmul2
     // Dn场景的a2是[s2,s1]，需要转置
@@ -303,7 +304,7 @@ public:
     constexpr static auto stcMm2Cfg = matmul::GetMatmulApiTiling<a2Type, b2Type, c2Type, bias2Type>(mm2Cfg);
     matmul::Matmul<a2Type, b2Type, c2Type, bias2Type, stcMm2Cfg, matmul::MatmulCallBackFunc<nullptr, nullptr, nullptr>,
         Bmm2ConstPolicySelector<IsSameType<INPUT_T, float>::value, dVTemplateType, s2TemplateType, s1TemplateType, s2NonSplit, IsSameType<INPUT_T, float8_e5m2_t>::value || IsSameType<INPUT_T, float8_e4m3_t>::value ||
-        IsSameType<INPUT_T, hifloat8_t>::value>::template Result> bmm2;
+        IsSameType<INPUT_T, hifloat8_t>::value, isPa>::template Result> bmm2;
 
 protected:
     __aicore__ inline void GetExtremeValue(T &negativeScalar, T &positiveScalar);

@@ -196,6 +196,7 @@ protected:
         std::vector<int64_t>& actualSeqLengthsKV, PromptFlashAttentionTilingData& tilingData);
     ge::graphStatus ComputeTilingKey(uint64_t& tilingKey, ContextParamsForPFATiling& contextKeyParams,
         uint32_t& blockDimToBeSet, PromptFlashAttentionTilingData& tilingData);
+    void PFATilingDataconvert(PromptFlashAttentionTilingData& tilingData);
 protected:
     ContextParamsForPFATiling* contextKeyParamsPtr = nullptr;
     int64_t ubSizeRemain = 1;
@@ -268,6 +269,9 @@ protected:
     uint32_t softmaxSOuterFactorTiling = 0;
     size_t defaultSysWorkspaceSize = 0;
     matmul_tiling::PlatformInfo ascendPlatformInfo;
+
+    bool faRunFlag_ = false;
+    FlashAttentionScoreSimplifiedTilingData faTilingAdapter;
 #endif
 };
 }

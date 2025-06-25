@@ -24,6 +24,9 @@
 #include "copy_cube_in/copy_cube_in_sdxl/fa_copy_cube_in_left_sdxl.h"
 #include "copy_cube_in/copy_cube_in_sdxl/fa_copy_cube_in_right_sdxl.h"
 #include "copy_cube_in/copy_cube_in_sora/fa_copy_cube_in.h"
+#include "copy_cube_in/copy_cube_in_pa/fa_copy_cube_in_left_pa.h"
+#include "copy_cube_in/copy_cube_in_pa/fa_copy_cube_in_right_pa.h"
+#include "copy_cube_in/copy_cube_in_pa/fa_copy_cube2_in_right_pa.h"
 #include "cube_in_buffer/fa_cube_in_buffer.h"
 #include "cube_in_buffer/fa_cube_in_buffer_double_base.h"
 #include "lib/../impl/matmul/policy/matmul_policy.h"
@@ -98,6 +101,26 @@ public:
     using CopyCubeInB = FACopyCubeIn<IMPL, MatmulInputBType<B_TYPE, typename B_TYPE::T> , MM_CFG>;
     using CubeInBufferA = FACubeInBuffer<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
     using CubeInBufferB = FACubeInBuffer<IMPL, MatmulInputBType<B_TYPE, typename B_TYPE::T>, MM_CFG>;
+};
+
+template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
+class FACustomMatmulPolicyPa : public MatmulPolicy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE> {
+public:
+    using UserDefDataType = FaPaFlagData;
+    using CubeInBufferA = FACubeInBufferGeneral<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T> , MM_CFG>;
+    using CubeInBufferB = FACubeInBufferGeneral<IMPL, MatmulInputBType<B_TYPE, typename B_TYPE::T> , MM_CFG>;
+    using CopyCubeInA = FaCopyCubeInLeftPa<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
+    using CopyCubeInB = FaCopyCubeInRightPa<IMPL, MatmulInputBType<B_TYPE, typename B_TYPE::T>, MM_CFG>;
+};
+
+template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
+class FACustomMatmul2PolicyPa : public MatmulPolicy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE> {
+public:
+    using UserDefDataType = FaPaFlagData;
+    using CubeInBufferA = FACubeInBufferGeneral<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T> , MM_CFG>;
+    using CubeInBufferB = FACubeInBufferGeneral<IMPL, MatmulInputBType<B_TYPE, typename B_TYPE::T> , MM_CFG>;
+    using CopyCubeInA = FaCopyCubeInLeftPa<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
+    using CopyCubeInB = FaCopyCube2InRightPa<IMPL, MatmulInputBType<B_TYPE, typename B_TYPE::T>, MM_CFG>;
 };
 }
 }

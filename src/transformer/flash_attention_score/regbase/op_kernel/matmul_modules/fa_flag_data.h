@@ -35,6 +35,33 @@ struct FAFlagData {
     uint64_t mOrNAdditionalSize : 5;
 };
 
+struct FaPaFlagData {
+    uint32_t bIdx : 17; // max b = 65536, 17bit
+    uint32_t nIdx : 9; // max n = 256, 9bit
+    uint32_t resv0 : 6;
+    uint32_t blockTableDim2;
+    uint32_t blockSize : 10; // max blockSize = 512, 10bit
+    uint32_t kHeadSize : 10; // max kHeadSize = 512, 10bit
+    uint32_t vHeadSize : 10; // max vHeadSize = 512, 10bit
+    uint32_t resv1 : 2;
+    uint32_t kvHeadNum : 9; // max kvHeadNum = 256, 9bit
+    uint32_t isLayoutBSH : 1; // kv cache layout bbh or bnbd
+    uint32_t splitD : 1;
+    uint32_t reuseLeft : 1;     // 是否复用左矩阵
+    uint32_t reuseRight : 1;  // 是否复用右矩阵, 暂不生效
+    uint32_t leftBufIdx : 3;    // 左矩阵的buf index
+    uint32_t rightBufIdx : 3;   // 右矩阵的buf index
+    // m方向是否有additional数据，sameAB模式下TailM只能为偶数
+    // 所以当实际M为奇数的时候（TailM=实际M+1），我们要通过这个字段来还原实际的M的值
+    uint32_t mOrNAdditionalSize : 1;
+    uint32_t nextMOrN : 9;  // 下一次预取的M或者N, 暂不生效
+    uint32_t resv2 : 3;
+    int64_t s2SingleOffset;
+    uint64_t tensorBAddr;
+    uint64_t blockTableAddr;
+    uint32_t paBlockNumSum;
+};
+
 static constexpr AscendC::TQueConfig TSCM_CONFIG = {.nd2nz = false,
     .nz2nd = false,
     .scmBlockGroup = true,

@@ -45,11 +45,11 @@ public:
                                 int32_t reduceAxisCnt) {}
 
     __aicore__ inline void Destroy() {
-        tscmGlobal->localScm[tscmIndex_].FreeTensor(cacheHead_);
+        tscmGlobalPFA->localScm[tscmIndex_].FreeTensor(cacheHead_);
     }
 
     __aicore__ inline LocalTensor<SrcT> AllocTensor(int32_t iterIndex) {
-        cacheHead_ = tscmGlobal->localScm[iterIndex].template AllocTensor<SrcT>();
+        cacheHead_ = tscmGlobalPFA->localScm[iterIndex].template AllocTensor<SrcT>();
         tscmIndex_ = iterIndex;
         return cacheHead_;
     }
@@ -57,7 +57,7 @@ public:
     __aicore__ inline void FreeTensor(int32_t bufferPos = -1, const LocalTensor<SrcT>& tensor = NULL_TENSOR<SrcT>) {}
 
     __aicore__ inline void Reset() {
-        tscmGlobal->localScm[tscmIndex_].FreeTensor(cacheHead_);
+        tscmGlobalPFA->localScm[tscmIndex_].FreeTensor(cacheHead_);
     }
 
     __aicore__ inline LocalTensor<SrcT> GetBuffer(int32_t iterIndex, int32_t bufferPos = -1) {
@@ -65,18 +65,18 @@ public:
     }
 
     __aicore__ inline void EnQue(LocalTensor<SrcT>& tensor) {
-        (void)tscmGlobal->localScm[tscmIndex_].EnQue(tensor);
+        (void)tscmGlobalPFA->localScm[tscmIndex_].EnQue(tensor);
     }
 
     __aicore__ inline void DeQue() {
-        (void)tscmGlobal->localScm[tscmIndex_].DeQue();
+        (void)tscmGlobalPFA->localScm[tscmIndex_].DeQue();
     }
 
     __aicore__ inline void SetOrgAddr(__gm__ SrcT* gmAddr) {}
 
     __aicore__ inline uint64_t GetBufferHeadAddr()
     {
-        return GetTQueHeadAddr(tscmGlobal->localScm[tscmIndex_]);
+        return GetTQueHeadAddr(tscmGlobalPFA->localScm[tscmIndex_]);
     }
 
 private:

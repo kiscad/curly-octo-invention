@@ -92,6 +92,43 @@ constexpr uint32_t TLIMIT = 1048576; // T <= 1M
 constexpr uint32_t MLA_QKD_SIZE = 192;
 constexpr uint32_t MLA_VD_SIZE = 128; // typical scene for PFA MLA, can be deleted after subsequent generalization.
 
+template <typename T>
+static auto CeilDivision(T num1, T num2) -> T
+{
+    if (num2 == 0) {
+        return 0;
+    }
+    return (num1 + num2 - 1) / num2;
+}
+
+template <typename T>
+static auto CalcTailSize(T num1, T num2) -> T
+{
+    if (num2 == 0) {
+        return 0;
+    }
+    T mod = num1 % num2;
+    return mod != 0 ? mod : num2;
+}
+
+template <typename T>
+static auto CeilDiv(const T n1, const T n2) -> T
+{
+    if (n1 == 0) {
+        return 0;
+    }
+    return (n2 != 0) ? (((n1 - 1) / n2) + 1) : n1;
+}
+
+enum class LayoutType : uint8_t {
+    NONE = 0,
+    LAYOUT_BSH = 1,
+    LAYOUT_BSND = 1,
+    LAYOUT_SBH = 2,
+    LAYOUT_BNSD = 3,
+    LAYOUT_TND = 4,
+};
+
 bool PromptFlashAttentionTilingV2::CheckNonEmptyShapeExceptions(const ContextParamsForPFATiling& contextKeyParams,
     const gert::StorageShape* shape, const std::string &sName) const {
     OPS_ERR_IF(shape == nullptr,
@@ -173,12 +210,24 @@ bool PromptFlashAttentionTilingV2::SetInputLayout(const char* layout) {
     std::string layoutStr(layout);
     if (layoutStr == "" || layoutStr == "BSH") {
         inputLayout = InputLayout::BSH;
+        if (faRunFlag_) {
+            faTilingAdapter.inputParamsRegbase.set_layoutType(static_cast<uint8_t>(LayoutType::LAYOUT_BSH));
+        }
     } else if (layoutStr == "TND") {
         inputLayout = InputLayout::TND;
+        if (faRunFlag_) {
+            faTilingAdapter.inputParamsRegbase.set_layoutType(static_cast<uint8_t>(LayoutType::LAYOUT_TND));
+        }
     } else if (layoutStr == "BSND") {
         inputLayout = InputLayout::BSND;
+        if (faRunFlag_) {
+            faTilingAdapter.inputParamsRegbase.set_layoutType(static_cast<uint8_t>(LayoutType::LAYOUT_BSND));
+        }
     } else if (layoutStr == "BNSD" || layoutStr == "BNSD_BSND") { // Reuse BNSD process for BNSD_BSND
         inputLayout = InputLayout::BNSD;
+        if (faRunFlag_) {
+            faTilingAdapter.inputParamsRegbase.set_layoutType(static_cast<uint8_t>(LayoutType::LAYOUT_BNSD));
+        }
     } else {
         return false;
     }
@@ -3061,11 +3110,90 @@ ge::graphStatus PromptFlashAttentionTilingV2::ComputeTilingKey(uint64_t& tilingK
 }
 #endif
 
+void PromptFlashAttentionTilingV2::PFATilingDataconvert(PromptFlashAttentionTilingData& tilingData) {
+
+    auto &inputParams = faTilingAdapter.inputParamsRegbase;
+    inputParams.set_bSize(tilingData.promptAttentionBaseParams.get_batchSize());
+    inputParams.set_n2Size(tilingData.promptAttentionBaseParams.get_headNumSize());
+    inputParams.set_gSize(tilingData.promptAttentionBaseParams.get_headNumRatio());
+    inputParams.set_s1Size(tilingData.promptAttentionBaseParams.get_seqSize());
+    inputParams.set_s2Size(tilingData.promptAttentionBaseParams.get_seqInnerSize());
+    inputParams.set_alignedS2(0); // 默认值
+    inputParams.set_dSize(tilingData.promptAttentionBaseParams.get_headSize());
+    inputParams.set_dSizeV(tilingData.promptAttentionBaseParams.get_vHeadSize());
+    inputParams.set_keepProb(0); // 默认值
+    inputParams.set_scaleValue(tilingData.promptAttentionBaseParams.get_scaleValue());
+    inputParams.set_preTokens(tilingData.promptAttentionBaseParams.get_preTokens());
+    inputParams.set_nextTokens(tilingData.promptAttentionBaseParams.get_nextTokens());
+    inputParams.set_pseS1Size(tilingData.promptAttentionBaseParams.get_pseShiftS1Size());
+    inputParams.set_pseS2Size(tilingData.promptAttentionBaseParams.get_pseShiftS2Size());
+    inputParams.set_pseBSize(tilingData.promptAttentionSingleCoreParams.get_pseShiftBatch());
+    inputParams.set_bandIndex(0); // 训练代码中在TND场景生效，用于计算s2方向循环的起始位置
+    inputParams.set_pseShapeType(0); // 对应训练 PSE_B_N2_G_S1_S2
+    inputParams.set_attenMaskShapeType(1); // 临时默认值
+    inputParams.set_attenMaskDataType(1); // 默认值
+    inputParams.set_attenMaskCompressMode(0); // 临时默认值
+    inputParams.set_implMode(static_cast<uint8_t>(HIGH_PRECISION));
+    inputParams.set_sparseType(0); // 训练的sparse模式与PFA有差异，临时默认值
+    inputParams.set_needDropMaskOp(0); // 默认值
+    inputParams.set_dropMaskOuter(0); // 默认值
+    inputParams.set_pseEncodeType(0); // 默认值
+    inputParams.set_remain(0); // 默认值
+    inputParams.set_attenMaskS2Size(tilingData.promptAttentionBaseParams.get_maskKVsSize());
+    inputParams.set_pseType(0); // 对应训练 PSE_OUTER_MUL_ADD_TYPE
+    inputParams.set_rsv1(0); // 默认值
+    inputParams.set_qStartIdx(0); // 默认值
+    inputParams.set_kvStartIdx(0); // 默认值
+    inputParams.set_s1SparseValidSize(0); // 临时默认值
+    inputParams.set_s2SparseValidSize(0); // 临时默认值
+    inputParams.set_seed(0); // 默认值
+    inputParams.set_offset(0); // 默认值
+    inputParams.set_keepProbUint8(0); // 默认值
+    inputParams.set_pseAlibiBaseS1(0); // 默认值
+    inputParams.set_pseAlibiBaseS2(0); // 默认值
+
+    // PFA
+    inputParams.set_blockSize(tilingData.promptAttentionBaseParams.get_blockSize());
+    inputParams.set_blockTableDim2(tilingData.promptAttentionBaseParams.get_blockTableDim2());
+    inputParams.set_paBlockNumSum(tilingData.promptAttentionBaseParams.get_PABlockNumSum());
+    inputParams.set_prefixSeqInnerSize(tilingData.promptAttentionBaseParams.get_prefixSeqInnerSize());
+    inputParams.set_paLayoutType(tilingData.promptAttentionBaseParams.get_PAlayoutType());
+    inputParams.set_attenMaskS1Size(tilingData.promptAttentionBaseParams.get_maskQsSize());
+    inputParams.set_isActualSeqLengthsNull(static_cast<uint8_t>(tilingData.promptAttentionBaseParams.get_isActualSeqLengthsNull()));
+    inputParams.set_isActualSeqLengthsKVNull(static_cast<uint8_t>(tilingData.promptAttentionBaseParams.get_isActualSeqLengthsKVNull()));
+    inputParams.set_actualSeqLengthsSize(tilingData.promptAttentionBaseParams.get_actualSeqLengthsSize());
+    inputParams.set_actualSeqLengthsKVSize(tilingData.promptAttentionBaseParams.get_actualSeqLengthsKVSize());
+    inputParams.set_deqScaleFlag(static_cast<uint8_t>(tilingData.promptAttentionBaseParams.get_deqScaleFlag()));
+    inputParams.set_deqScale2Flag(static_cast<uint8_t>(tilingData.promptAttentionBaseParams.get_deqScale2Flag()));
+    inputParams.set_isKvContinuous(static_cast<uint8_t>(tilingData.promptAttentionBaseParams.get_isKvContinuous()));
+    inputParams.set_fromFused(static_cast<uint8_t>(tilingData.promptAttentionBaseParams.get_fromFused()));
+    inputParams.set_isBSNDOut(static_cast<uint8_t>(tilingData.promptAttentionBaseParams.get_isBSNDOut()));
+    inputParams.set_isGqa(static_cast<uint8_t>(tilingData.promptAttentionBaseParams.get_isIFA()));
+    inputParams.set_isSoftMaxLseEnable(static_cast<uint8_t>(tilingData.promptAttentionBaseParams.get_isSoftMaxLseEnable()));
+    inputParams.set_isActualSharedPrefixLenNull(static_cast<uint8_t>(tilingData.promptAttentionBaseParams.get_isActualSharedPrefixLenNull()));
+    inputParams.set_isQHasLeftPadding(static_cast<uint8_t>(tilingData.promptAttentionBaseParams.get_isQHasLeftPadding()));
+    inputParams.set_isKVHasLeftPadding(static_cast<uint8_t>(tilingData.promptAttentionBaseParams.get_isKVHasLeftPadding()));
+    inputParams.set_ropeHeadSize(tilingData.promptAttentionBaseParams.get_ropeHeadSize());
+    inputParams.set_gOfMla(tilingData.promptAttentionBaseParams.get_gOfMla());
+
+    auto &initOutputParams = faTilingAdapter.initOutputParams;
+    initOutputParams.set_singleCoreSize(tilingData.promptAttentionInitOutputParams.get_singleCoreSize());
+    initOutputParams.set_totalOutputSize(tilingData.promptAttentionInitOutputParams.get_totalOutputSize());
+    initOutputParams.set_totalSoftMaxLseOutputSize(tilingData.promptAttentionInitOutputParams.get_totalSoftMaxLseOutputSize());
+    initOutputParams.set_needInit(static_cast<uint8_t>(tilingData.promptAttentionInitOutputParams.get_needInit()));
+    initOutputParams.set_isOneN(static_cast<uint8_t>(tilingData.promptAttentionInitOutputParams.get_isOneN()));
+}
+
 ge::graphStatus PromptFlashAttentionTilingV2::PromptFlashAttentionSetTilingData(gert::TilingContext* context,
     PromptFlashAttentionTilingData& tilingData) {
-    tilingData.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
-    context->GetRawTilingData()->SetDataSize(tilingData.GetDataSize());
-
+    if (faRunFlag_) {
+        faTilingAdapter.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
+        context->GetRawTilingData()->SetDataSize(faTilingAdapter.GetDataSize());
+    } else {
+        tilingData.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
+        context->GetRawTilingData()->SetDataSize(tilingData.GetDataSize());
+    }
+    
     return ge::GRAPH_SUCCESS;
 }
 ge::graphStatus PromptFlashAttentionTilingV2::RunBigKernelTilingWithParams(ContextParamsForPFATiling& contextKeyParams,
@@ -3144,6 +3272,8 @@ ge::graphStatus PromptFlashAttentionTilingV2::RunBigKernelTilingWithParams(Conte
     if (ComputeTilingKey(tilingKey, contextKeyParams, blockDimToBeSet, tilingData) != ge::GRAPH_SUCCESS) {
         return ge::GRAPH_FAILED;
     }
+
+        PFATilingDataconvert(tilingData);
 #endif
     return ge::GRAPH_SUCCESS;
 }
