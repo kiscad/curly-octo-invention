@@ -1518,6 +1518,53 @@ static aclnnStatus ParamsDataContiguous(gmm::GroupedMatmulParams &params, aclOpE
   return ACLNN_SUCCESS;
 }
 
+static aclnnStatus ParamsWeightNzDtype(gmm::GroupedMatmulParams &params) {
+  DataType x1Dtype = params.xDtype;
+  DataType weightDtype = (*params.weight)[0]->GetDataType();
+  DataType yDtype = (*params.y)[0]->GetDataType();
+  // quant
+  if (x1Dtype == DataType::DT_INT8 && weightDtype == DataType::DT_INT8) {
+    CHECK_COND(yDtype == DataType::DT_FLOAT16 || yDtype == DataType::DT_BF16 || yDtype == DataType::DT_INT32,
+              ACLNN_ERR_PARAM_INVALID,
+              "The dtypes of x[%s]-weight[%s]-y[%s] do not match with required dtype.The x-weight-y of the quant case"
+              "only supports the following combinations: INT8-INT8-BF16,INT8-INT8-Fp16,INT8-INT8-INT32",
+              op::ToString(x1Dtype).GetString(), op::ToString(weightDtype).GetString(),
+              op::ToString(yDtype).GetString());
+    return ACLNN_SUCCESS;
+  }
+
+  // antiquant
+  if (x1Dtype == DataType::DT_BF16 && weightDtype == DataType::DT_BF16) {
+    CHECK_COND(yDtype == DataType::DT_BF16, ACLNN_ERR_PARAM_INVALID,
+               "The dtypes of x[%s]-weight[%s]-y[%s] do not match with required dtype."
+               "The x-weight-y of the antiquant case[BF16] only supports the following combinations: BF16-BF16-BF16",
+               op::ToString(x1Dtype).GetString(), op::ToString(weightDtype).GetString(),
+               op::ToString(yDtype).GetString());
+    return ACLNN_SUCCESS;
+  }
+  if (x1Dtype == DataType::DT_FLOAT16 && weightDtype == DataType::DT_FLOAT16) {
+    CHECK_COND(yDtype == DataType::DT_FLOAT16, ACLNN_ERR_PARAM_INVALID,
+               "The dtypes of x[%s]-weight[%s]-y[%s] do not match with required dtype. The x-weight-y of the antiquant"
+               "case[FLOAT16] only supports the following combinations: FLOAT16-FLOAT16-FLOAT16",
+               op::ToString(x1Dtype).GetString(), op::ToString(weightDtype).GetString(),
+               op::ToString(yDtype).GetString());
+    return ACLNN_SUCCESS;
+  }
+  if (x1Dtype == DataType::DT_INT8 && weightDtype == DataType::DT_INT4) {
+    CHECK_COND(yDtype == DataType::DT_FLOAT16 || yDtype == DataType::DT_BF16,
+               ACLNN_ERR_PARAM_INVALID,
+               "The dtypes of x[%s]-weight[%s]-y[%s] do not match with required dtype.The x-weight-y of the antiquant"
+               "case[A8W4] only supports the following combinations: INT8-INT4-BF16,INT8-INT4-Fp16",
+               op::ToString(x1Dtype).GetString(), op::ToString(weightDtype).GetString(),
+               op::ToString(yDtype).GetString());
+    return ACLNN_SUCCESS;
+  }
+  OP_LOGE(ACLNN_ERR_PARAM_INVALID, "The dtypes of x[%s]-weight[%s] do not match with required dtype."
+          "Only supported x-weight: INT8-INT8,BF16-BF16,FP16-FP16,INT8-INT4",
+           op::ToString(x1Dtype).GetString(), op::ToString(weightDtype).GetString());
+  return ACLNN_ERR_PARAM_INVALID;
+}
+
 static const aclTensor *SetTensorToNZFormat(const aclTensor *input, op::Shape &shape, aclOpExecutor *executor)
 {
   auto formatTensor = executor->CreateView(input, shape, input->GetViewOffset());
@@ -1545,9 +1592,7 @@ static aclnnStatus GetGMMResultByL0Api(gmm::GroupedMatmulParams &params, uint64_
   }
 
   if (params.apiVersion == gmm::GMMApiVersion::WeightNz) {
-    CHECK_COND((*params.weight)[0]->GetDataType() == DataType::DT_INT8 || (*params.weight)[0]->GetDataType() == DataType::DT_BF16
-               || (*params.weight)[0]->GetDataType() == DataType::DT_FLOAT16 || (*params.weight)[0]->GetDataType() == DataType::DT_INT4,
-               ACLNN_ERR_PARAM_INVALID, "weight NZ'datashape only supports INT8/BF16/FP16/INT4.");
+    CHECK_COND(ParamsWeightNzDtype(params) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID, "ParamsWeightNzDtype failed.");
     std::vector<const aclTensor *> tensorsVec;
     for (size_t i = 0; i < params.weight->Size(); ++i) {
       const aclTensor *tensor = (*params.weight)[i];
