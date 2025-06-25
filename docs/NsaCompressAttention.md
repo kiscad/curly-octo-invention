@@ -51,15 +51,15 @@ NsaCompressAttention输入query、key、value的数据排布格式支持从多�
 
 ## 算子执行接口
 
-* `aclnnStatus aclnnNsaCompressAttentionVarLenScoreGetWorkspaceSize(const aclTensor *query, const aclTensor *key, const aclTensor *value, const aclTensor *attenMaskOptional, const aclTensor *topkMaskOptional, const aclIntArray *actualSeqQLenOptional, const aclIntArray *actualCmpSeqKvLenOptional, const aclIntArray *actualSelSeqKvLenOptional, double scaleValue, int64_t headNum, char *inputLayout, int64_t sparseMode, int64_t compressBlockSize, int64_t compressStride, int64_t selectBlockSize, int64_t selectBlockCount, const aclTensor *softmaxMaxOut, const aclTensor *softmaxSumOut, const aclTensor *attentionOutOut, const aclTensor *topkIndicesOut, uint64_t *workspaceSize, aclOpExecutor **executor);`
-* `aclnnStatus aclnnNsaCompressAttentionVarLenScore(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor, const aclrtStream stream);`
+* `aclnnStatus aclnnNsaCompressAttentionGetWorkspaceSize(const aclTensor *query, const aclTensor *key, const aclTensor *value, const aclTensor *attenMaskOptional, const aclTensor *topkMaskOptional, const aclIntArray *actualSeqQLenOptional, const aclIntArray *actualCmpSeqKvLenOptional, const aclIntArray *actualSelSeqKvLenOptional, double scaleValue, int64_t headNum, char *inputLayout, int64_t sparseMode, int64_t compressBlockSize, int64_t compressStride, int64_t selectBlockSize, int64_t selectBlockCount, const aclTensor *softmaxMaxOut, const aclTensor *softmaxSumOut, const aclTensor *attentionOutOut, const aclTensor *topkIndicesOut, uint64_t *workspaceSize, aclOpExecutor **executor);`
+* `aclnnStatus aclnnNsaCompressAttention(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor, const aclrtStream stream);`
 
 **说明**：
 
 - 算子执行接口对外屏蔽了算子内部实现逻辑以及不同代际NPU的差异，且开发者无需编译算子，实现了算子的精简调用。
 - 若开发者不使用算子执行接口的调用算子，也可以定义基于Ascend IR的算子描述文件，通过ATC工具编译获得算子om文件，然后加载模型文件执行算子，详细调用方法可参见《应用开发指南》的[单算子调用 > 单算子模型执行](https://hiascend.com/document/redirect/CannCommunityCppOpcall)章节。
 
-### aclnnNsaCompressAttentionVarLenScoreGetWorkspaceSize
+### aclnnNsaCompressAttentionGetWorkspaceSize
 
 - **参数说明：**
     - query（aclTensor *，计算输入）：Device侧的aclTensor，公式中的query，数据类型支持FLOAT16、BFLOAT16。[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
@@ -99,12 +99,12 @@ NsaCompressAttention输入query、key、value的数据排布格式支持从多�
   ```
 
 
-### aclnnNsaCompressAttentionVarLenScore
+### aclnnNsaCompressAttention
 
 - **参数说明：**
 
   -   workspace（void\*，入参）：在Device侧申请的workspace内存地址。
-  -   workspaceSize（uint64\_t，入参）：在Device侧申请的workspace大小，由第一段接口aclnnNsaCompressAttentionVarLenScoreGetWorkspaceSize获取。
+  -   workspaceSize（uint64\_t，入参）：在Device侧申请的workspace大小，由第一段接口aclnnNsaCompressAttentionGetWorkspaceSize获取。
   -   executor（aclOpExecutor\*，入参）：op执行器，包含了算子计算流程。
   -   stream（aclrtStream，入参）：指定执行任务的AscendCL stream流。
 
@@ -334,10 +334,10 @@ REG_OP(NsaCompressAttention)
       aclOpExecutor* executor;
 
       // 调用第一段接口
-      ret = aclnnNsaCompressAttentionVarLenScoreGetWorkspaceSize(q, k, v, attenmask, topkmask, actualSeqQLen, actualCmpKvSeqLen,
+      ret = aclnnNsaCompressAttentionGetWorkspaceSize(q, k, v, attenmask, topkmask, actualSeqQLen, actualCmpKvSeqLen,
             actualSelKvSeqLen, scale, headNum, inputLayout, sparseMode, compressBlockSize, compressStride, selectBlockSize, selectBlockCount, 
             softmaxMax, softmaxSum, attentionOut, topkIndicesOut, &workspaceSize, &executor);
-      CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnNsaCompressAttentionVarLenScoreGetWorkspaceSize failed. ERROR: %d\n", ret); return ret);
+      CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnNsaCompressAttentionGetWorkspaceSize failed. ERROR: %d\n", ret); return ret);
 
       // 根据第一段接口计算出的workspaceSize申请device内存
       void* workspaceAddr = nullptr;
@@ -347,8 +347,8 @@ REG_OP(NsaCompressAttention)
       }
 
       // 调用第二段接口
-      ret = aclnnNsaCompressAttentionVarLenScore(workspaceAddr, workspaceSize, executor, stream);
-      CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnNsaCompressAttentionVarLenScore failed. ERROR: %d\n", ret); return ret);
+      ret = aclnnNsaCompressAttention(workspaceAddr, workspaceSize, executor, stream);
+      CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnNsaCompressAttention failed. ERROR: %d\n", ret); return ret);
 
       // 4. （固定写法）同步等待任务执行结束
       ret = aclrtSynchronizeStream(stream);

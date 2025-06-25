@@ -80,6 +80,14 @@ aclnnStatus aclnnNsaCompressAttentionVarLenScore(void *workspace, uint64_t works
     return CommonOpExecutorRun(workspace, workspaceSize, executor, stream);
 }
 
+aclnnStatus aclnnNsaCompressAttention(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor,
+                                           const aclrtStream stream)
+{
+    L2_DFX_PHASE_2(aclnnNsaCompressAttention);
+    // 固定写法，调用框架能力，完成计算
+    return CommonOpExecutorRun(workspace, workspaceSize, executor, stream);
+}
+
 aclnnStatus Preprocess(const aclTensor *&query, const aclTensor *&key, aclOpExecutor *executor)
 {
     // Query transpose from T,N1,D to N2,T,G,D
@@ -143,6 +151,80 @@ aclnnStatus aclnnNsaCompressAttentionVarLenScoreGetWorkspaceSize(
     CHECK_RET(CheckNsaCmpAttnParam(query, key, value, inputLayout, softmaxMaxOut, softmaxSumOut, attentionOutOut,
         topkIndicesOut, workspaceSize, executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
     L2_DFX_PHASE_1(aclnnNsaCompressAttentionVarLenScore,
+                   DFX_IN(query, key, value, attenMaskOptional, topkMaskOptional, actualSeqQLenOptional,
+                          actualCmpSeqKvLenOptional, actualSelSeqKvLenOptional, scaleValue, headNum, inputLayout,
+                          sparseMode, compressBlockSize, compressStride, selectBlockSize, selectBlockCount),
+                   DFX_OUT(softmaxMaxOut, softmaxSumOut, attentionOutOut, topkIndicesOut));
+
+    auto uniqueExecutor = CREATE_EXECUTOR();
+    CHECK_RET(uniqueExecutor.get() != nullptr, ACLNN_ERR_INNER_CREATE_EXECUTOR);
+
+    if (softmaxMaxOut->IsEmpty() && softmaxSumOut->IsEmpty() && topkIndicesOut->IsEmpty() 
+            && attentionOutOut->IsEmpty()) {
+        *workspaceSize = 0;
+        uniqueExecutor.ReleaseTo(executor);
+        return ACLNN_SUCCESS;
+    }
+    if (strcmp(inputLayout, "TND") != 0) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Layout %s is not TND, invalid shape, please check", inputLayout);
+        *workspaceSize = 0;
+        uniqueExecutor.ReleaseTo(executor);
+        return ACLNN_ERR_PARAM_INVALID;
+    }
+
+    aclOpExecutor *l0Executor = uniqueExecutor.get();
+    CHECK_RET(NsaCmpAttnContiguous(query, key, value, attenMaskOptional, topkMaskOptional, l0Executor) == ACLNN_SUCCESS,
+              ACLNN_ERR_INNER_NULLPTR);
+
+    CHECK_RET(Preprocess(query, key, l0Executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
+
+    auto l0NsaCompressAttentionOuts = l0op::NsaCompressAttention(
+        query, key, value, attenMaskOptional, actualSeqQLenOptional, actualCmpSeqKvLenOptional,
+        actualSelSeqKvLenOptional, topkMaskOptional, scaleValue, headNum, inputLayout, sparseMode, compressBlockSize,
+        compressStride, selectBlockSize, selectBlockCount, l0Executor);
+
+    auto l0SoftmaxMaxOut = l0NsaCompressAttentionOuts[0];
+    auto l0SoftmaxSumOut = l0NsaCompressAttentionOuts[1];
+    auto l0AttentionOutOut = l0NsaCompressAttentionOuts[2];
+    auto l0TopkIndicesOutOut = l0NsaCompressAttentionOuts[3];
+
+    CHECK_RET(
+        Postprocess(l0AttentionOutOut, l0TopkIndicesOutOut, l0Executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
+
+    if (l0SoftmaxMaxOut == nullptr || l0SoftmaxSumOut == nullptr || l0AttentionOutOut == nullptr ||
+        l0TopkIndicesOutOut == nullptr) {
+        OP_LOGE(ACLNN_ERR_INNER_NULLPTR, 
+                "l0SoftmaxMaxOut or l0SoftmaxSumOut or l0AttentionOutOut or l0TopkIndicesOutOut is null");
+        *workspaceSize = 0;
+        uniqueExecutor.ReleaseTo(executor);
+        return ACLNN_ERR_INNER_NULLPTR;
+    }
+    auto viewCopyResult0 = l0op::ViewCopy(l0SoftmaxMaxOut, softmaxMaxOut, l0Executor);
+    CHECK_RET(viewCopyResult0 != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    auto viewCopyResult1 = l0op::ViewCopy(l0SoftmaxSumOut, softmaxSumOut, l0Executor);
+    CHECK_RET(viewCopyResult1 != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    auto viewCopyResult2 = l0op::ViewCopy(l0AttentionOutOut, attentionOutOut, l0Executor);
+    CHECK_RET(viewCopyResult2 != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    auto viewCopyResult3 = l0op::ViewCopy(l0TopkIndicesOutOut, topkIndicesOut, l0Executor);
+    CHECK_RET(viewCopyResult3 != nullptr, ACLNN_ERR_INNER_NULLPTR);
+
+    *workspaceSize = uniqueExecutor->GetWorkspaceSize();
+    uniqueExecutor.ReleaseTo(executor);
+    return ACLNN_SUCCESS;
+}
+
+aclnnStatus aclnnNsaCompressAttentionGetWorkspaceSize(
+    const aclTensor *query, const aclTensor *key, const aclTensor *value, const aclTensor *attenMaskOptional,
+    const aclTensor *topkMaskOptional, const aclIntArray *actualSeqQLenOptional, 
+    const aclIntArray *actualCmpSeqKvLenOptional, const aclIntArray *actualSelSeqKvLenOptional,
+    double scaleValue, int64_t headNum, char *inputLayout, int64_t sparseMode,
+    int64_t compressBlockSize, int64_t compressStride, int64_t selectBlockSize, int64_t selectBlockCount,
+    const aclTensor *softmaxMaxOut, const aclTensor *softmaxSumOut, const aclTensor *attentionOutOut,
+    const aclTensor *topkIndicesOut, uint64_t *workspaceSize, aclOpExecutor **executor)
+{
+    CHECK_RET(CheckNsaCmpAttnParam(query, key, value, inputLayout, softmaxMaxOut, softmaxSumOut, attentionOutOut,
+        topkIndicesOut, workspaceSize, executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
+    L2_DFX_PHASE_1(aclnnNsaCompressAttention,
                    DFX_IN(query, key, value, attenMaskOptional, topkMaskOptional, actualSeqQLenOptional,
                           actualCmpSeqKvLenOptional, actualSelSeqKvLenOptional, scaleValue, headNum, inputLayout,
                           sparseMode, compressBlockSize, compressStride, selectBlockSize, selectBlockCount),
