@@ -1361,6 +1361,14 @@ __aicore__ inline void NsaSelectAttentionInfer<NSAT>::ComputeMm2(uint32_t loop) 
         int64_t blockTableBaseOffset = info.bIdx * maxBlockNumPerBatch;
         int64_t curSeqIdx = info.s2BatchOffset + kCopyIdx * kCopyRowCount;
         int64_t copyStartRowCnt = 0;
+        uint64_t curActualSeqLenCurBatch = curActualSeqLenOri;
+        if (actualLenDims == 0) {
+            curActualSeqLenCurBatch = kvSeqSize;
+        } else if (actualLenDims == 1) {
+            curActualSeqLenCurBatch = actualSeqLengthsGm.GetValue(0);
+        } else {
+            curActualSeqLenCurBatch = actualSeqLengthsGm.GetValue(bIdx);
+        }
         while (copyStartRowCnt < kActCopyRowCount) {
             if (xMM2 == currentTopDealMM2) {
                 topKIdOffsetMM2 += 1;
@@ -1371,14 +1379,14 @@ __aicore__ inline void NsaSelectAttentionInfer<NSAT>::ComputeMm2(uint32_t loop) 
                      xMM2 = 0;
                     idIntopKRecordMM2 = idIntopK;
                     int64_t globalStart = idIntopK * selectedBlockSize;
-                    int64_t globalEnd = (globalStart + selectedBlockSize > curActualSeqLenOri ) ?
-                                         curActualSeqLenOri : (globalStart + selectedBlockSize);
+                    int64_t globalEnd = (globalStart + selectedBlockSize > curActualSeqLenCurBatch ) ?
+                                         curActualSeqLenCurBatch : (globalStart + selectedBlockSize);
                     currentTopDealMM2 = globalEnd - globalStart;
                 }
                 
                 int64_t globalStart = idIntopK * selectedBlockSize;
-                int64_t globalEnd = (globalStart + selectedBlockSize > curActualSeqLenOri ) ?
-                                         curActualSeqLenOri : (globalStart + selectedBlockSize);
+                int64_t globalEnd = (globalStart + selectedBlockSize > curActualSeqLenCurBatch ) ?
+                                         curActualSeqLenCurBatch : (globalStart + selectedBlockSize);
                 globalStart += xMM2;
                 int64_t start_offset = globalStart % kvCacheBlockSize;
                 int64_t start_block_idx = globalStart / kvCacheBlockSize;
