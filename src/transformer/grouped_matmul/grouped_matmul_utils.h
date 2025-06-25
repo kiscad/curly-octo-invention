@@ -117,9 +117,16 @@ constexpr int32_t MKN_LIST_LEN = 128;  // 128: predefined array legnth
 constexpr uint32_t UB_BLOCK_UNIT_SIZE = 32;  // 32: a block has 32 bytes data
 constexpr uint32_t UB_BLOCK_DOUBLE_UNIT_SIZE = 64;  // 64: a block has 64 bytes data
 constexpr uint32_t HALF_UB_BLOCK_UNIT_SIZE = UB_BLOCK_UNIT_SIZE / 2;  // 2: a float16 data has two bytes
+#if defined(__CCE_AICORE__) && __CCE_AICORE__ == 220 && defined(ORIG_DTYPE_X) && defined(ORIG_DTYPE_WEIGHT) &&         \
+    ORIG_DTYPE_X == DT_INT8 && ORIG_DTYPE_WEIGHT == DT_INT8
+constexpr MatmulConfig NZ_CFG_MDL =
+    GetMDLConfig(false, false, 0, true, false, false, true, true, true, false, false, true);
+constexpr MatmulConfig matmulCFGUnitFlag{.doMultiDataLoad = true, .enUnitFlag = true, .enableKdimReorderLoad = true};
+#else
 constexpr MatmulConfig NZ_CFG_MDL = GetMDLConfig(false, false, 0, true, false, false, true);
 constexpr MatmulConfig matmulCFGUnitFlag{false, false, true, 0, 0, 0, false, false, false, false, false, 0, 0, 0,
                                          0, 0, 0, 0, true};
+#endif
 
 constexpr uint64_t SYNC_AIV_AIC_FLAG = 3;
 constexpr uint64_t SYNC_AIC_AIV_FLAG = 5;
