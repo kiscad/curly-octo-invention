@@ -54,6 +54,7 @@ protected:
     static constexpr uint64_t SYNC_C1_V1_FLAG = 7;
     static constexpr uint64_t SYNC_V1_C2_FLAG = 8;
     static constexpr uint64_t SYNC_C2_V2_FLAG = 9;
+    static constexpr uint32_t MLA_NEGATIVE_INF_VALUE_FP32 = 0xFF800000;
 
     static __aicore__ inline constexpr bool InputLayoutIsTNDLike()
     {
@@ -1441,12 +1442,12 @@ MlaS1s2Bn2gs1SameABBaseApi<TILING_TYPE, implMode, layOutType, hasAtten, INPUT_T,
     if (extraInfo.s2LastLoop) {
         if constexpr (hasAtten == false) {
             uint64_t mask[2] = {extraInfo.duplicateMask, 0};
-            Duplicate<T>(srcTensor[extraInfo.s2RealSizeFloorAlign8], this->negativeFloatScalar, mask, vec1S1RealSize,
+            Duplicate<T>(srcTensor[extraInfo.s2RealSizeFloorAlign8], *((float *)&MLA_NEGATIVE_INF_VALUE_FP32), mask, vec1S1RealSize,
                         1, extraInfo.s2RealSizeAlign64 * sizeof(T) / blockBytes);
         } else if (this->tilingData->PFAinputParams.attenMaskCompressMode !=
                 static_cast<uint8_t>(AttenMaskCompressMode::NO_COMPRESS_MODE) || extraInfo.s2RealSize < 64) {
             uint64_t mask[2] = {extraInfo.duplicateMask, 0};
-            Duplicate<T>(srcTensor[extraInfo.s2RealSizeFloorAlign8], this->negativeFloatScalar, mask, vec1S1RealSize,
+            Duplicate<T>(srcTensor[extraInfo.s2RealSizeFloorAlign8], *((float *)&MLA_NEGATIVE_INF_VALUE_FP32), mask, vec1S1RealSize,
                         1, extraInfo.s2RealSizeAlign64 * sizeof(T) / blockBytes);
         }
     }
