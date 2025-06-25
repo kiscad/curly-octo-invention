@@ -508,6 +508,12 @@ ge::graphStatus GMMTiling::SetWorkspscesPerTokenQuant(const uint32_t aicNum, siz
   if (aicNum == 0) {  // invaild value
     return ge::GRAPH_FAILED;
   }
+  bool opt = (maxM_ <= 32 * groupNum_ && wFormat_ == matmul_tiling::CubeFormat::NZ) &&
+             (!transposeWeight_ || maxN_ >= 2048);  // 32: a factor, 2048: a threshold.
+  if (opt) {  // non-basic strategy. matmul output in non-continugous mode with singleN >= baseN
+    int32_t bestSingleN = FindBestSingleNPertoken(aicNum);
+    tilingData.gmmBaseParams.set_singleN(bestSingleN);
+  }
   // 4： when do cv parallelism, four pieces of workspace are used for storing four cycles of matmul output
   workspaces[0] += 4 * baseM_ * baseN_ * usedCoreNum_ * sizeof(int32_t);
   return ge::GRAPH_SUCCESS;
