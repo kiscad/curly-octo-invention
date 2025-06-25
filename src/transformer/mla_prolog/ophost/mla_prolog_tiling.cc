@@ -47,7 +47,7 @@ template <typename T> inline T Align(T num, T rnd)
     return (((rnd) == 0) ? 0 : (((num) + (rnd)-1) / (rnd) * (rnd)));
 }
 
-int64_t GetShapeSize(const gert::Shape &shape) {
+static int64_t GetShapeSize(const gert::Shape &shape) {
     size_t dimNum { shape.GetDimNum() };
     if (dimNum == 0U) {
         return 0;
@@ -101,7 +101,7 @@ bool MlaPrologTiling::GetMatmulType(ge::DataType getype, matmul_tiling::DataType
     return false;
 }
 
-uint32_t MlaPrologTiling::CalcSingleCoreN(uint32_t n, uint32_t coreNum, uint32_t alignNum)
+uint32_t MlaPrologTiling::CalcSingleCoreN(uint32_t n, uint32_t coreNum, uint32_t alignNum) const
 {
     return CeilDiv(n, alignNum * coreNum) * alignNum;
 }
@@ -305,7 +305,7 @@ ge::graphStatus MlaPrologTiling::SetScenarioFlag()
     return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus MlaPrologTiling::CheckAllInputInfo()
+ge::graphStatus MlaPrologTiling::CheckAllInputInfo() const
 {
     auto tokenXFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(context_->tokenX.desc->GetStorageFormat()));
     auto tokenXType = context_->tokenX.desc->GetDataType();
@@ -453,7 +453,6 @@ ge::graphStatus MlaPrologTiling::CheckAllInputInfo()
         OPS_LOG_I(context_->opName, "cacheIndex shape is [%ld, %ld]", cacheIndexDim0, cacheIndexDim1);
     }
     
-
     auto kvCacheFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(context_->kvCache.desc->GetStorageFormat()));
     auto kvCacheType = context_->kvCache.desc->GetDataType();
     auto kvCacheDimNum = context_->kvCache.shape->GetStorageShape().GetDimNum();
@@ -650,7 +649,7 @@ ge::graphStatus MlaPrologTiling::CheckAllInputInfo()
     return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus MlaPrologTiling::CheckRequiresParams()
+ge::graphStatus MlaPrologTiling::CheckRequiresParams() const
 {
     OPS_ERR_IF((context_->tokenX.shape == nullptr) || (context_->tokenX.desc == nullptr),
         OPS_LOG_E(context_->opName, "tokenX should not be null."), return ge::GRAPH_FAILED);
@@ -699,7 +698,7 @@ ge::graphStatus MlaPrologTiling::CheckRequiresParams()
     return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus MlaPrologTiling::CheckOptionalParams()
+ge::graphStatus MlaPrologTiling::CheckOptionalParams() const
 {
     // dequantScaleX dequantScaleWDq dequantScaleWDkvKr 全量化不为null   非量化+半量化为null
     if (context_->tokenX.desc->GetDataType() == ge::DT_INT8) {
@@ -755,7 +754,7 @@ ge::graphStatus MlaPrologTiling::CheckOptionalParams()
 }
 
 
-ge::graphStatus MlaPrologTiling::CheckFormat()
+ge::graphStatus MlaPrologTiling::CheckFormat() const
 {
     auto weightDqFormat = static_cast<ge::Format>(ge::GetPrimaryFormat(context_->weightDq.desc->GetStorageFormat()));
     OPS_ERR_IF((weightDqFormat != ge::FORMAT_FRACTAL_NZ),
@@ -956,7 +955,7 @@ ge::graphStatus MlaPrologTiling::CheckDataType()
     return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus MlaPrologTiling::CheckDimNum()
+ge::graphStatus MlaPrologTiling::CheckDimNum() const
 {
     auto tokenXDimNum = context_->tokenX.shape->GetStorageShape().GetDimNum();
     OPS_ERR_IF(((tokenXDimNum != MLA_PROLOG_DIM_NUM_3) && (tokenXDimNum != MLA_PROLOG_DIM_NUM_2)),
@@ -1108,14 +1107,14 @@ ge::graphStatus MlaPrologTiling::CheckDimNum()
     return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus OpsErrIfEmpty(const char *opName, const gert::Shape &shape, const std::string &&inputName) {
+static ge::graphStatus OpsErrIfEmpty(const char *opName, const gert::Shape &shape, const std::string &&inputName) {
     OPS_ERR_IF(GetShapeSize(shape) == 0,
         OPS_LOG_E(opName, "%s is an empty tensor, please check your inputs!", inputName.c_str()),
         return ge::GRAPH_FAILED);
     return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus MlaPrologTiling::PreventEmptyTensor() {
+ge::graphStatus MlaPrologTiling::PreventEmptyTensor() const {
     using StatusFunction = std::function<ge::graphStatus()>;
 
     std::vector<StatusFunction> PreventEmptyFuncs {
@@ -1202,7 +1201,12 @@ ge::graphStatus MlaPrologTiling::CheckShape()
                 headSizeCq_, numHeadQcAndRope, weightUqQrDim0, weightUqQrDim1), return ge::GRAPH_FAILED);
     } else if (weightUqQrDimNum == MLA_PROLOG_DIM_NUM_4) {
         auto headSizeCqAxisSize1 = headSizeCq_ / fixAxisSize_;
-        weightDqAxisSize_ = 32U / ge::GetSizeByDataType(context_->weightUqQr.desc->GetDataType());
+        auto weightUqQrDataType = context_->weightUqQr.desc->GetDataType();
+        if (ge::GetSizeByDataType(weightUqQrDataType) == 0) {
+            OPS_LOG_E(context_->opName, "weightUqQr datatype size is 0.");
+            return ge::GRAPH_FAILED;
+        }
+        weightDqAxisSize_ = 32U / ge::GetSizeByDataType(weightUqQrDataType);
         auto numHeadQcAndRopeAxisSize = numHeadQcAndRope / weightDqAxisSize_;
         auto weightUqQrDim2 = context_->weightUqQr.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_2);
         auto weightUqQrDim3 = context_->weightUqQr.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_3);
@@ -1251,7 +1255,12 @@ ge::graphStatus MlaPrologTiling::CheckShape()
                 headSizeX_, (headSizeCkv_ + dimHeadRope_), weightDkvKrDim0, weightDkvKrDim1), return ge::GRAPH_FAILED);
     } else if (weightDkvKrDimNum == MLA_PROLOG_DIM_NUM_4) {
         auto headSizeXAxisSize1 = headSizeX_ / fixAxisSize_;
-        weightDkvKrAxisSize_ = 32U / ge::GetSizeByDataType(context_->weightDkvKr.desc->GetDataType());
+        auto weightDkvKrDataType = context_->weightDkvKr.desc->GetDataType();
+        if (ge::GetSizeByDataType(weightDkvKrDataType) == 0) {
+            OPS_LOG_E(context_->opName, "weightDkvKr datatype size is 0.");
+            return ge::GRAPH_FAILED;
+        }
+        weightDkvKrAxisSize_ = 32U / ge::GetSizeByDataType(weightDkvKrDataType);
         auto ckvAndDrAxisSize = (headSizeCkv_ + dimHeadRope_) / weightDkvKrAxisSize_;
         auto weightDkvKrDim2 = context_->weightDkvKr.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_2);
         auto weightDkvKrDim3 = context_->weightDkvKr.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_3);
@@ -1731,7 +1740,7 @@ ge::graphStatus MlaPrologTiling::CalcUbBufferSize()
     return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus MlaPrologTiling::GenTilingKey()
+ge::graphStatus MlaPrologTiling::GenTilingKey() const
 {
     uint32_t typeValue = 0;
     auto weightUqQrType = context_->weightUqQr.desc->GetDataType();

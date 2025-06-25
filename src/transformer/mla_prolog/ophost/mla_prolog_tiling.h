@@ -216,13 +216,13 @@ public:
 private:
     ge::graphStatus GetNpuInfo();
     ge::graphStatus SetScenarioFlag();
-    ge::graphStatus CheckAllInputInfo();
-    ge::graphStatus CheckRequiresParams();
-    ge::graphStatus CheckOptionalParams();
+    ge::graphStatus CheckAllInputInfo() const;
+    ge::graphStatus CheckRequiresParams() const;
+    ge::graphStatus CheckOptionalParams() const;
     ge::graphStatus CheckDataType();
-    ge::graphStatus CheckFormat();
-    ge::graphStatus CheckDimNum();
-    ge::graphStatus PreventEmptyTensor();
+    ge::graphStatus CheckFormat() const;
+    ge::graphStatus CheckDimNum() const;
+    ge::graphStatus PreventEmptyTensor() const;
     ge::graphStatus CheckShape();
     ge::graphStatus ProcessBaseInputs();
     ge::graphStatus FillTiling();
@@ -230,11 +230,11 @@ private:
     ge::graphStatus FillMatmul2Tiling();
     ge::graphStatus FillMatmul3Tiling();
     ge::graphStatus FillMatmul4Tiling();
-    uint32_t CalcSingleCoreN(uint32_t n, uint32_t coreNum, uint32_t alignNum=16);
+    uint32_t CalcSingleCoreN(uint32_t n, uint32_t coreNum, uint32_t alignNum=16) const;
     bool GetMatmulType(ge::DataType getype, matmul_tiling::DataType *mmType);
     ge::graphStatus CalcWorkSpace();
     ge::graphStatus CalcUbBufferSize();
-    ge::graphStatus GenTilingKey();
+    ge::graphStatus GenTilingKey() const;
 
     uint32_t batchSize_ = 0;
     uint32_t seq1Size_ = 0;

@@ -87,34 +87,34 @@ constexpr auto GetMmCfgMdlUniflag(int sm, int sn, int sk, int bm, int bn, int bk
 
 constexpr static auto GetMMCqCkvKrTiling(const MatmulApiStaticTiling& mmTiling) {
     auto tiling = mmTiling;
-    tiling.stepM = 1;
-    tiling.stepN = 1;
-    tiling.stepKa = 4;
-    tiling.stepKb = 4;
-    tiling.depthA1 = 8;
-    tiling.depthB1 = 8;
+    tiling.stepM = 1;   // 1: step 1
+    tiling.stepN = 1;   // 1: step 1
+    tiling.stepKa = 4;  // 4: step 4
+    tiling.stepKb = 4;  // 4: step 4
+    tiling.depthA1 = 8;  // 8: depth 8
+    tiling.depthB1 = 8;  // 8: depth 8
     return tiling;
 }
 
 constexpr static auto GetMMQcQrTiling(const MatmulApiStaticTiling& mmTiling) {
     auto tiling = mmTiling;
-    tiling.stepM = 1;
-    tiling.stepN = 1;
-    tiling.stepKa = 24;
-    tiling.stepKb = 4;
-    tiling.depthA1 = 24;
-    tiling.depthB1 = 8;
+    tiling.stepM = 1;   // 1: step 1
+    tiling.stepN = 1;   // 1: step 1
+    tiling.stepKa = 24;   // 24: step 24
+    tiling.stepKb = 4;   // 4: step 4
+    tiling.depthA1 = 24;    // 24: depth 24
+    tiling.depthB1 = 8;   //8: depth 8
     return tiling;
 }
 
 constexpr static auto GetMMQnTiling(const MatmulApiStaticTiling& mmTiling) {
     auto tiling = mmTiling;
-    tiling.stepM = 1;
-    tiling.stepN = 2;
-    tiling.stepKa = 1;
-    tiling.stepKb = 1;
-    tiling.depthA1 = 1;
-    tiling.depthB1 = 4;
+    tiling.stepM = 1;   // 1: step 1
+    tiling.stepN = 2;   // 2: step 2
+    tiling.stepKa = 1;   // 1: step 1
+    tiling.stepKb = 1;   // 1: step 1
+    tiling.depthA1 = 1;   //1: depth 1
+    tiling.depthB1 = 4;   //4: depth 4
     return tiling;
 }
 
