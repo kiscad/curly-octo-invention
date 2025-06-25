@@ -244,7 +244,8 @@
             - 支持TND、NTD_TND；
             - 数据类型仅支持BFLOAT16；
             - 当sparse=3时，要求每个batch单独的actualSeqLengths < actualSeqLengthsKv；
-            - 不支持左padding、tensorlist、pse、page attention、prefix、伪量化、全量化、后量化。
+            - 不支持左padding、tensorlist、pse、page attention、prefix、伪量化、全量化、后量化；
+            - actualSeqLengths和actualSeqLengthsKv的元素个数不大于4096。
 -   queryRope和keyRope参数约束：
     - queryRope的数据类型、数据格式与query一致。
     - keyRope的数据类型、数据格式与key一致。
