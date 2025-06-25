@@ -1858,8 +1858,8 @@ IncreFlashAttentionAttenPreloadMla<IFAT>::ElewiseCompute(const ExtraInfoMla &inf
                                                              uint32_t dealRowCount, uint32_t columnCount,
                                                              uint32_t actualColumnCount)
 {
-    if constexpr (!ANTIQUANT) {
-        // 由于伪量化方案中scaleValue已经在MM1的fixpipe中乘过了，故此处不再需要
+    if constexpr (!ANTIQUANT && !QUANT) {
+        // 由于伪量化方案中scaleValue已经在MM1的fixpipe中乘过了，故此处不再需要; 全量化也在V1开始计算过了。
         Muls(mmResUb, mmResUb, static_cast<T>(tilingData->baseParams.scaleValue), dealRowCount * columnCount);
         pipe_barrier(PIPE_V);
     }
@@ -2835,9 +2835,11 @@ IncreFlashAttentionAttenPreloadMla<IFAT>::DealQuantBmm2ResBaseBlock(const ExtraI
 
     // 除第一个循环外，均需要更新中间计算结果
     if (!info.isFirstSInnerLoop) {
-        event_t eventIdMte2WaitMte3 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_MTE2));
-        SetFlag<HardEvent::MTE3_MTE2>(eventIdMte2WaitMte3);
-        WaitFlag<HardEvent::MTE3_MTE2>(eventIdMte2WaitMte3);
+        if ((info.bn2IdxInCurCore == bn2LoopTimes - 1) && (info.s2Idx + 1 == info.curSInnerLoopTimes)) {
+            event_t eventIdMte2WaitMte3 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_MTE2));
+            SetFlag<HardEvent::MTE3_MTE2>(eventIdMte2WaitMte3);
+            WaitFlag<HardEvent::MTE3_MTE2>(eventIdMte2WaitMte3);
+        }
         LocalTensor<MM2_OUT_T> bmm2ResPreUb = inputQue2.AllocTensor<MM2_OUT_T>();
         uint64_t vec2ResGmOffset = ((info.loop - 1) % PRE_LOAD_NUM_MLA) * bmm2ResUbSize + inOutBaseOffset;
         DataCopy(bmm2ResPreUb, vec2ResGm[vec2ResGmOffset + batchBase], vec2ComputeSize);
@@ -3403,6 +3405,8 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::ProcessVec1L(co
             }
             inputQue2.EnQue(tmpDequantScale1);
             inputQue2.DeQue<T>();
+            Muls(tmpDequantScale1, tmpDequantScale1, static_cast<T>(tilingData->baseParams.scaleValue), mSizeVector); // 乘以1/sqrt(d)
+            pipe_barrier(PIPE_V);
             Brcb(dequantScale1Ub, tmpDequantScale1, (mSizeVector + 7) / 8, {1, 8});
             inputQue2.FreeTensor(tmpDequantScale1);
             pipe_barrier(PIPE_V);
