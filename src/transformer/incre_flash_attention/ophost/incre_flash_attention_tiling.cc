@@ -416,7 +416,6 @@ ge::graphStatus IFATiling::QKVPreProcess()
             OPS_ERR_IF((actualLenQDims_ != actualLenDims_),
                        OPS_LOG_E(context_->opName, "%s actual_seq_lengths_q shape size(%u) should equal actual_seq_lengths_kv shape size(%u)", layout.c_str(), actualLenQDims_, actualLenDims_),
                        return ge::GRAPH_FAILED);
-
             batchSizeQ_ = batchSize_ = context_->actualSeqLengthsQ.tensor->GetShapeSize();
             tSeqSize_ = context_->query.shape->GetStorageShape().GetDim(0);
             OPS_ERR_IF((tSeqSize_ > 1024 * 1024 / qTypeSize),  // T不大于1M
@@ -477,6 +476,11 @@ ge::graphStatus IFATiling::InputAttrsPreProcess()
             context_->blockTable.tensor->GetStorageShape().GetShapeSize() == 0,
             OPS_LOG_E(context_->opName, "check blockTable shape failed, blockTable shapeSize is zero."),
             return ge::GRAPH_FAILED);
+        if (inputLayout_ == IfaLayout::TND && !isWorkspace_) {
+            OPS_ERR_IF(blockTableDim0 != actualLenQDims_, 
+                OPS_LOG_E(context_->opName, "The actual sequence length dimension for Q[%u] in TND must match the B-axis of block table[%u].", actualLenQDims_, blockTableDim0),
+                return ge::GRAPH_FAILED);
+        }
     }
 
     if (context_->softmaxLseFlag != nullptr) {
@@ -2950,6 +2954,7 @@ ge::graphStatus IFATiling::RunBigKernelTiling(IncreFlashAttentionContext &contex
 
     if (this->context_->actualSeqLengths.tensor && !this->context_->actualSeqLengths.tensor->GetData<int64_t>()) {
         this->isWorkspace_ = true;
+        OPS_LOG_I(context_->opName, "IFA tiling sink.");
     }
 
     if (ProcessCheckAtbFormat() == ge::GRAPH_SUCCESS && atbRunFlag_) {
