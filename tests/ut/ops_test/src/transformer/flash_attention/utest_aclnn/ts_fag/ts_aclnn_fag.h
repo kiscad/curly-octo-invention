@@ -19,6 +19,8 @@
 #include "aclnn_fag_case.h"
 
 using AclnnFagCase = ops::adv::tests::fag::AclnnFagCase;
+using ExpectInfoWithSocversion = ops::adv::tests::utils::ExpectInfoWithSocversion;
+using OpInfoWithSocversion = ops::adv::tests::utils::OpInfoWithSocversion;
 
 class Ts_Aclnn_Fag : public Ts<AclnnFagCase> {};
 class Ts_Aclnn_Fag_Ascend910B1 : public Ts_Ascend910B1<AclnnFagCase> {};

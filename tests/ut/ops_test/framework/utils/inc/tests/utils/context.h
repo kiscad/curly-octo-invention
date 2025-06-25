@@ -115,7 +115,7 @@ public:
      * 运行 Tiling
      * \param caseName 当前运行的用例名
      */
-    [[maybe_unused]] [[nodiscard]] bool RunTiling(std::string &caseName) override;
+    [[maybe_unused]] [[nodiscard]] bool RunTiling(std::string &caseName, bool withSocversion) override;
 
 protected:
     static constexpr size_t kDefaultTilingResultSize_ = 10 * 1024 * 1024;

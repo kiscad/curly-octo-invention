@@ -18,13 +18,13 @@
 
 using namespace ops::adv::tests::fag;
 
-FagCase::FagCase() : FagCase("Undefined", true, "", OpInfo(), FaParam(), kTilingTemplatePriority_Invalid)
+FagCase::FagCase() : FagCase("Undefined", true, "", OpInfoWithSocversion(), FaParam(), kTilingTemplatePriority_Invalid)
 {
 }
 
-FagCase::FagCase(const char *name, bool enable, const char *dbgInfo, OpInfo reverse, FaParam param,
+FagCase::FagCase(const char *name, bool enable, const char *dbgInfo, OpInfoWithSocversion reverse, FaParam param,
                  int32_t tilingTemplatePriority)
-    : FaCase(name, enable, dbgInfo, OpInfo(), std::move(reverse), std::move(param), tilingTemplatePriority)
+    : FaCase(name, enable, dbgInfo, OpInfoWithSocversion(), std::move(reverse), std::move(param), tilingTemplatePriority)
 {
 }
 
@@ -33,7 +33,7 @@ bool FagCase::Run()
     if (!mEnable) {
         return true;
     }
-    if (!mReverse.ProcessTiling(mName)) {
+    if (!mReverse.ProcessTiling(mName, this->socVersion)) {
         return false;
     }
     if (!mReverse.ProcessKernel(mName)) {

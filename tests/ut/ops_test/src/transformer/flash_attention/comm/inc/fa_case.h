@@ -16,8 +16,8 @@
 #pragma once
 
 #include <vector>
-#include "tests/utils/case.h"
-#include "tests/utils/op_info.h"
+#include "tests/utils/case_with_socversion.h"
+#include "tests/utils/op_info_with_socversion.h"
 #include "tests/utils/context.h"
 #include "fa_param.h"
 #include <exe_graph/runtime/tiling_context.h>
@@ -50,9 +50,9 @@ namespace ops::adv::tests::fa {
 /**
  * 算子 FlashAttentionScore / FlashAttentionScoreGrad 参数
  */
-class FaCase : public ops::adv::tests::utils::Case {
+class FaCase : public ops::adv::tests::utils::CaseWithSocversion {
 public:
-    using OpInfo = ops::adv::tests::utils::OpInfo;
+    using OpInfoWithSocversion = ops::adv::tests::utils::OpInfoWithSocversion;
     using Context = ops::adv::tests::utils::Context;
     using FaParam = ops::adv::tests::fa::FaParam;
 
@@ -79,8 +79,8 @@ public:
 
 public:
     /* 算子控制信息 */
-    OpInfo mForward;
-    OpInfo mReverse;
+    OpInfoWithSocversion mForward;
+    OpInfoWithSocversion mReverse;
     Context mForwardCtx;
     Context mReverseCtx;
 
@@ -93,7 +93,7 @@ public:
 
 public:
     FaCase();
-    FaCase(const char *name, bool enable, const char *dbgInfo, OpInfo forward, OpInfo reverse, FaParam param,
+    FaCase(const char *name, bool enable, const char *dbgInfo, OpInfoWithSocversion forward, OpInfoWithSocversion reverse, FaParam param,
            int32_t tilingTemplatePriority = kTilingTemplatePriority_Invalid);
 
     bool Run() override;

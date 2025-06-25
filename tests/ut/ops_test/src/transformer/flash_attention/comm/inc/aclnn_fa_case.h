@@ -16,7 +16,7 @@
 #pragma once
 
 #include "fa_case.h"
-#include "tests/utils/op_info.h"
+#include "tests/utils/op_info_with_socversion.h"
 #include "tests/utils/aclnn_context.h"
 #include "aclnn_fa_param.h"
 
@@ -37,7 +37,7 @@ public:
 
 public:
     AclnnFaCase();
-    AclnnFaCase(const char *name, bool enable, const char *dbgInfo, OpInfo forward, OpInfo reverse,
+    AclnnFaCase(const char *name, bool enable, const char *dbgInfo, OpInfoWithSocversion forward, OpInfoWithSocversion reverse,
                 const AclnnFaParam &param, int32_t tilingTemplatePriority = kTilingTemplatePriority_Invalid);
 
 protected:

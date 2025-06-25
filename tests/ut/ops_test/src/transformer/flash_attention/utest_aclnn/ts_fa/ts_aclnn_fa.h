@@ -27,6 +27,8 @@ using AttenMaskShapeType = ops::adv::tests::fa::FaParam::AttenMaskShapeType;
 using PrefixShapeType = ops::adv::tests::fa::FaParam::PrefixShapeType;
 using LayoutType = ops::adv::tests::fa::FaParam::LayoutType;
 using AclnnFaCase = ops::adv::tests::fa::AclnnFaCase;
+using ExpectInfoWithSocversion = ops::adv::tests::utils::ExpectInfoWithSocversion;
+using OpInfoWithSocversion = ops::adv::tests::utils::OpInfoWithSocversion;
 
 class Ts_Aclnn_Fa : public Ts<AclnnFaCase> {};
 class Ts_Aclnn_Fa_Ascend910B1 : public Ts_Ascend910B1<AclnnFaCase> {};

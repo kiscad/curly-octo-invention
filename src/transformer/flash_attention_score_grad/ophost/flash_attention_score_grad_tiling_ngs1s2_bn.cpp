@@ -1165,6 +1165,6 @@ public:
     }
 };
 
-REGISTER_TILING_TEMPLATE("FlashAttentionScoreGrad", FlashAttentionScoreGradUngs1s2BbnTiling, 11000);
+REGISTER_TILING_TEMPLATE_WITH_SOCVERSION(FlashAttentionScoreGrad, FlashAttentionScoreGradUngs1s2BbnTiling, std::vector<int32_t>({(int32_t)platform_ascendc::SocVersion::ASCEND910B, (int32_t)platform_ascendc::SocVersion::ASCEND910_93}), 11000);
 
 } // namespace optiling

@@ -69,7 +69,7 @@ public:
     [[maybe_unused]] [[nodiscard]] uint64_t GetWorkspaceSize() const;
 
     /* Tiling */
-    virtual bool RunTiling(std::string &caseName) = 0;
+    virtual bool RunTiling(std::string &caseName, bool withSocversion) = 0;
 
     /* Kernel */
     virtual bool RunKernel(std::string &caseName);

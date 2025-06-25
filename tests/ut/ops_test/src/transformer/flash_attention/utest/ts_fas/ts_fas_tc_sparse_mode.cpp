@@ -60,7 +60,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_001)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 3);
     ASSERT_EQ(GetImplMode(cs.mForwardCtx.GetTilingData()), 0);
@@ -96,7 +96,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_002)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 3);
     ASSERT_EQ(GetImplMode(cs.mForwardCtx.GetTilingData()), 0);
@@ -132,7 +132,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_003)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 4);
 }
@@ -167,7 +167,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_004)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 3);
 }
@@ -202,7 +202,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_005)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 4);
     ASSERT_EQ(GetImplMode(cs.mForwardCtx.GetTilingData()), 0);
@@ -243,7 +243,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_006)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_EQ(cs.Run(), cs.mForward.mExp.mSuccess);
 }
 
@@ -282,7 +282,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_007)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_EQ(cs.Run(), cs.mForward.mExp.mSuccess);
 }
 
@@ -316,7 +316,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_008)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 3);
 }
@@ -351,7 +351,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_009)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 1);
 }
@@ -386,7 +386,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_010)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 3);
 }
@@ -421,7 +421,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_011)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 3);
 }
@@ -456,7 +456,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_012)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 0);
 }
@@ -491,7 +491,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_013)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 4);
 }
@@ -526,7 +526,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_014)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 4);
 }
@@ -561,7 +561,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_015)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 1);
 }
@@ -596,7 +596,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_016)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 1);
 }
@@ -631,7 +631,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_017)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 3);
 }
@@ -666,7 +666,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_018)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 3);
 }
@@ -701,7 +701,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_019)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 3);
 }
@@ -736,7 +736,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_020)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 4);
 }
@@ -771,7 +771,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_021)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 4);
 }
@@ -806,7 +806,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_022)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 4);
 }
@@ -841,7 +841,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_023)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 4);
 }
@@ -876,7 +876,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_024)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 4);
     ASSERT_EQ(GetImplMode(cs.mForwardCtx.GetTilingData()), 2);
@@ -912,7 +912,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_025)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 3);
 }
@@ -950,7 +950,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_026)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 5);
 }
@@ -986,7 +986,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_027)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 5);
 }
@@ -1026,7 +1026,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_028)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_EQ(cs.Run(), cs.mForward.mExp.mSuccess);
 }
 
@@ -1060,7 +1060,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_029)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 3);
 }
@@ -1095,7 +1095,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_030)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 1);
 }
@@ -1131,7 +1131,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_031)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 5);
 }
@@ -1167,7 +1167,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_032)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 5);
 }
@@ -1201,7 +1201,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_033)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 3);
 }
@@ -1236,7 +1236,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_034)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 1);
 }
@@ -1271,7 +1271,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_035)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 3);
 }
@@ -1306,7 +1306,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_036)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 3);
 }
@@ -1341,7 +1341,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_037)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 3);
 }
@@ -1376,7 +1376,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_038)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 4);
 }
@@ -1411,7 +1411,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_039)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 4);
 }
@@ -1446,7 +1446,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_040)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 4);
 }
@@ -1481,7 +1481,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_041)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 4);
 }
@@ -1516,7 +1516,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_042)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 4);
     ASSERT_EQ(GetImplMode(cs.mForwardCtx.GetTilingData()), 2);
@@ -1552,7 +1552,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_043)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 3);
 }
@@ -1588,7 +1588,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_044)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 5);
 }
@@ -1624,7 +1624,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_045)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 5);
 }
@@ -1658,7 +1658,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_046)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 0);
 }
@@ -1693,7 +1693,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_047)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 0);
 }
@@ -1729,7 +1729,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_048)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 0);
 }
@@ -1765,7 +1765,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_049)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 0);
 }
@@ -1803,7 +1803,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_050)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 5);
 }
@@ -1838,7 +1838,7 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_051)
     /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(cs.Run());
     ASSERT_EQ(GetSparseType(cs.mForwardCtx.GetTilingData()), 4);
     ASSERT_EQ(GetImplMode(cs.mForwardCtx.GetTilingData()), 0);
@@ -1872,13 +1872,8 @@ TEST_F(Ts_Fas_Ascend910B2, Tc_SparseMode_052)
     cs.mParam.sparseMode = 4;
 
     /**
-     * 用例 预制条件修改, 期望结果设置
-     */
-    cs.mPreTilingRunCbf = FaCase::PreTilingRunCbf_SetPlatformInfoNull;
-
-    /**
      * 运行用例
      */
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_EQ(cs.Run(), cs.mForward.mExp.mSuccess);
 }

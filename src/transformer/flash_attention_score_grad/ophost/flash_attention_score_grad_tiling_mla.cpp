@@ -407,5 +407,5 @@ ASCENDC_EXTERN_C ge::graphStatus TilingPrepareForMultiHeadLatentAttentionGrad(ge
     return ge::GRAPH_SUCCESS;
 }
 
-REGISTER_TILING_TEMPLATE("FlashAttentionScoreGrad", FlashAttentionScoreGraTilingMla, 15600);
+REGISTER_TILING_TEMPLATE_WITH_SOCVERSION(FlashAttentionScoreGrad, FlashAttentionScoreGraTilingMla, std::vector<int32_t>({(int32_t)platform_ascendc::SocVersion::ASCEND910B, (int32_t)platform_ascendc::SocVersion::ASCEND910_93}), 15600);
 } // namespace optiling

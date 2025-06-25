@@ -388,7 +388,7 @@ ASCENDC_EXTERN_C ge::graphStatus TilingFlashAttentionScore(gert::TilingContext *
         }
     }
 
-    auto resultCode = TilingRegistry::GetInstance().DoTilingImpl(context);
+    auto resultCode = TilingRegistryNew::GetInstance().DoTilingImpl(context);
     return resultCode;
 }
 

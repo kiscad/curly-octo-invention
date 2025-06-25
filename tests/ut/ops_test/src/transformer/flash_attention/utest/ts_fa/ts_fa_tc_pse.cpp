@@ -19,7 +19,7 @@ class Ts_Fa_Ascend910B2_Pse : public Ts_Fa_WithParam_Ascend910B2 {};
 
 TEST_P(Ts_Fa_Ascend910B2_Pse, Tc_Case)
 {
-    ASSERT_TRUE(case_->Init());
+    ASSERT_TRUE(case_->Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_EQ(case_->Run(), case_->mForward.mExp.mSuccess);
 }
 
@@ -27,14 +27,14 @@ const auto Tc_Fa_Pse_Case = ::testing::Values(
 
     FaCase("Fa_Pse_Tc_000", true,                                  /* CaseName, Enable */
            "",                                                     /* DebugInfo */
-           OpInfo(ControlInfo(true, true),                         /* RunTiling, RunKernel */
-                  ExpectInfo(true,                                 /* ExpectSuccess */
-                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
-           OpInfo(ControlInfo(true, true),                         /* RunTiling, RunKernel */
-                  ExpectInfo(true,                                 /* ExpectSuccess */
-                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           OpInfoWithSocversion(ControlInfo(true, true),                         /* RunTiling, RunKernel */
+                  ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
+                             ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           OpInfoWithSocversion(ControlInfo(true, true),                         /* RunTiling, RunKernel */
+                  ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
+                             ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
            FaParam(3, 1, 1, 16, 16, 32,                            /* B, N2, G, S1, S2, D */
                    ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                    0.08838f, 1.0f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -53,14 +53,14 @@ const auto Tc_Fa_Pse_Case = ::testing::Values(
            ),
     FaCase("Fa_Pse_Tc_001", true,                                  /* CaseName, Enable */
            "",                                                     /* DebugInfo */
-           OpInfo(ControlInfo(true, true),                         /* RunTiling, RunKernel */
-                  ExpectInfo(true,                                 /* ExpectSuccess */
-                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
-           OpInfo(ControlInfo(true, true),                         /* RunTiling, RunKernel */
-                  ExpectInfo(true,                                 /* ExpectSuccess */
-                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           OpInfoWithSocversion(ControlInfo(true, true),                         /* RunTiling, RunKernel */
+                  ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
+                             ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           OpInfoWithSocversion(ControlInfo(true, true),                         /* RunTiling, RunKernel */
+                  ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
+                             ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
            FaParam(3, 1, 1, 16, 16, 92,                            /* B, N2, G, S1, S2, D */
                    ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                    0.08838f, 1.0f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -79,14 +79,14 @@ const auto Tc_Fa_Pse_Case = ::testing::Values(
            ),
     FaCase("Fa_Pse_Tc_002", true,                                  /* CaseName, Enable */
            "",                                                     /* DebugInfo */
-           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                  ExpectInfo(false,                                /* ExpectSuccess */
-                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
-           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                  ExpectInfo(false,                                /* ExpectSuccess */
-                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                  ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                             ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                  ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                             ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
            FaParam(3, 1, 1, 32, 32, 24,                            /* B, N2, G, S1, S2, D */
                    ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                    0.08838f, 1.0f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -105,14 +105,14 @@ const auto Tc_Fa_Pse_Case = ::testing::Values(
            ),
     FaCase("Fa_Pse_Tc_003", true,                                  /* CaseName, Enable */
            "",                                                     /* DebugInfo */
-           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                  ExpectInfo(false,                                /* ExpectSuccess */
-                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
-           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                  ExpectInfo(false,                                /* ExpectSuccess */
-                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                  ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                             ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                  ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                             ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
            FaParam(3, 1, 1, 32, 32, 24,                            /* B, N2, G, S1, S2, D */
                    ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                    0.08838f, 1.0f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -131,14 +131,14 @@ const auto Tc_Fa_Pse_Case = ::testing::Values(
            ),
     FaCase("Fa_Pse_Tc_004", true,                                  /* CaseName, Enable */
            "",                                                     /* DebugInfo */
-           OpInfo(ControlInfo(true, false),                         /* RunTiling, RunKernel */
-                  ExpectInfo(true,                                 /* ExpectSuccess */
-                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
-           OpInfo(ControlInfo(true, false),                         /* RunTiling, RunKernel */
-                  ExpectInfo(true,                                 /* ExpectSuccess */
-                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           OpInfoWithSocversion(ControlInfo(true, false),                         /* RunTiling, RunKernel */
+                  ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
+                             ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           OpInfoWithSocversion(ControlInfo(true, false),                         /* RunTiling, RunKernel */
+                  ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
+                             ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
            FaParam(3, 1, 1, 32, 32, 88,                            /* B, N2, G, S1, S2, D */
                    ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                    0.08838f, 1.0f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -157,14 +157,14 @@ const auto Tc_Fa_Pse_Case = ::testing::Values(
            ),
     FaCase("Fa_Pse_Tc_005", true,                                  /* CaseName, Enable */
            "",                                                     /* DebugInfo */
-           OpInfo(ControlInfo(true, false),                         /* RunTiling, RunKernel */
-                  ExpectInfo(true,                                 /* ExpectSuccess */
-                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
-           OpInfo(ControlInfo(true, false),                         /* RunTiling, RunKernel */
-                  ExpectInfo(true,                                 /* ExpectSuccess */
-                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           OpInfoWithSocversion(ControlInfo(true, false),                         /* RunTiling, RunKernel */
+                  ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
+                             ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           OpInfoWithSocversion(ControlInfo(true, false),                         /* RunTiling, RunKernel */
+                  ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
+                             ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
            FaParam(3, 1, 1, 32, 32, 88,                            /* B, N2, G, S1, S2, D */
                    ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                    0.08838f, 1.0f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -183,14 +183,14 @@ const auto Tc_Fa_Pse_Case = ::testing::Values(
            ),
     FaCase("Fa_Pse_Tc_006", true,                                  /* CaseName, Enable */
            "",                                                     /* DebugInfo */
-           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                  ExpectInfo(false,                                /* ExpectSuccess */
-                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
-           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                  ExpectInfo(false,                                /* ExpectSuccess */
-                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                  ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                             ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                  ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                             ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
            FaParam(3, 1, 1, 31, 32, 88,                            /* B, N2, G, S1, S2, D */
                    ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                    0.08838f, 1.0f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -209,14 +209,14 @@ const auto Tc_Fa_Pse_Case = ::testing::Values(
            ),
     FaCase("Fa_Pse_Tc_007", true,                                  /* CaseName, Enable */
            "",                                                     /* DebugInfo */
-           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                  ExpectInfo(false,                                /* ExpectSuccess */
-                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
-           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                  ExpectInfo(false,                                /* ExpectSuccess */
-                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                  ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                             ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                  ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                             ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
            FaParam(3, 1, 1, 31, 32, 16,                            /* B, N2, G, S1, S2, D */
                    ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                    0.08838f, 1.0f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -235,14 +235,14 @@ const auto Tc_Fa_Pse_Case = ::testing::Values(
            ),
     FaCase("Fa_Pse_Tc_008", true,                                  /* CaseName, Enable */
            "",                                                     /* DebugInfo */
-           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                  ExpectInfo(false,                                /* ExpectSuccess */
-                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
-           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                  ExpectInfo(false,                                /* ExpectSuccess */
-                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                  ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                             ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                  ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                             ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
            FaParam(3, 1, 1, 31, 32, 64,                            /* B, N2, G, S1, S2, D */
                    ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                    0.08838f, 1.0f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -261,14 +261,14 @@ const auto Tc_Fa_Pse_Case = ::testing::Values(
            ),
     FaCase("Fa_Pse_Tc_009", true,                                  /* CaseName, Enable */
            "",                                                     /* DebugInfo */
-           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                  ExpectInfo(false,                                /* ExpectSuccess */
-                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
-           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                  ExpectInfo(false,                                /* ExpectSuccess */
-                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                  ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                             ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                  ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                             ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
            FaParam(3, 1, 1, 32, 32, 92,                            /* B, N2, G, S1, S2, D */
                    ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                    0.08838f, 1.0f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -287,14 +287,14 @@ const auto Tc_Fa_Pse_Case = ::testing::Values(
            ),
     FaCase("Fa_Pse_Tc_010", true,                                  /* CaseName, Enable */
            "",                                                     /* DebugInfo */
-           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                  ExpectInfo(false,                                /* ExpectSuccess */
-                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
-           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                  ExpectInfo(false,                                /* ExpectSuccess */
-                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                  ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                             ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                  ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                             ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
            FaParam(3, 1, 1, 32, 32, 98,                            /* B, N2, G, S1, S2, D */
                    ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                    0.08838f, 1.0f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -313,14 +313,14 @@ const auto Tc_Fa_Pse_Case = ::testing::Values(
            ),
     FaCase("Fa_Pse_Tc_011", true,                                  /* CaseName, Enable */
            "",                                                     /* DebugInfo */
-           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                  ExpectInfo(false,                                /* ExpectSuccess */
-                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
-           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                  ExpectInfo(false,                                /* ExpectSuccess */
-                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                  ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                             ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                  ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                             ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
            FaParam(3, 1, 1, 32, 32, 16,                            /* B, N2, G, S1, S2, D */
                    ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                    0.08838f, 1.0f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -339,14 +339,14 @@ const auto Tc_Fa_Pse_Case = ::testing::Values(
            ),
     FaCase("Fa_Pse_Tc_012", true,                                  /* CaseName, Enable */
            "",                                                     /* DebugInfo */
-           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                  ExpectInfo(false,                                /* ExpectSuccess */
-                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
-           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                  ExpectInfo(false,                                /* ExpectSuccess */
-                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                  ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                             ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                  ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                             ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
            FaParam(3, 1, 1, 125, 125, 88,                          /* B, N2, G, S1, S2, D */
                    ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                    0.08838f, 1.0f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -365,14 +365,14 @@ const auto Tc_Fa_Pse_Case = ::testing::Values(
                  ),
     FaCase("Fa_Pse_Tc_013", true,                                  /* CaseName, Enable */
            "",                                                     /* DebugInfo */
-           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                  ExpectInfo(false,                                /* ExpectSuccess */
-                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
-           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                  ExpectInfo(false,                                /* ExpectSuccess */
-                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                  ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                             ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                  ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                             ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
            FaParam(3, 1, 1, 125, 125, 64,                          /* B, N2, G, S1, S2, D */
                    ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                    0.08838f, 1.0f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */

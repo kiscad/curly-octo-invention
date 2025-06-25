@@ -17,6 +17,8 @@
 #include "fas_case.h"
 
 using FasCase = ops::adv::tests::fas::FasCase;
+using ExpectInfoWithSocversion = ops::adv::tests::utils::ExpectInfoWithSocversion;
+using OpInfoWithSocversion = ops::adv::tests::utils::OpInfoWithSocversion;
 
 class Ts_Fas : public Ts<FasCase> {};
 class Ts_Fas_Ascend910B1 : public Ts_Ascend910B1<FasCase> {};

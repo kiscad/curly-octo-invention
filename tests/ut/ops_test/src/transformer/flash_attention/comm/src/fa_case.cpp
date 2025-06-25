@@ -43,7 +43,7 @@ ASCENDC_EXTERN_C ge::graphStatus TilingFlashAttentionScore(gert::TilingContext *
 ASCENDC_EXTERN_C ge::graphStatus TilingFlashAttentionGradScore(gert::TilingContext *context);
 } // namespace optiling
 
-using Case = ops::adv::tests::utils::Case;
+using CaseWithSocversion = ops::adv::tests::utils::CaseWithSocversion;
 using Platform = ops::adv::tests::utils::Platform;
 using FaCase = ops::adv::tests::fa::FaCase;
 
@@ -62,7 +62,7 @@ const size_t FAG_KV_START_IDX_INPUT_INDEX = 16UL;
 
 ASCENDC_EXTERN_C ge::graphStatus FlashAttentionScoreTilingFuncStub(gert::TilingContext *context)
 {
-    auto *faCase = static_cast<FaCase *>(Case::GetCurrentCase());
+    auto *faCase = static_cast<FaCase *>(CaseWithSocversion::GetCurrentCase());
     if (faCase != nullptr) {
         FaCase::DoTilingParam p;
         p.ctx = context;
@@ -85,7 +85,7 @@ ASCENDC_EXTERN_C ge::graphStatus FlashAttentionScoreTilingFuncStub(gert::TilingC
 
 ASCENDC_EXTERN_C ge::graphStatus FlashAttentionScoreGradTilingFuncStub(gert::TilingContext *context)
 {
-    auto *faCase = static_cast<FaCase *>(Case::GetCurrentCase());
+    auto *faCase = static_cast<FaCase *>(CaseWithSocversion::GetCurrentCase());
     if (faCase != nullptr) {
         FaCase::DoTilingParam p;
         p.ctx = context;
@@ -183,13 +183,13 @@ bool RunFlashAttentionGrad(void *func, uint64_t tilingKey, int64_t blockDim, std
     return true;
 }
 
-FaCase::FaCase() : FaCase("Undefined", true, "", OpInfo(), OpInfo(), FaParam(), kTilingTemplatePriority_Invalid)
+FaCase::FaCase() : FaCase("Undefined", true, "", OpInfoWithSocversion(), OpInfoWithSocversion(), FaParam(), kTilingTemplatePriority_Invalid)
 {
 }
 
-FaCase::FaCase(const char *name, bool enable, const char *dbgInfo, OpInfo forward, OpInfo reverse, FaParam param,
+FaCase::FaCase(const char *name, bool enable, const char *dbgInfo, OpInfoWithSocversion forward, OpInfoWithSocversion reverse, FaParam param,
                int32_t tilingTemplatePriority)
-    : Case(name, enable, dbgInfo, tilingTemplatePriority), mForward(std::move(forward)), mReverse(std::move(reverse)),
+    : CaseWithSocversion(name, enable, dbgInfo, tilingTemplatePriority), mForward(std::move(forward)), mReverse(std::move(reverse)),
       mParam(std::move(param))
 {
     mForward.mName = "FlashAttentionScore";
@@ -222,7 +222,7 @@ bool FaCase::Run()
         return true;
     }
 #ifdef TESTS_UT_OPS_TEST_FAS
-    if (!mForward.ProcessTiling(mName)) {
+    if (!mForward.ProcessTiling(mName, this->socVersion)) {
         return false;
     }
     if (!mForward.ProcessKernel(mName)) {
@@ -230,7 +230,7 @@ bool FaCase::Run()
     }
 #endif
 #ifdef TESTS_UT_OPS_TEST_FAG
-    if (!mReverse.ProcessTiling(mName)) {
+    if (!mReverse.ProcessTiling(mName, this->socVersion)) {
         return false;
     }
     if (!mReverse.ProcessKernel(mName)) {
@@ -335,7 +335,7 @@ bool FaCase::InitOriginTilingFunc()
 
 bool FaCase::InitCurrentCasePtr()
 {
-    Case::mCurrentCasePtr = this;
+    CaseWithSocversion::mCurrentCasePtr = this;
     return true;
 }
 
@@ -365,10 +365,10 @@ bool FaCase::DoOpTiling(DoTilingParam &tilingParam)
     }
     /* 按优先级 Tiling */
     auto priority = mTilingTemplatePriority;
-    if (priority == Case::kTilingTemplatePriority_Invalid) {
+    if (priority == CaseWithSocversion::kTilingTemplatePriority_Invalid) {
         return false;
     }
-    tilingParam.ret = optiling::TilingRegistry::GetInstance().DoTilingImpl(tilingParam.ctx, {priority});
+    tilingParam.ret = optiling::TilingRegistryNew::GetInstance().DoTilingImpl(tilingParam.ctx, {priority});
     return true;
 }
 

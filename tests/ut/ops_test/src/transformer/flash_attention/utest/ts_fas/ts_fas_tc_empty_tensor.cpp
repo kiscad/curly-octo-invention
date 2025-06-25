@@ -37,12 +37,12 @@ TEST_F(Ts_Fas_Ascend910B3, Tc_fas_EmptyTensor90_001)
     emptyCase.mParam.dtype = ge::DataType::DT_FLOAT16;
 
     // 用例 期望信息
-    emptyCase.mForward.mExp.mTilingKey = 90UL;
+    emptyCase.mForward.mExp.mTilingKeys[(uint64_t)Platform::SocVersion::Ascend910B3] = 90UL;
 
     /**
      * 运行用例
      */
-    ASSERT_TRUE(emptyCase.Init());
+    ASSERT_TRUE(emptyCase.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(
         emptyCase.mForwardCtx.SetTilingDataMaxSize(ops::adv::tests::utils::Context::kDefaultTilingDataMaxSize * 2));
     ASSERT_TRUE(emptyCase.Run());
@@ -58,12 +58,12 @@ TEST_F(Ts_Fas_Ascend910B3, Tc_fas_EmptyTensor92_002)
     emptyCase.mParam.dtype = ge::DataType::DT_FLOAT;
 
     // 用例 期望信息
-    emptyCase.mForward.mExp.mTilingKey = 92UL;
+    emptyCase.mForward.mExp.mTilingKeys[(uint64_t)Platform::SocVersion::Ascend910B3] = 92UL;
 
     /**
      * 运行用例
      */
-    ASSERT_TRUE(emptyCase.Init());
+    ASSERT_TRUE(emptyCase.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(
         emptyCase.mForwardCtx.SetTilingDataMaxSize(ops::adv::tests::utils::Context::kDefaultTilingDataMaxSize * 2));
     ASSERT_TRUE(emptyCase.Run());
@@ -79,12 +79,12 @@ TEST_F(Ts_Fas_Ascend910B3, Tc_fas_EmptyTensor94_003)
     emptyCase.mParam.dtype = ge::DataType::DT_BF16;
 
     // 用例 期望信息
-    emptyCase.mForward.mExp.mTilingKey = 94UL;
+    emptyCase.mForward.mExp.mTilingKeys[(uint64_t)Platform::SocVersion::Ascend910B3] = 94UL;
 
     /**
      * 运行用例
      */
-    ASSERT_TRUE(emptyCase.Init());
+    ASSERT_TRUE(emptyCase.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(
         emptyCase.mForwardCtx.SetTilingDataMaxSize(ops::adv::tests::utils::Context::kDefaultTilingDataMaxSize * 2));
     ASSERT_TRUE(emptyCase.Run());
@@ -102,12 +102,12 @@ TEST_F(Ts_Fas_Ascend910_9591, Tc_fas_EmptyTensor10_001)
     // 用例 期望信息
     std::string tilingkeyStr = "2000000000000001";
     uint64_t tilingkey = std::stoull(tilingkeyStr, nullptr, 16);
-    emptyCase.mForward.mExp.mTilingKey = tilingkey;
+    emptyCase.mForward.mExp.mTilingKeys[(uint64_t)Platform::SocVersion::Ascend910_9591] = tilingkey;
 
     /**
      * 运行用例
      */
-    ASSERT_TRUE(emptyCase.Init());
+    ASSERT_TRUE(emptyCase.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(emptyCase.Run());
 }
 
@@ -123,12 +123,12 @@ TEST_F(Ts_Fas_Ascend910_9591, Tc_fas_EmptyTensor12_002)
     // 用例 期望信息
     std::string tilingkeyStr = "2000000000000001";
     uint64_t tilingkey = std::stoull(tilingkeyStr, nullptr, 16);
-    emptyCase.mForward.mExp.mTilingKey = tilingkey;
+    emptyCase.mForward.mExp.mTilingKeys[(uint64_t)Platform::SocVersion::Ascend910_9591] = tilingkey;
 
     /**
      * 运行用例
      */
-    ASSERT_TRUE(emptyCase.Init());
+    ASSERT_TRUE(emptyCase.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(emptyCase.Run());
 }
 
@@ -144,11 +144,11 @@ TEST_F(Ts_Fas_Ascend910_9591, Tc_fas_EmptyTensor14_003)
     // 用例 期望信息
     std::string tilingkeyStr = "2000000000000001";
     uint64_t tilingkey = std::stoull(tilingkeyStr, nullptr, 16);
-    emptyCase.mForward.mExp.mTilingKey = tilingkey;
+    emptyCase.mForward.mExp.mTilingKeys[(uint64_t)Platform::SocVersion::Ascend910_9591] = tilingkey;
 
     /**
      * 运行用例
      */
-    ASSERT_TRUE(emptyCase.Init());
+    ASSERT_TRUE(emptyCase.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(emptyCase.Run());
 }

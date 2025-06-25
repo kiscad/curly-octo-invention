@@ -585,6 +585,9 @@ function(OpsTest_Level1_AddUTestCommonStatic)
                 PRIVATE
                     -Wl,--as-needed
                     -Wl,--no-whole-archive
+                    platform
+                    register
+                    tiling_api
                     $<BUILD_INTERFACE:intf_pub_utest>
                     $<BUILD_INTERFACE:_OpsTestUt_UTestCaseStatic_Wno>
                     tikicpulib::${OPS_ADV_UTEST_OPS_TEST_ASCEND_PRODUCT_TYPE}

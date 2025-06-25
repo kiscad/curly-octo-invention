@@ -238,7 +238,7 @@ AclnnFaCase::AclnnFaCase()
 {
 }
 
-AclnnFaCase::AclnnFaCase(const char *name, bool enable, const char *dbgInfo, OpInfo forward, OpInfo reverse,
+AclnnFaCase::AclnnFaCase(const char *name, bool enable, const char *dbgInfo, OpInfoWithSocversion forward, OpInfoWithSocversion reverse,
                          const AclnnFaParam &param, int32_t tilingTemplatePriority)
     : FaCase(name, enable, dbgInfo, std::move(forward), std::move(reverse), FaParam(), tilingTemplatePriority),
       mAclnnParam(param)
@@ -272,6 +272,6 @@ bool AclnnFaCase::InitOpInfo()
 
 bool AclnnFaCase::InitCurrentCasePtr()
 {
-    Case::mCurrentCasePtr = this;
+    CaseWithSocversion::mCurrentCasePtr = this;
     return true;
 }

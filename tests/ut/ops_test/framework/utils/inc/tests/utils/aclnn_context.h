@@ -40,7 +40,7 @@ public:
     aclOpExecutor *GetAclOpExecutor() const;
 
     /* Tiling */
-    bool RunTiling(std::string &caseName) override;
+    bool RunTiling(std::string &caseName, bool withSocversion) override;
 
 protected:
     TilingRunCbf tilingRunCbf_ = nullptr;

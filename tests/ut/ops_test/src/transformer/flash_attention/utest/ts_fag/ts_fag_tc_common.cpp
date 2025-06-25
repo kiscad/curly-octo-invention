@@ -46,7 +46,7 @@ TEST_F(Ts_Fag_Ascend910B3, Tc_Common_InvalidShape_001)
     case_->mReverse.mExp.mSuccess = false;
 
     // 用例 信息初始化及修正
-    ASSERT_TRUE(case_->Init());
+    ASSERT_TRUE(case_->Init(static_cast<int32_t>(this->socVersion_)));
     case_->mParam.attenRes = Tensor("atten_res", {case_->mParam.b + 1, case_->mParam.s1, case_->mParam.h1},
                                     case_->mParam.layout.c_str(), case_->mParam.dtype, ge::FORMAT_ND);
 

@@ -19,10 +19,10 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err01)
 {
     AclnnFagCase cs("Test_001", true,                                       /* CaseName,Enable */
                     "",                                                     /* DebugInfo */
-                    OpInfo(ControlInfo(true, true),                         /* RunTiling,RunKernel */
-                           ExpectInfo(false,                                /* ExpectSuccess */
-                                      ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                                      ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                    OpInfoWithSocversion(ControlInfo(true, true),                         /* RunTiling,RunKernel */
+                           ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                                      ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                                      ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                     AclnnFaParam(2, 5, 1, 2048, 2048, 128,                  /* B,N2,G,S1,S2,D */
                                  ge::DataType::DT_FLOAT16, LayoutType::BSH, /* Dtype,Layout */
                                  0.125f, 0.9f, 65536, 65536,                /* Scale,KeepProb,PreTokens,NxtTokens */
@@ -34,7 +34,7 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err01)
                                  ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
                                  PrefixShapeType::NONE)                     /* PrefixShapeType */
     );
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     for (auto *t : {&cs.mAclnnParam.aclnnQuery}) {
         t->FreeDevData();
     }
@@ -62,10 +62,10 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err02)
 {
     AclnnFagCase cs("Test_002", true,                                       /* CaseName,Enable */
                     "",                                                     /* DebugInfo */
-                    OpInfo(ControlInfo(true, true),                         /* RunTiling,RunKernel */
-                           ExpectInfo(false,                                /* ExpectSuccess */
-                                      ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                                      ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                    OpInfoWithSocversion(ControlInfo(true, true),                         /* RunTiling,RunKernel */
+                           ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                                      ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                                      ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                     AclnnFaParam(2, 5, 1, 4096, 2048, 128,                  /* B,N2,G,S1,S2,D */
                                  ge::DataType::DT_FLOAT16, LayoutType::TND, /* Dtype,Layout */
                                  0.125f, 0.9f, 65536, 65536,                /* Scale,KeepProb,PreTokens,NxtTokens */
@@ -80,7 +80,7 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err02)
                                  {25, 50},                                  /* ActualSeqQLenList */
                                  {50, 25})                                  /* ActualSeqKVLenList */
     );
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     for (auto *t : {&cs.mAclnnParam.aclnnQuery}) {
         t->FreeDevData();
     }
@@ -108,10 +108,10 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err03)
 {
     AclnnFagCase cs("Test_003", true,                                       /* CaseName,Enable */
                     "",                                                     /* DebugInfo */
-                    OpInfo(ControlInfo(true, true),                         /* RunTiling,RunKernel */
-                           ExpectInfo(false,                                /* ExpectSuccess */
-                                      ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                                      ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                    OpInfoWithSocversion(ControlInfo(true, true),                         /* RunTiling,RunKernel */
+                           ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                                      ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                                      ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                     AclnnFaParam(2, 5, 1, 2048, 2048, 128,                  /* B,N2,G,S1,S2,D */
                                  ge::DataType::DT_FLOAT16, LayoutType::BSH, /* Dtype,Layout */
                                  0.125f, 0.9f, 65536, 65536,                /* Scale,KeepProb,PreTokens,NxtTokens */
@@ -123,7 +123,7 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err03)
                                  ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
                                  PrefixShapeType::NONE)                     /* PrefixShapeType */
     );
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     for (auto *t : {&cs.mAclnnParam.aclnnQuery}) {
         t->FreeDevData();
     }
@@ -151,10 +151,10 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err04)
 {
     AclnnFagCase cs("Test_004", true,                                       /* CaseName,Enable */
                     "",                                                     /* DebugInfo */
-                    OpInfo(ControlInfo(true, true),                         /* RunTiling,RunKernel */
-                           ExpectInfo(false,                                /* ExpectSuccess */
-                                      ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                                      ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                    OpInfoWithSocversion(ControlInfo(true, true),                         /* RunTiling,RunKernel */
+                           ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                                      ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                                      ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                     AclnnFaParam(2, 5, 1, 4096, 2048, 128,                  /* B,N2,G,S1,S2,D */
                                  ge::DataType::DT_FLOAT16, LayoutType::TND, /* Dtype,Layout */
                                  0.125f, 0.9f, 65536, 65536,                /* Scale,KeepProb,PreTokens,NxtTokens */
@@ -169,7 +169,7 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err04)
                                  {25, 50},                                  /* ActualSeqQLenList */
                                  {50, 25})                                  /* ActualSeqKVLenList */
     );
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     for (auto *t : {&cs.mAclnnParam.aclnnQuery}) {
         t->FreeDevData();
     }
@@ -197,10 +197,10 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err05)
 {
     AclnnFagCase cs("Test_005", false,                                       /* CaseName,Enable */
                     "",                                                     /* DebugInfo */
-                    OpInfo(ControlInfo(true, true),                         /* RunTiling,RunKernel */
-                           ExpectInfo(false,                                /* ExpectSuccess */
-                                      ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                                      ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                    OpInfoWithSocversion(ControlInfo(true, true),                         /* RunTiling,RunKernel */
+                           ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                                      ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                                      ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                     AclnnFaParam(2, 5, 1, 2048, 2048, 128,                  /* B,N2,G,S1,S2,D */
                                  ge::DataType::DT_FLOAT16, LayoutType::BSH, /* Dtype,Layout */
                                  0.125f, 0.9f, 65536, 65536,                /* Scale,KeepProb,PreTokens,NxtTokens */
@@ -212,7 +212,7 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err05)
                                  ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
                                  PrefixShapeType::NONE)                     /* PrefixShapeType */
     );
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
 
     ASSERT_EQ(cs.Run(), true);
 }
@@ -221,10 +221,10 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err06)
 {
     AclnnFagCase cs("Test_006", true,                                       /* CaseName,Enable */
                     "",                                                     /* DebugInfo */
-                    OpInfo(ControlInfo(true, true),                         /* RunTiling,RunKernel */
-                           ExpectInfo(false,                                /* ExpectSuccess */
-                                      ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                                      ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                    OpInfoWithSocversion(ControlInfo(true, true),                         /* RunTiling,RunKernel */
+                           ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                                      ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                                      ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                     AclnnFaParam(2, 5, 1, 4096, 2048, 128,                  /* B,N2,G,S1,S2,D */
                                  ge::DataType::DT_FLOAT16, LayoutType::TND, /* Dtype,Layout */
                                  0.125f, 0.9f, 65536, 65536,                /* Scale,KeepProb,PreTokens,NxtTokens */
@@ -239,7 +239,7 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err06)
                                  {25, 50},                                  /* ActualSeqQLenList */
                                  {50, 25})                                  /* ActualSeqKVLenList */
     );
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
 
     ASSERT_EQ(cs.Run(), false);
 }
@@ -248,10 +248,10 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err07)
 {
     AclnnFagCase cs("Test_007", true,                                       /* CaseName,Enable */
                     "",                                                     /* DebugInfo */
-                    OpInfo(ControlInfo(true, true),                         /* RunTiling,RunKernel */
-                           ExpectInfo(false,                                /* ExpectSuccess */
-                                      ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                                      ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                    OpInfoWithSocversion(ControlInfo(true, true),                         /* RunTiling,RunKernel */
+                           ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                                      ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                                      ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                     AclnnFaParam(2, 5, 1, 2048, 2048, 128,                  /* B,N2,G,S1,S2,D */
                                  ge::DataType::DT_FLOAT16, LayoutType::BSH, /* Dtype,Layout */
                                  0.125f, 0.9f, 65536, 65536,                /* Scale,KeepProb,PreTokens,NxtTokens */
@@ -263,7 +263,7 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err07)
                                  ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
                                  PrefixShapeType::NONE)                     /* PrefixShapeType */
     );
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     for (auto *t : {&cs.mAclnnParam.aclnnQuery}) {
         t->FreeDevData();
     }
@@ -279,10 +279,10 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err08)
 {
     AclnnFagCase cs("Test_008", true,                                       /* CaseName,Enable */
                     "",                                                     /* DebugInfo */
-                    OpInfo(ControlInfo(true, true),                         /* RunTiling,RunKernel */
-                           ExpectInfo(false,                                /* ExpectSuccess */
-                                      ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                                      ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                    OpInfoWithSocversion(ControlInfo(true, true),                         /* RunTiling,RunKernel */
+                           ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                                      ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                                      ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                     AclnnFaParam(2, 5, 1, 4096, 2048, 128,                  /* B,N2,G,S1,S2,D */
                                  ge::DataType::DT_FLOAT16, LayoutType::TND, /* Dtype,Layout */
                                  0.125f, 0.9f, 65536, 65536,                /* Scale,KeepProb,PreTokens,NxtTokens */
@@ -297,7 +297,7 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err08)
                                  {25, 50},                                  /* ActualSeqQLenList */
                                  {50, 25})                                  /* ActualSeqKVLenList */
     );
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     for (auto *t : {&cs.mAclnnParam.aclnnQuery}) {
         t->FreeDevData();
     }
@@ -313,10 +313,10 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err09)
 {
     AclnnFagCase cs("Test_009", true,                                       /* CaseName,Enable */
                     "",                                                     /* DebugInfo */
-                    OpInfo(ControlInfo(true, true),                         /* RunTiling,RunKernel */
-                           ExpectInfo(false,                                /* ExpectSuccess */
-                                      ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                                      ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                    OpInfoWithSocversion(ControlInfo(true, true),                         /* RunTiling,RunKernel */
+                           ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                                      ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                                      ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                     AclnnFaParam(2, 5, 1, 2048, 2048, 128,                  /* B,N2,G,S1,S2,D */
                                  ge::DataType::DT_FLOAT16, LayoutType::BSH, /* Dtype,Layout */
                                  0.125f, 0.9f, 65536, 65536,                /* Scale,KeepProb,PreTokens,NxtTokens */
@@ -328,7 +328,7 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err09)
                                  ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
                                  PrefixShapeType::NONE)                     /* PrefixShapeType */
     );
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     for (auto *t : {&cs.mAclnnParam.aclnnQuery}) {
         t->FreeDevData();
     }
@@ -344,10 +344,10 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err010)
 {
     AclnnFagCase cs("Test_0010", true,                                      /* CaseName,Enable */
                     "",                                                     /* DebugInfo */
-                    OpInfo(ControlInfo(true, true),                         /* RunTiling,RunKernel */
-                           ExpectInfo(false,                                /* ExpectSuccess */
-                                      ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                                      ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                    OpInfoWithSocversion(ControlInfo(true, true),                         /* RunTiling,RunKernel */
+                           ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                                      ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                                      ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                     AclnnFaParam(2, 5, 1, 4096, 2048, 128,                  /* B,N2,G,S1,S2,D */
                                  ge::DataType::DT_FLOAT16, LayoutType::TND, /* Dtype,Layout */
                                  0.125f, 0.9f, 65536, 65536,                /* Scale,KeepProb,PreTokens,NxtTokens */
@@ -362,7 +362,7 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err010)
                                  {25, 50},                                  /* ActualSeqQLenList */
                                  {50, 25})                                  /* ActualSeqKVLenList */
     );
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     for (auto *t : {&cs.mAclnnParam.aclnnQuery}) {
         t->FreeDevData();
     }
@@ -378,10 +378,10 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err011)
 {
     AclnnFagCase cs("Test_011", true,                                       /* CaseName,Enable */
                     "",                                                     /* DebugInfo */
-                    OpInfo(ControlInfo(true, false),                        /* RunTiling,RunKernel */
-                           ExpectInfo(false,                                /* ExpectSuccess */
-                                      ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                                      ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                    OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling,RunKernel */
+                           ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                                      ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                                      ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                     AclnnFaParam(2, 5, 1, 2048, 2048, 71,                   /* B,N2,G,S1,S2,D */
                                  ge::DataType::DT_FLOAT16, LayoutType::BSH, /* Dtype,Layout */
                                  0.125f, 0.9f, 65536, 65536,                /* Scale,KeepProb,PreTokens,NxtTokens */
@@ -393,7 +393,7 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err011)
                                  ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
                                  PrefixShapeType::NONE)                     /* PrefixShapeType */
     );
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
 
     ASSERT_EQ(cs.Run(), false);
 }
@@ -402,10 +402,10 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err012)
 {
     AclnnFagCase cs("Test_012", true,                                        /* CaseName,Enable */
                     "",                                                      /* DebugInfo */
-                    OpInfo(ControlInfo(true, false),                         /* RunTiling,RunKernel */
-                           ExpectInfo(false,                                 /* ExpectSuccess */
-                                      ExpectInfo::kInvalidTilingKey,         /* ExpectTilingKey */
-                                      ExpectInfo::kInvalidTilingBlockDim)),  /* ExpectTilingBlockDim */
+                    OpInfoWithSocversion(ControlInfo(true, false),                         /* RunTiling,RunKernel */
+                           ExpectInfoWithSocversion(false,                                 /* ExpectSuccess */
+                                      ExpectInfoWithSocversion::kInvalidTilingKey,         /* ExpectTilingKey */
+                                      ExpectInfoWithSocversion::kInvalidTilingBlockDim)),  /* ExpectTilingBlockDim */
                     AclnnFaParam(2, 5, 1, 2048, 2048, 71,                    /* B,N2,G,S1,S2,D */
                                  ge::DataType::DT_FLOAT16, LayoutType::BSND, /* Dtype,Layout */
                                  0.125f, 0.9f, 65536, 65536,                 /* Scale,KeepProb,PreTokens,NxtTokens */
@@ -417,7 +417,7 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err012)
                                  ge::DataType::DT_BOOL,                      /* AttentionMaskDtype */
                                  PrefixShapeType::NONE)                      /* PrefixShapeType */
     );
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
 
     ASSERT_EQ(cs.Run(), false);
 }
@@ -426,10 +426,10 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err013)
 {
     AclnnFagCase cs("Test_013", true,                                       /* CaseName,Enable */
                     "",                                                     /* DebugInfo */
-                    OpInfo(ControlInfo(true, false),                        /* RunTiling,RunKernel */
-                           ExpectInfo(false,                                /* ExpectSuccess */
-                                      ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                                      ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                    OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling,RunKernel */
+                           ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                                      ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                                      ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                     AclnnFaParam(2, 5, 1, 2048, 2048, 71,                   /* B,N2,G,S1,S2,D */
                                  ge::DataType::DT_FLOAT16, LayoutType::SBH, /* Dtype,Layout */
                                  0.125f, 0.9f, 65536, 65536,                /* Scale,KeepProb,PreTokens,NxtTokens */
@@ -441,7 +441,7 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err013)
                                  ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
                                  PrefixShapeType::NONE)                     /* PrefixShapeType */
     );
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
 
     ASSERT_EQ(cs.Run(), false);
 }
@@ -450,10 +450,10 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err014)
 {
     AclnnFagCase cs("Test_014", true,                                       /* CaseName,Enable */
                     "",                                                     /* DebugInfo */
-                    OpInfo(ControlInfo(true, false),                        /* RunTiling,RunKernel */
-                           ExpectInfo(false,                                /* ExpectSuccess */
-                                      ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                                      ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                    OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling,RunKernel */
+                           ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                                      ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                                      ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                     AclnnFaParam(1, 1, 1, 1024, 1024, 1,                    /* B,N2,G,S1,S2,D */
                                  ge::DataType::DT_FLOAT16, LayoutType::SBH, /* Dtype,Layout */
                                  0.125f, 0.9f, 65536, 65536,                /* Scale,KeepProb,PreTokens,NxtTokens */
@@ -465,7 +465,7 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err014)
                                  ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
                                  PrefixShapeType::NONE)                     /* PrefixShapeType */
     );
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     cs.mAclnnParam.n1 = 100;
     ASSERT_EQ(cs.Run(), false);
 }
@@ -474,10 +474,10 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err015)
 {
     AclnnFagCase cs("Test_015", true,                                       /* CaseName,Enable */
                     "",                                                     /* DebugInfo */
-                    OpInfo(ControlInfo(true, false),                        /* RunTiling,RunKernel */
-                           ExpectInfo(false,                                /* ExpectSuccess */
-                                      ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                                      ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                    OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling,RunKernel */
+                           ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                                      ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                                      ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                     AclnnFaParam(1, 1, 1, 1024, 1024, 1,                    /* B,N2,G,S1,S2,D */
                                  ge::DataType::DT_FLOAT16, LayoutType::SBH, /* Dtype,Layout */
                                  0.125f, 0.9f, 65536, 65536,                /* Scale,KeepProb,PreTokens,NxtTokens */
@@ -489,7 +489,7 @@ TEST_F(Ts_Aclnn_Fag_Ascend910B2, Tc_Fag_Level2_Err015)
                                  ge::DataType::DT_BOOL,                     /* AttentionMaskDtype */
                                  PrefixShapeType::NONE)                     /* PrefixShapeType */
     );
-    ASSERT_TRUE(cs.Init());
+    ASSERT_TRUE(cs.Init(static_cast<int32_t>(this->socVersion_)));
     cs.mAclnnParam.n1 = 100;
     ASSERT_EQ(cs.Run(), false);
 }

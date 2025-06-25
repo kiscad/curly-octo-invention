@@ -43,10 +43,10 @@ TEST_F(Ts_Fag_Ascend910B3, Tc_EmptyTensor_001)
     case_->mParam.prefixShapeType = PrefixShapeType::NONE;
 
     // 用例 期望信息
-    case_->mReverse.mExp.mTilingKey = 90UL;
+    case_->mReverse.mExp.mTilingKeys[(uint64_t)Platform::SocVersion::Ascend910B3] = 90UL;
 
     // 用例 信息初始化及修正
-    ASSERT_TRUE(case_->Init());
+    ASSERT_TRUE(case_->Init(static_cast<int32_t>(this->socVersion_)));
     case_->mParam.query = Tensor("query", {case_->mParam.b, 0, case_->mParam.h1}, "BSH EmptyTensor",
                                  ge::DataType::DT_FLOAT16, ge::FORMAT_ND);
     case_->mParam.dq = Tensor("dq", {case_->mParam.b, 0, case_->mParam.h1}, "BSH EmptyTensor", ge::DataType::DT_FLOAT16,

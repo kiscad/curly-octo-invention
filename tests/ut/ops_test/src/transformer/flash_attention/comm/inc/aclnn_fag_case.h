@@ -20,7 +20,7 @@ namespace ops::adv::tests::fag {
 class AclnnFagCase : public ops::adv::tests::fa::AclnnFaCase {
 public:
     AclnnFagCase();
-    AclnnFagCase(const char *name, bool enable, const char *dbgInfo, OpInfo reverse, AclnnFaParam param);
+    AclnnFagCase(const char *name, bool enable, const char *dbgInfo, OpInfoWithSocversion reverse, AclnnFaParam param);
 
     bool Run() override;
 };

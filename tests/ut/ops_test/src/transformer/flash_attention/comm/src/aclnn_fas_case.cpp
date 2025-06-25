@@ -18,12 +18,12 @@
 
 using namespace ops::adv::tests::fas;
 
-AclnnFasCase::AclnnFasCase() : AclnnFasCase("Undefined", true, "", OpInfo(), AclnnFaParam())
+AclnnFasCase::AclnnFasCase() : AclnnFasCase("Undefined", true, "", OpInfoWithSocversion(), AclnnFaParam())
 {
 }
 
-AclnnFasCase::AclnnFasCase(const char *name, bool enable, const char *dbgInfo, OpInfo forward, AclnnFaParam param)
-    : AclnnFaCase(name, enable, dbgInfo, std::move(forward), OpInfo(), std::move(param),
+AclnnFasCase::AclnnFasCase(const char *name, bool enable, const char *dbgInfo, OpInfoWithSocversion forward, AclnnFaParam param)
+    : AclnnFaCase(name, enable, dbgInfo, std::move(forward), OpInfoWithSocversion(), std::move(param),
                   kTilingTemplatePriority_Invalid)
 {
 }
@@ -33,7 +33,7 @@ bool AclnnFasCase::Run()
     if (!mEnable) {
         return true;
     }
-    if (!mForward.ProcessTiling(mName)) {
+    if (!mForward.ProcessTiling(mName, this->socVersion)) {
         return false;
     }
     if (!mForward.ProcessKernel(mName)) {

@@ -19,6 +19,8 @@
 #include "aclnn_fas_case.h"
 
 using AclnnFasCase = ops::adv::tests::fas::AclnnFasCase;
+using ExpectInfoWithSocversion = ops::adv::tests::utils::ExpectInfoWithSocversion;
+using OpInfoWithSocversion = ops::adv::tests::utils::OpInfoWithSocversion;
 
 class Ts_Aclnn_Fas : public Ts<AclnnFasCase> {};
 class Ts_Aclnn_Fas_Ascend910B1 : public Ts_Ascend910B1<AclnnFasCase> {};

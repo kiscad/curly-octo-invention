@@ -271,7 +271,7 @@ ASCENDC_EXTERN_C ge::graphStatus TilingFlashAttentionGradScore(gert::TilingConte
         FlashAttentionScoreGradTiling flashAttentionScoreGradTiling;
         return flashAttentionScoreGradTiling.RunEmptyTiling(context);
     } else {
-        return TilingRegistry::GetInstance().DoTilingImpl(context);
+        return TilingRegistryNew::GetInstance().DoTilingImpl(context);
     }
 }
 

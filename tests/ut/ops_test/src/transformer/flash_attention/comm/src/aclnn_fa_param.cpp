@@ -155,7 +155,7 @@ bool AclnnFaParam::Init()
         return false;
     }
 
-    auto *cs = static_cast<ops::adv::tests::utils::Case *>(ops::adv::tests::utils::Case::GetCurrentCase());
+    auto *cs = static_cast<ops::adv::tests::utils::CaseWithSocversion *>(ops::adv::tests::utils::CaseWithSocversion::GetCurrentCase());
     LOG_IF_EXPR(cs == nullptr, LOG_ERR("Can't get current case"), return false);
 
     for (auto *t : {&aclnnQuery, &aclnnKey, &aclnnValue, &aclnnDy, &aclnnPse, &aclnnDropMask, &aclnnPaddingMask,

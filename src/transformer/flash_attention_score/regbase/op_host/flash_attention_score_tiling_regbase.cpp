@@ -2902,8 +2902,8 @@ protected:
     void CalcDBasicBlock() override {}
 };
 
-REGISTER_TILING_TEMPLATE("FlashAttentionScore", FlashAttentionScoreTilingDropMaskRegbase, 81);
-REGISTER_TILING_TEMPLATE("FlashAttentionScore", FlashAttentionScoreTilingVarLenConst, 82);
-REGISTER_TILING_TEMPLATE("FlashAttentionScore", FlashAttentionScoreTilingS1S2Const, 83);
+REGISTER_TILING_TEMPLATE_WITH_SOCVERSION(FlashAttentionScore, FlashAttentionScoreTilingDropMaskRegbase, (int32_t)platform_ascendc::SocVersion::ASCEND910_95, 81);
+REGISTER_TILING_TEMPLATE_WITH_SOCVERSION(FlashAttentionScore, FlashAttentionScoreTilingVarLenConst, (int32_t)platform_ascendc::SocVersion::ASCEND910_95, 82);
+REGISTER_TILING_TEMPLATE_WITH_SOCVERSION(FlashAttentionScore, FlashAttentionScoreTilingS1S2Const, (int32_t)platform_ascendc::SocVersion::ASCEND910_95, 83);
 } // namespace FA
 } // namespace optiling

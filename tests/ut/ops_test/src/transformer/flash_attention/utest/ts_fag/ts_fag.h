@@ -17,6 +17,8 @@
 #include "fag_case.h"
 
 using FagCase = ops::adv::tests::fag::FagCase;
+using ExpectInfoWithSocversion = ops::adv::tests::utils::ExpectInfoWithSocversion;
+using OpInfoWithSocversion = ops::adv::tests::utils::OpInfoWithSocversion;
 
 class Ts_Fag : public Ts<FagCase> {};
 class Ts_Fag_Ascend910B1 : public Ts_Ascend910B1<FagCase> {};

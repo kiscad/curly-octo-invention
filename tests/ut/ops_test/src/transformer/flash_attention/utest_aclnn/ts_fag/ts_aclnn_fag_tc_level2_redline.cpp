@@ -17,7 +17,7 @@
 
 TEST_P(Ts_Aclnn_Fag_WithParam_Ascend910B2, Tc_Level2_Redline)
 {
-    ASSERT_TRUE(case_->Init());
+    ASSERT_TRUE(case_->Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_TRUE(case_->Run());
 }
 
@@ -25,10 +25,10 @@ const auto Tc_Level2_Redline_Cases = ::testing::Values(
 
     AclnnFagCase("Test_000", false,                                       /* CaseName,Enable */
                  "",                                                     /* DebugInfo */
-                 OpInfo(ControlInfo(true, true),                         /* RunTiling,RunKernel */
-                        ExpectInfo(true,                                 /* ExpectSuccess */
-                                   ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                                   ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                 OpInfoWithSocversion(ControlInfo(true, true),                         /* RunTiling,RunKernel */
+                        ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
+                                   ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                                   ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                  AclnnFaParam(2, 5, 1, 2048, 2048, 88,                   /* B,N2,G,S1,S2,D */
                               ge::DataType::DT_FLOAT16, LayoutType::BSH, /* Dtype,Layout */
                               0.125f, 0.9f, 65536, 65536,                /* Scale,KeepProb,PreTokens,NxtTokens */
@@ -42,10 +42,10 @@ const auto Tc_Level2_Redline_Cases = ::testing::Values(
                  ),
     AclnnFagCase("Test_001", false,                                        /* CaseName,Enable */
                  "",                                                      /* DebugInfo */
-                 OpInfo(ControlInfo(true, true),                          /* RunTiling,RunKernel */
-                        ExpectInfo(true,                                  /* ExpectSuccess */
-                                   ExpectInfo::kInvalidTilingKey,         /* ExpectTilingKey */
-                                   ExpectInfo::kInvalidTilingBlockDim)),  /* ExpectTilingBlockDim */
+                 OpInfoWithSocversion(ControlInfo(true, true),                          /* RunTiling,RunKernel */
+                        ExpectInfoWithSocversion(true,                                  /* ExpectSuccess */
+                                   ExpectInfoWithSocversion::kInvalidTilingKey,         /* ExpectTilingKey */
+                                   ExpectInfoWithSocversion::kInvalidTilingBlockDim)),  /* ExpectTilingBlockDim */
                  AclnnFaParam(2, 5, 1, 4096, 2048, 128,                   /* B,N2,G,S1,S2,D */
                               ge::DataType::DT_FLOAT16, LayoutType::BNSD, /* Dtype,Layout */
                               0.125f, 0.9f, 65536, 65536,                 /* Scale,KeepProb,PreTokens,NxtTokens */

@@ -19,7 +19,7 @@ class Ts_Fag_Ascend910B2_Redline : public Ts_Fag_WithParam_Ascend910B2 {};
 
 TEST_P(Ts_Fag_Ascend910B2_Redline, Tc_Redline)
 {
-    ASSERT_TRUE(case_->Init());
+    ASSERT_TRUE(case_->Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_EQ(case_->Run(), case_->mReverse.mExp.mSuccess);
 }
 
@@ -27,10 +27,10 @@ const auto Tc_Fag_Redline_Case = ::testing::Values(
 
     FagCase("Fag_Redline_Case_000", true,                           /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
-                              ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+            OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
+                              ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(1, 1, 1, 128, 128, 128,                         /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::BSH,      /* Dtype, Layout */
                     0.08838f, 1.0f, 2048, 2048,                     /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -45,10 +45,10 @@ const auto Tc_Fag_Redline_Case = ::testing::Values(
             ),
     FagCase("Fag_Redline_Case_001", true,                           /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
-                              ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+            OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
+                              ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(3, 40, 1, 2048, 2048, 128,                      /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_BF16, LayoutType::BSH,         /* Dtype, Layout */
                     1.0f, 0.8f, 2048, 2048,                         /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -63,10 +63,10 @@ const auto Tc_Fag_Redline_Case = ::testing::Values(
             ),
     FagCase("Fag_Redline_Case_002", true,                           /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
-                              ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+            OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
+                              ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(24, 10, 1, 2304, 2304, 64,                      /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::BSH,      /* Dtype, Layout */
                     1.0f, 0.9f, 65536, 65536,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -81,10 +81,10 @@ const auto Tc_Fag_Redline_Case = ::testing::Values(
             ),
     FagCase("Fag_Redline_Case_003", true,                           /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
+            OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
                               10000001000110002434UL,               /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(8, 16, 1, 2048, 2048, 64,                       /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_BF16, LayoutType::BSND,        /* Dtype, Layout */
                     1.0f, 1.0f, 2048, 2048,                         /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -99,10 +99,10 @@ const auto Tc_Fag_Redline_Case = ::testing::Values(
             ),
     FagCase("Fag_Redline_Case_004", true,                           /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
+            OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
                               10000001000110003434UL,               /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(24, 10, 1, 2304, 2304, 64,                      /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::BSND,     /* Dtype, Layout */
                     1.0f, 1.0f, 2048, 2048,                         /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -117,10 +117,10 @@ const auto Tc_Fag_Redline_Case = ::testing::Values(
             ),
     FagCase("Fag_Redline_Case_005", true,                           /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
+            OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
                               10000000000110021434UL,               /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(2, 30, 2, 2048, 2048, 128,                      /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT, LayoutType::BNSD,       /* Dtype, Layout */
                     1.0f, 1.0f, 2048, 2048,                         /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -135,10 +135,10 @@ const auto Tc_Fag_Redline_Case = ::testing::Values(
             ),
     FagCase("Fag_Redline_Case_006", true,                           /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
+            OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
                               10000000001110002134UL,               /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(16, 16, 1, 256, 256, 128,                       /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_BF16, LayoutType::BSND,        /* Dtype, Layout */
                     1.0f, 1.0f, 2048, 2048,                         /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -153,10 +153,10 @@ const auto Tc_Fag_Redline_Case = ::testing::Values(
             ),
     FagCase("Fag_Redline_Case_007", true,                           /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
+            OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
                               10000000001110000134UL,               /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(24, 20, 1, 576, 576, 64,                        /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::BSND,     /* Dtype, Layout */
                     1.0f, 1.0f, 2048, 2048,                         /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -171,10 +171,10 @@ const auto Tc_Fag_Redline_Case = ::testing::Values(
             ),
     FagCase("Fag_Redline_Case_008", true,                           /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
+            OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
                               10000001000110002434UL,               /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(1, 5, 1, 8192, 8192, 128,                       /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_BF16, LayoutType::BSND,        /* Dtype, Layout */
                     1.0f, 1.0f, 2048, 2048,                         /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -189,10 +189,10 @@ const auto Tc_Fag_Redline_Case = ::testing::Values(
             ),
     FagCase("Fag_Redline_Case_009", true,                           /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
+            OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
                               10000001000110003434UL,               /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(1, 40, 1, 8192, 8192, 128,                      /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::BSND,     /* Dtype, Layout */
                     1.0f, 1.0f, 2048, 2048,                         /* Scale, KeepProb, PreTokens, NxtTokens */

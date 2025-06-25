@@ -102,8 +102,11 @@ const std::string &Context::GetTilingResult() const
     return tilingResult_;
 }
 
-bool Context::RunTiling(std::string &caseName)
+bool Context::RunTiling(std::string &caseName, bool withSocversion)
 {
+	if (withSocversion) {
+		fprintf(stdout, "RunTiling start and withSocversion param value is true.");
+	}
     if (!this->InitTilingJsonStr()) {
         return false;
     }

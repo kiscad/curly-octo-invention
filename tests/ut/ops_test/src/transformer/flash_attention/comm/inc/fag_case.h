@@ -29,7 +29,7 @@ public:
 
 public:
     FagCase();
-    FagCase(const char *name, bool enable, const char *dbgInfo, OpInfo reverse, FaParam param,
+    FagCase(const char *name, bool enable, const char *dbgInfo, OpInfoWithSocversion reverse, FaParam param,
             int32_t tilingTemplatePriority = kTilingTemplatePriority_Invalid);
 
     bool Run() override;

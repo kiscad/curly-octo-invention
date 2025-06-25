@@ -19,17 +19,17 @@ class Ts_Fag_Ascend910B2_UnpaddedAttention : public Ts_WithParam_Ascend910B2<Fag
 
 TEST_P(Ts_Fag_Ascend910B2_UnpaddedAttention, Tc_BatchCase)
 {
-    ASSERT_TRUE(case_->Init());
+    ASSERT_TRUE(case_->Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_EQ(case_->Run(), case_->mReverse.mExp.mSuccess);
 }
 
 const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
     FagCase("Fag_UnpaddedAttention_Case_TND_S1_pingpong_000", true,             /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, true),                        /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
+            OpInfoWithSocversion(ControlInfo(true, true),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
                               10000010001000033434UL,               /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(2, 1, 1, 2050, 130, 64,                         /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                     0.125f, 1.0f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -48,10 +48,10 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_UnpaddedAttention_Case_TND_S1_pingpong_001", true,             /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, true),                        /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
+            OpInfoWithSocversion(ControlInfo(true, true),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
                               10000010001001033434UL,               /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(2, 1, 1, 2050, 130, 64,                         /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                     0.125f, 0.8f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -70,10 +70,10 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_UnpaddedAttention_Case_TND_S1_pingpong_002", true,             /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, true),                         /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
+            OpInfoWithSocversion(ControlInfo(true, true),                         /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
                               10000000000100031434UL,               /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(2, 1, 1, 128, 128, 64,                         /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT, LayoutType::TND,      /* Dtype, Layout */
                     0.125f, 1.0f, 65535, 0,                         /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -92,10 +92,10 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_UnpaddedAttention_Case_TND_000", true,             /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
+            OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
                               10000000001101033434UL,               /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(3, 2, 3, 4096, 130, 64,                         /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                     0.08838f, 0.8f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -114,10 +114,10 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_UnpaddedAttention_Case_TND_001", true,             /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
+            OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
                               10000000001101033434UL,               /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(3, 2, 3, 4096, 64, 64,                          /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                     0.08838f, 0.8f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -136,10 +136,10 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_UnpaddedAttention_Case_TND_002", true,             /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
+            OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
                               10000000011101033434UL,               /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(3, 2, 3, 4096, 64, 72,                          /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                     0.08838f, 0.8f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -158,10 +158,10 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_UnpaddedAttention_Case_000", true,                 /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
+            OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
                               10000000001101033434UL,               /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(3, 2, 3, 28, 28, 64,                            /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                     0.08838f, 0.8f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -180,10 +180,10 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_UnpaddedAttention_Case_001", true,                 /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
+            OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
                               10000001000101033434UL,               /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(3, 2, 3, 2800, 2800, 64,                        /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                     0.08838f, 0.8f, -10, 100,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -201,10 +201,10 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_UnpaddedAttention_Case_002", true,                 /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
+            OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
                               10000000001101033434UL,               /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(3, 2, 3, 28, 28, 64,                            /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                     0.08838f, 0.8f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -222,10 +222,10 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_UnpaddedAttention_Case_003", true,                 /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
+            OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
                               10000000001101033434UL,               /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(3, 2, 3, 28, 28, 64,                            /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                     0.08838f, 0.8f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -243,10 +243,10 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_UnpaddedAttention_Case_004", true,                 /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
+            OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
                               10000000001101033434UL,               /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(3, 2, 3, 28, 28, 64,                            /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                     0.08838f, 0.8f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -264,10 +264,10 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_UnpaddedAttention_Case_005", true,                 /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
+            OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
                               10000000000111033434UL,               /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(3, 2, 3, 2048, 2048, 64,                        /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                     0.08838f, 0.8f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -285,10 +285,10 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_UnpaddedAttention_Case_006", true,                 /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
+            OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
                               10000000000111033434UL,               /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(3, 2, 3, 2048, 2048, 64,                        /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                     0.08838f, 0.8f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -306,10 +306,10 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_UnpaddedAttention_Case_007", true,                 /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
+            OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
                               10000000000101032434UL,               /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(3, 2, 3, 2048, 2048, 64,                        /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_BF16, LayoutType::TND,         /* Dtype, Layout */
                     0.08838f, 0.8f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -327,10 +327,10 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_UnpaddedAttention_Case_008", true,                 /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
+            OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
                               10000000001101033434UL,               /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(5, 2, 3, 100, 50, 64,                           /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                     0.08838f, 0.8f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -348,10 +348,10 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_UnpaddedAttention_Case_009", true,                 /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
+            OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
                               10000000000101032434UL,               /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(3, 2, 3, 2048, 2048, 64,                        /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_BF16, LayoutType::TND,         /* Dtype, Layout */
                     0.08838f, 0.8f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -369,10 +369,10 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_UnpaddedAttention_Case_010", true,                 /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
+            OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
                               10000000000101032434UL,               /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(3, 2, 3, 2048, 2048, 64,                        /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_BF16, LayoutType::TND,         /* Dtype, Layout */
                     0.08838f, 0.8f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -390,10 +390,10 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_UnpaddedAttention_Case_011", true,                 /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
+            OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
                               10000000000101032434UL,               /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(4, 1, 1, 128, 128, 64,                          /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_BF16, LayoutType::TND,         /* Dtype, Layout */
                     0.08838f, 0.8f, 65535, 65535,                   /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -411,10 +411,10 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_UnpaddedAttention_Case_012", true,                 /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
+            OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
                               10000000000111033434UL,               /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(3, 2, 3, 2048, 2048, 64,                        /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                     0.08838f, 0.8f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -432,10 +432,10 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_UnpaddedAttention_Case_013", true,                 /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
+            OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
                               10000000000111033434UL,               /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(3, 2, 3, 2048, 2048, 64,                        /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                     0.08838f, 0.8f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -453,10 +453,10 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_UnpaddedAttention_Case_014", true,                 /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                   ExpectInfo(false,                                /* ExpectSuccess */
+            OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
                               10000000000101032434UL,               /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(3, 2, 3, 2048, 2048, 64,                        /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_BF16, LayoutType::TND,         /* Dtype, Layout */
                     0.08838f, 0.8f, -10, -10,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -474,10 +474,10 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_UnpaddedAttention_Case_015", true,                 /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                   ExpectInfo(false,                                /* ExpectSuccess */
+            OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
                               10000000000101032434UL,               /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(3, 2, 3, 2048, 2048, 64,                        /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_BF16, LayoutType::TND,         /* Dtype, Layout */
                     0.08838f, 0.8f, -100, -100,                     /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -495,10 +495,10 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_UnpaddedAttention_Case_016", true,                 /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
+            OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
                               10000000011010000134UL,               /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(1, 1, 1, 64, 64, 32,                            /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                     0.08838f, 0.8f, 65535, 65535,                   /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -516,10 +516,10 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_UnpaddedAttention_Case_TND_017", true,             /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
+            OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
                               10000000001101033434UL,               /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(3, 2, 3, 4096, 130, 64,                         /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                     0.08838f, 0.8f, 65535, 65535,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -538,10 +538,10 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_UnpaddedAttention_Case_TND_018", true,             /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
+            OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
                               10000000001101033434UL,               /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(3, 2, 3, 4096, 64, 64,                          /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                     0.08838f, 0.8f, 65535, 65535,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -560,10 +560,10 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_UnpaddedAttention_Case_TND_019", true,                 /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, true),                         /* RunTiling, RunKernel */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
-                              ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+            OpInfoWithSocversion(ControlInfo(true, true),                         /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
+                              ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(3, 1, 1, 2, 2, 64,                            /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                     0.08838f, 0.8f, 65535, 65535,                   /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -581,10 +581,10 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
             ),
     FagCase("Fag_UnpaddedAttention_Case_020", true,                 /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, true),                         /* RunTiling, RunKernel */
-                   ExpectInfo(false,                                /* ExpectSuccess */
-                              ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+            OpInfoWithSocversion(ControlInfo(true, true),                         /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                              ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(1, 1, 1, 128, 128, 32,                          /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT, LayoutType::TND,        /* Dtype, Layout */
                     0.08838f, 0.8f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -603,10 +603,10 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
             ),
    FagCase("Fag_UnpaddedAttention_Case_TND_021", true,              /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false, true),                   /* RunTiling, RunKernel, Deterministic */
-                   ExpectInfo(true,                                 /* ExpectSuccess */
-                              ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+            OpInfoWithSocversion(ControlInfo(true, false, true),                   /* RunTiling, RunKernel, Deterministic */
+                   ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
+                              ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(3, 1, 1, 2, 2, 64,                              /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT, LayoutType::TND,        /* Dtype, Layout */
                     0.08838f, 0.8f, 65535, 65535,                   /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -624,10 +624,10 @@ const auto Tc_Fag_UnpaddedAttention_BatchCase = ::testing::Values(
         ),
     FagCase("Fag_UnpaddedAttention_Case_022", true,                 /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, true),                         /* RunTiling, RunKernel */
-                   ExpectInfo(false,                                /* ExpectSuccess */
+            OpInfoWithSocversion(ControlInfo(true, true),                         /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
                               11011000000123456789UL,        /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(1, 1, 4, 512, 512, 128,                          /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::TND,        /* Dtype, Layout */
                     0.08838f, 1.0f, 65536, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -652,14 +652,14 @@ class Ts_Fag_Ascend910B2_UnpaddedAttention_InvalidParam : public Ts_Fag_Ascend91
 
 TEST_P(Ts_Fag_Ascend910B2_UnpaddedAttention_InvalidParam, Tc_seqlen_nullptr)
 {
-    ASSERT_TRUE(case_->Init());
+    ASSERT_TRUE(case_->Init(static_cast<int32_t>(this->socVersion_)));
     case_->mParam.actualSeqQLen = Tensor("actualSeqQLen", {}, "None", ge::DataType::DT_INT64, ge::FORMAT_ND);
     ASSERT_EQ(case_->Run(), case_->mReverse.mExp.mSuccess);
 }
 
 TEST_P(Ts_Fag_Ascend910B2_UnpaddedAttention_InvalidParam, Tc_seqlen_dimerr)
 {
-    ASSERT_TRUE(case_->Init());
+    ASSERT_TRUE(case_->Init(static_cast<int32_t>(this->socVersion_)));
     case_->mParam.actualSeqQLen =
         Tensor("actualSeqQLen", {case_->mParam.b + 1}, "B", ge::DataType::DT_INT64, ge::FORMAT_ND);
     ASSERT_EQ(case_->Run(), case_->mReverse.mExp.mSuccess);
@@ -669,10 +669,10 @@ const auto Tc_Fag_UnpaddedAttention_InvalidParam_BatchCase = ::testing::Values(
 
     FagCase("Fag_UnpaddedAttention_Case_000", true,                 /* CaseName, Enable */
             "",                                                     /* DebugInfo */
-            OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
-                   ExpectInfo(false,                                /* ExpectSuccess */
-                              ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
-                              ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+            OpInfoWithSocversion(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                   ExpectInfoWithSocversion(false,                                /* ExpectSuccess */
+                              ExpectInfoWithSocversion::kInvalidTilingKey,        /* ExpectTilingKey */
+                              ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
             FaParam(3, 2, 3, 28, 28, 64,                            /* B, N2, G, S1, S2, D */
                     ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                     0.08838f, 0.8f, 65535, 0,                       /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -697,10 +697,10 @@ TEST_F(Ts_Fag_Ascend910B2, Tc_seqlen_dim_long)
 {
     auto cur = FagCase("Fag_UnpaddedAttention_Case_000", true,                 /* CaseName, Enable */
                        "",                                                     /* DebugInfo */
-                       OpInfo(ControlInfo(true, RunKernelNotInPr),             /* RunTiling, RunKernel */
-                              ExpectInfo(true,                                 /* ExpectSuccess */
+                       OpInfoWithSocversion(ControlInfo(true, RunKernelNotInPr),             /* RunTiling, RunKernel */
+                              ExpectInfoWithSocversion(true,                                 /* ExpectSuccess */
                                          10000000011010000134UL,               /* ExpectTilingKey */
-                                         ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                                         ExpectInfoWithSocversion::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
                        FaParam(2049, 2, 1, 32, 32, 32,                         /* B, N2, G, S1, S2, D */
                                ge::DataType::DT_FLOAT16, LayoutType::TND,      /* Dtype, Layout */
                                0.08838f, 0.8f, 65535, 0,          /* Scale, KeepProb, PreTokens, NxtTokens */
@@ -723,6 +723,6 @@ TEST_F(Ts_Fag_Ascend910B2, Tc_seqlen_dim_long)
         cur.mParam.actualSeqQLenList.push_back(0);
         cur.mParam.actualSeqKVLenList.push_back(0);
     }
-    ASSERT_TRUE(cur.Init());
+    ASSERT_TRUE(cur.Init(static_cast<int32_t>(this->socVersion_)));
     ASSERT_EQ(cur.Run(), (cur.mReverse.mExp.mSuccess));
 }

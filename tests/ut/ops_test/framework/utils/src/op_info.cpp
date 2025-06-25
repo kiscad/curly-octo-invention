@@ -70,7 +70,7 @@ bool OpInfo::ProcessKernel(std::string &caseName)
 
 bool OpInfo::RunTiling(std::string &caseName)
 {
-    if (!mCtx->RunTiling(caseName)) {
+    if (!mCtx->RunTiling(caseName, false)) {
         LOG_IF(mExp.mSuccess, LOG_ERR("Case[%s:%s] Run Tiling Failed.", caseName.c_str(), mName.c_str()));
         return false;
     }

@@ -22,3 +22,9 @@ TilingRegistry &TilingRegistry::GetInstance()
     static TilingRegistry registry_impl_;
     return registry_impl_;
 }
+
+TilingRegistryNew &TilingRegistryNew::GetInstance()
+{
+    static TilingRegistryNew registry_impl_;
+    return registry_impl_;
+}
