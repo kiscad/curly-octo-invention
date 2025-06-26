@@ -366,6 +366,7 @@ static ge::graphStatus ConvertContextToPFAParams(gert::TilingContext* context, C
     contextKeyParams.workspaceSize = context->GetWorkspaceSizes(1);
     contextKeyParams.compileInfoPtr = reinterpret_cast<const PromptFlashAttentionCompileInfo *>(context->GetCompileInfo());
     contextKeyParams.isBSNDOut = (string(contextKeyParams.layout) == "BNSD_BSND") ? 1 : 0;
+    contextKeyParams.fromFused = NUM_0;
 
     contextKeyParams.deqScaleType = (context->GetOptionalInputDesc(DEQ_SCALE1_INDEX) != nullptr) ?
     context->GetOptionalInputDesc(DEQ_SCALE1_INDEX)->GetDataType() : contextKeyParams.inputDataType;
@@ -5063,6 +5064,11 @@ ge::graphStatus PromptFlashAttentionTiling::CheckShape(ContextParamsForPFATiling
     OPS_ERR_IF(SetInputLayout(contextKeyParams.layout) == GRAPH_FAILED,
                 OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "invalid input layout:%s.", contextKeyParams.layout),
                 return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF(((contextKeyParams.fromFused == 0) && (inputLayout == InputLayout::NTD_TND)),
+                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "NTD_TND layout is only supported in FIA, not in PFA."),
+                return ge::GRAPH_FAILED);
+
     return ge::GRAPH_SUCCESS;
 }
 
