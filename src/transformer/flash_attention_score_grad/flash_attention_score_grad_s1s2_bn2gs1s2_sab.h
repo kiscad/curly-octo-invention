@@ -750,11 +750,11 @@ template <typename FAGT>
 __aicore__ inline void FlashAttentionScoreGradS1s2Bn2gs1s2SameAB<FAGT>::UpdateIndex()
 {
     s1oDimIdx = 0;
-    if (gDimIdx < g - 1) {
-        gDimIdx++;
-    } else if (s2oCvDimIdx < s2Outer - 1) {
-        gDimIdx = 0;
+    if (s2oCvDimIdx < s2Outer - 1) {
         s2oCvDimIdx++;
+    } else if (gDimIdx < g - 1) {
+        s2oCvDimIdx = 0;
+        gDimIdx++;
     } else if (n2DimIdx < n2 - 1) {
         gDimIdx = 0;
         s2oCvDimIdx = 0;
