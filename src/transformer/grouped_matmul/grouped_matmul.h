@@ -287,11 +287,21 @@ public:
             }
 
             uint32_t groupIdx = static_cast<int32_t>(this->groupListGm.GetValue(loop));
-            UpdateMnConfig(groupIdx, mnConfig);
+            mnConfig.mAxisBaseOffset += mnConfig.m;
+            mnConfig.xBaseOffset += mnConfig.m * mnConfig.k;
+            mnConfig.yBaseOffset += mnConfig.m * mnConfig.n;
             this->SetMNConfig(splitValue, groupIdx, mnConfig);
             if (mnConfig.m <= 0 || mnConfig.k <= 0 || mnConfig.n <= 0) {
                 continue;
             }
+            mnConfig.nAxisBaseOffset = groupIdx * mnConfig.n;
+            if constexpr (GMMProcess<ComputeType>::B::format == CubeFormat::NZ) {
+                // 16: nz format last two dim size
+                mnConfig.wBaseOffset = AlignUp<16>(mnConfig.k) * AlignUp<16>(mnConfig.nAxisBaseOffset);
+            } else {
+                mnConfig.wBaseOffset = mnConfig.k * mnConfig.nAxisBaseOffset;
+            }
+
             mnConfig.blockDimM = Ceil(mnConfig.m, mnConfig.singleM);
             mnConfig.blockDimN = Ceil(mnConfig.n, mnConfig.singleN);
 
@@ -310,21 +320,6 @@ public:
 
         this->computeOp.PostCompute();
         AscendC::SetNextTaskStart();
-    }
-
-    __aicore__ inline void UpdateMnConfig(uint32_t groupIdx, MNConfig &mnConfig)
-    {
-        mnConfig.nAxisBaseOffset = groupIdx * mnConfig.n;
-        if constexpr (GMMProcess<ComputeType>::B::format == CubeFormat::NZ) {
-            // 16: nz format last two dim size
-            mnConfig.wBaseOffset = AlignUp<16>(mnConfig.k) * AlignUp<16>(mnConfig.nAxisBaseOffset);
-        } else {
-            mnConfig.wBaseOffset = mnConfig.k * mnConfig.nAxisBaseOffset;
-        }
-
-        mnConfig.mAxisBaseOffset += mnConfig.m;
-        mnConfig.xBaseOffset += mnConfig.m * mnConfig.k;
-        mnConfig.yBaseOffset += mnConfig.m * mnConfig.n;
     }
 };
 

@@ -318,21 +318,6 @@ ge::graphStatus GMMTiling::Init(const gert::TilingContext* context) {
              return ge::GRAPH_FAILED);
   auto compileInfoPtr = context->GetCompileInfo<GMMCompileInfo>();
   OPS_LOG_E_IF_NULL(context, compileInfoPtr, return ge::GRAPH_FAILED);  // check compileInfoPtr is not null
-  if (groupListType_ == GROUP_LIST_SPARSE_M) {
-    OPS_ERR_IF((!(compileInfoPtr->socVersion == platform_ascendc::SocVersion::ASCEND910B ||
-                  compileInfoPtr->socVersion == platform_ascendc::SocVersion::ASCEND910_93)),
-                OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "This platform not support groupListType is 2"),
-                return ge::GRAPH_FAILED);
-    OPS_ERR_IF(!isA8W8_,
-               OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),
-                                           "Only both x and weight dtype are int8 support groupListType is 2"),
-               return ge::GRAPH_FAILED);
-    OPS_ERR_IF(groupType_ != SPLIT_M,
-               OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),
-                                           "When groupListType is 2 only support groupType 0, but get groupType %d",
-                                           groupType_),
-               return ge::GRAPH_FAILED);
-  }
 
   // check whether x, weight and y are all single tensor
   isAllSingleTensor_ = isSingleX_ && isSingleWeight_ && isSingleY_;
@@ -702,6 +687,25 @@ ge::graphStatus GMMTiling::GMMGetAttrs(const gert::TilingContext* context) {
   OPS_LOG_E_IF_NULL(context, w0Desc, return ge::GRAPH_FAILED);
   weightDtype_ = w0Desc->GetDataType();
   isA8W8_ = xDType_ == ge::DT_INT8 && weightDtype_ == ge::DT_INT8;
+
+  auto compileInfoPtr = context->GetCompileInfo<GMMCompileInfo>();
+  OPS_LOG_E_IF_NULL(context, compileInfoPtr, return ge::GRAPH_FAILED);  // check compileInfoPtr is not null
+  if (groupListType_ == GROUP_LIST_SPARSE_M) {
+    OPS_ERR_IF((!(compileInfoPtr->socVersion == platform_ascendc::SocVersion::ASCEND910B ||
+                  compileInfoPtr->socVersion == platform_ascendc::SocVersion::ASCEND910_93)),
+                OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "This platform not support groupListType is 2"),
+                return ge::GRAPH_FAILED);
+    OPS_ERR_IF(!isA8W8_,
+               OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),
+                                           "Only both x and weight dtype are int8 support groupListType is 2"),
+               return ge::GRAPH_FAILED);
+    OPS_ERR_IF(groupType_ != SPLIT_M,
+               OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),
+                                           "When groupListType is 2 only support groupType 0, but get groupType %d",
+                                           groupType_),
+               return ge::GRAPH_FAILED);
+  }
+
   auto perTokenScalePtr = context->GetOptionalInputTensor(PER_TOKEN_SCALE_INDEX);
   if (perTokenScalePtr != nullptr && perTokenScalePtr->GetStorageShape().GetShapeSize() != 0) {
     perTokenOrPerGroupSize_ = 1;
