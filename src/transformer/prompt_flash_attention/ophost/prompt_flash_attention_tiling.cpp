@@ -4729,6 +4729,15 @@ ge::graphStatus PromptFlashAttentionTiling::CheckD(ContextParamsForPFATiling& co
     const gert::StorageShape* queryShape = contextKeyParams.queryInputShape;
     const gert::StorageShape* keyShape = contextKeyParams.keyInputShape;
     const gert::StorageShape* valueShape = contextKeyParams.valueInputShape;
+    OPS_ERR_IF(queryShape == nullptr,
+        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "queryShape can not be nullptr!"),
+        return ge::GRAPH_FAILED);
+    OPS_ERR_IF(keyShape == nullptr,
+        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "keyShape can not be nullptr!"),
+        return ge::GRAPH_FAILED);
+    OPS_ERR_IF(valueShape == nullptr,
+        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "valueShape can not be nullptr!"),
+        return ge::GRAPH_FAILED);
     if (layoutStr == "BSH") {
         OPS_ERR_IF((contextKeyParams.headsNumber == nullptr),
             OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
