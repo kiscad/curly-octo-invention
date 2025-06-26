@@ -3160,6 +3160,10 @@ ge::graphStatus PromptFlashAttentionTiling::CheckInputShapeWhenLayoutIsTND(Conte
     OPS_ERR_IF((queryN != keyN) || (keyN != valueN),
                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "When layout is %s, the values of queryN(%ld), keyN(%ld), valueN(%ld) must be equal", layoutStr.c_str(), queryN, keyN, valueN),
                return ge::GRAPH_FAILED);
+    // already ensure not nullptr
+    OPS_ERR_IF((queryN != *(contextKeyParams.headsNumber)),
+               OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "When layout is %s, the values of queryN(%ld) not equal to Attr num_heads(%d)", layoutStr.c_str(), queryN, *(contextKeyParams.headsNumber)),
+               return ge::GRAPH_FAILED);
     OPS_ERR_IF((queryN != N_SIZE_2) && (queryN != N_SIZE_4) && (queryN != N_SIZE_8) && (queryN != N_SIZE_16) && (queryN != N_SIZE_32) && (queryN != N_SIZE_64) && (queryN != N_SIZE_128),
                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "When layout is %s, the value of N(%ld) must be 2/4/8/16/32/64/128", layoutStr.c_str(), queryN),
                return ge::GRAPH_FAILED);
@@ -3301,6 +3305,11 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     if(CheckIOType(contextKeyParams, tilingData, outputDataTypeSize) != ge::GRAPH_SUCCESS) {
         return ge::GRAPH_FAILED;
     }
+
+    OPS_ERR_IF((CheckD(contextKeyParams) != ge::GRAPH_SUCCESS),
+        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+            "layout BSH, BSND, BNSD, BNSD_BSND, queryD keyD valueD must be equal!"),
+            return ge::GRAPH_FAILED);
 
     OPS_ERR_IF(((inputType == ge::DT_FLOAT) || (outputType == ge::DT_FLOAT)),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
@@ -4712,6 +4721,42 @@ ge::graphStatus PromptFlashAttentionTiling::CheckIOType(ContextParamsForPFATilin
     return ge::GRAPH_SUCCESS;
 }
 
+ge::graphStatus PromptFlashAttentionTiling::CheckD(ContextParamsForPFATiling& contextKeyParams) {
+    std::string layoutStr(contextKeyParams.layout);
+    if (layoutStr == "TND" || layoutStr == "NTD_TND" || layoutStr == "SH" || layoutStr == "NSD") {
+        return ge::GRAPH_SUCCESS;
+    }
+    const gert::StorageShape* queryShape = contextKeyParams.queryInputShape;
+    const gert::StorageShape* keyShape = contextKeyParams.keyInputShape;
+    const gert::StorageShape* valueShape = contextKeyParams.valueInputShape;
+    if (layoutStr == "BSH") {
+        OPS_ERR_IF((contextKeyParams.headsNumber == nullptr),
+            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+                "layout BSH, attr num_heads can not be nullptr!"),
+                return ge::GRAPH_FAILED);
+        OPS_ERR_IF((*(contextKeyParams.headsNumber) == 0),
+            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+                "layout BSH, attr num_heads can not be 0!"),
+                return ge::GRAPH_FAILED);
+        int64_t tempQN = *(contextKeyParams.headsNumber);
+        int64_t tempKVN = (contextKeyParams.numKeyValueHeads != nullptr && *(contextKeyParams.numKeyValueHeads) != 0) ?
+            *(contextKeyParams.numKeyValueHeads) : tempQN;
+        int64_t queryD = queryShape->GetStorageShape().GetDim(DIM_2) / tempQN;
+        int64_t keyD = keyShape->GetStorageShape().GetDim(DIM_2) / tempKVN;
+        int64_t valueD = valueShape->GetStorageShape().GetDim(DIM_2) / tempKVN;
+        if ((queryD != keyD) || (queryD != valueD) || (keyD != valueD)) {
+                return ge::GRAPH_FAILED;
+        }
+    } else {
+        if (queryShape->GetStorageShape().GetDim(DIM_3) != keyShape->GetStorageShape().GetDim(DIM_3) ||
+            queryShape->GetStorageShape().GetDim(DIM_3) != valueShape->GetStorageShape().GetDim(DIM_3) ||
+            keyShape->GetStorageShape().GetDim(DIM_3) != valueShape->GetStorageShape().GetDim(DIM_3)) {
+            return ge::GRAPH_FAILED;
+        }
+    }
+    return ge::GRAPH_SUCCESS;
+}   
+
 ge::graphStatus PromptFlashAttentionTiling::CheckMaskType(ContextParamsForPFATiling &contextKeyParams,
                                                           PromptFlashAttentionTilingData &tilingData,
                                                           uint32_t &maskElemSize) {
@@ -5062,7 +5107,8 @@ ge::graphStatus PromptFlashAttentionTiling::CheckShape(ContextParamsForPFATiling
                     return ge::GRAPH_FAILED);
 
     OPS_ERR_IF(SetInputLayout(contextKeyParams.layout) == GRAPH_FAILED,
-                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "invalid input layout:%s.", contextKeyParams.layout),
+                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "when D != 512 only support layout BSH, "
+                "BSND, BNSD, BNSD_BSND, TND, NTD_TND."),
                 return ge::GRAPH_FAILED);
 
     OPS_ERR_IF(((contextKeyParams.fromFused == 0) && (inputLayout == InputLayout::NTD_TND)),

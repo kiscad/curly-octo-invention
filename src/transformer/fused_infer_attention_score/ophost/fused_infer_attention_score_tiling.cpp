@@ -481,6 +481,7 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
                return ge::GRAPH_FAILED);
     const string inputLayoutStr = string(attrs->GetAttrPointer<char>(ATTR_INPUT_LAYOUT_INDEX));
     int64_t s = 0;
+    int64_t n = 0;
     int64_t b = 0;
     b = tempQ->GetStorageShape().GetDim(0);
     if ((!isPageAttention && inputLayoutStr == "TND") || inputLayoutStr == "NTD_TND") {
@@ -498,15 +499,17 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
         OPS_LOG_E(context->GetNodeName(), "SH layout is not supported!");
         return ge::GRAPH_FAILED;
     } else if (inputLayoutStr == "BNSD" || inputLayoutStr == "BNSD_BSND" || inputLayoutStr == "BNSD_NBSD") {
-        s = tempQ->GetStorageShape().GetDim(2); // 2: When inputLayoutStr is BNSD or BNSD_BSND, the second dimension of Q is s
+        s = tempQ->GetStorageShape().GetDim(DIM_2); // 2: When inputLayoutStr is BNSD or BNSD_BSND, the second dimension of Q is s
     } else if (inputLayoutStr == "TND") {
-        auto t = tempQ->GetStorageShape().GetDim(0);
+        auto t = tempQ->GetStorageShape().GetDim(DIM_0);
         s = t;
+        n = tempQ->GetStorageShape().GetDim(DIM_1);
     } else if(inputLayoutStr == "NTD_TND") {
-        auto t = tempQ->GetStorageShape().GetDim(1);
+        auto t = tempQ->GetStorageShape().GetDim(DIM_1);
         s = t;
+        n = tempQ->GetStorageShape().GetDim(DIM_0);
     } else {
-        s = tempQ->GetStorageShape().GetDim(1);
+        s = tempQ->GetStorageShape().GetDim(DIM_1);
     }
     // MLA support layout
     bool isIfaMlaLayout = (inputLayoutStr == "BSH") || (inputLayoutStr == "BNSD") ||
@@ -688,16 +691,31 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
                                             tempOut->GetStorageShape().GetDim(2), tempOut->GetStorageShape().GetDim(3)),
                 return ge::GRAPH_FAILED);
         } else if (inputLayoutStr == "BNSD") {
+            bool inOutShapeFlag = false;
+            int64_t outD = 0;
+            if (isPageAttention) {
+                inOutShapeFlag = tempQ->GetStorageShape() != tempOut->GetStorageShape();
+                outD = tempQ->GetStorageShape().GetDim(DIM_3);
+            } else {
+                inOutShapeFlag = (tempQ->GetStorageShape().GetDim(DIM_0) != tempOut->GetStorageShape().GetDim(DIM_0)) ||
+                    (tempQ->GetStorageShape().GetDim(DIM_1) != tempOut->GetStorageShape().GetDim(DIM_1)) ||
+                    (tempQ->GetStorageShape().GetDim(DIM_2) != tempOut->GetStorageShape().GetDim(DIM_2)) ||
+                    (tempV->GetStorageShape().GetDim(DIM_3) != tempOut->GetStorageShape().GetDim(DIM_3));
+                outD = tempV->GetStorageShape().GetDim(DIM_3);
+            }
             OPS_ERR_IF(
-                (tempQ->GetStorageShape() != tempOut->GetStorageShape()),
+                inOutShapeFlag,
                 OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),
-                                            "Layout is BNSD and Query shape size[%ld, %ld, %ld, %ld] does NOT match "
-                                            "Attention Out shape size[%ld, %ld, %ld, %ld]!",
-                                            tempQ->GetStorageShape().GetDim(0), tempQ->GetStorageShape().GetDim(1),
-                                            tempQ->GetStorageShape().GetDim(2), tempQ->GetStorageShape().GetDim(3),
-                                            tempOut->GetStorageShape().GetDim(0), tempOut->GetStorageShape().GetDim(1),
-                                            tempOut->GetStorageShape().GetDim(2), tempOut->GetStorageShape().GetDim(3)),
-                return ge::GRAPH_FAILED);
+                    "Layout is BNSD and Query shape [%ld, %ld, %ld, %ld] "
+                    "expect Attention Out Shape [%ld, %ld, %ld, %ld] but got "
+                    "Attention Out shape [%ld, %ld, %ld, %ld]!",
+                    tempQ->GetStorageShape().GetDim(DIM_0), tempQ->GetStorageShape().GetDim(DIM_1),
+                    tempQ->GetStorageShape().GetDim(DIM_2), tempQ->GetStorageShape().GetDim(DIM_3),
+                    tempQ->GetStorageShape().GetDim(DIM_0), tempQ->GetStorageShape().GetDim(DIM_1),
+                    tempQ->GetStorageShape().GetDim(DIM_2), outD,
+                    tempOut->GetStorageShape().GetDim(DIM_0), tempOut->GetStorageShape().GetDim(DIM_1),
+                    tempOut->GetStorageShape().GetDim(DIM_2), tempOut->GetStorageShape().GetDim(DIM_3)),
+                    return ge::GRAPH_FAILED);
         }
     }
     if (isPageAttention && inputLayoutStr == "TND") {
@@ -858,19 +876,20 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
                            OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "Layout is %s SoftmaxLse shape dim should be 3, but got %zu!",
                            inputLayoutStr.c_str(), tempLse->GetStorageShape().GetDimNum()),
                            return ge::GRAPH_FAILED);
-                bool isTND = (inputLayoutStr == "TND" || inputLayoutStr == "NTD_TND");
                 OPS_ERR_IF(
                     ((lseFlag != false) &&
-                    ((tempLse->GetStorageShape().GetDim(isTND ? 0 : 1) != s) || (tempLse->GetStorageShape().GetDim(isTND ? 1 : 0) != tempN) ||
-                    (tempLse->GetStorageShape().GetDim(2) != 1))),
+                    ((tempLse->GetStorageShape().GetDim(DIM_0) != s) ||
+                    (tempLse->GetStorageShape().GetDim(DIM_1) != n) ||
+                    (tempLse->GetStorageShape().GetDim(DIM_2) != 1))),
                     OPS_REPORT_VECTOR_INNER_ERR(
                         context->GetNodeName(),
-                        "Layout is %s SoftmaxLse shape size[%ld, %ld, %ld] does not match %s1[%ld, %ld, 1]!",
+                        "Layout is %s query Shape is [%ld, %ld, %ld], expect SoftmaxLse shape TN1 [%ld, %ld, 1], but got "
+                        "SoftmaxLse shape [%ld, %ld, %ld]!",
                         inputLayoutStr.c_str(),
-                        tempLse->GetStorageShape().GetDim(0), tempLse->GetStorageShape().GetDim(1),
-                        tempLse->GetStorageShape().GetDim(2),
-                        isTND ? "TN" : "NT", 
-                        isTND ? s : tempN, isTND ? tempN : s),
+                        tempQ->GetStorageShape().GetDim(DIM_0), tempQ->GetStorageShape().GetDim(DIM_1),
+                        tempQ->GetStorageShape().GetDim(DIM_2), s, n,
+                        tempLse->GetStorageShape().GetDim(DIM_0), tempLse->GetStorageShape().GetDim(DIM_1),
+                        tempLse->GetStorageShape().GetDim(DIM_2)),
                     return ge::GRAPH_FAILED);
             } else {
                 OPS_ERR_IF(((lseFlag != false) && (tempLse->GetStorageShape().GetDimNum() != 4)),

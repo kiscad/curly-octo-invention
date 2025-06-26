@@ -23,9 +23,11 @@ static constexpr uint32_t FIA_LAYOUT_DIM0 = 0;
 static constexpr uint32_t FIA_LAYOUT_DIM1 = 1;
 static constexpr uint32_t FIA_LAYOUT_DIM2 = 2;
 static constexpr uint32_t FIA_LAYOUT_DIM3 = 3;
+static constexpr uint32_t FIA_LAYOUT_DIM4 = 4;
 static constexpr uint32_t FIA_LAYOUT_DIM_NUMS_1 = 1;
 static constexpr uint32_t FIA_LAYOUT_DIM_NUMS_3 = 3;
 static constexpr uint32_t FIA_LAYOUT_DIM_NUMS_4 = 4;
+static constexpr uint32_t FIA_LAYOUT_DIM_NUMS_5 = 5;
 static constexpr uint32_t LAYOUT_SH_DIM_NUMS = 2;
 static constexpr uint32_t LAYOUT_BSH_DIM_NUMS = 3;
 static constexpr uint32_t LAYOUT_NSD_DIM_NUMS = 3;
@@ -43,6 +45,7 @@ static constexpr uint32_t FIA_QUANT_SCALE2_INDEX = 10;
 static constexpr uint32_t FIA_ATTENTION_OUT_INDEX = 0;
 static constexpr uint32_t FIA_SOFTMAX_LSE_INDEX = 1;
 static constexpr uint32_t FIA_ATTR_NUM_HEADS_INDEX = 0;
+static constexpr uint32_t FIA_ATTR_NUM_KV_HEADS_INDEX = 5;
 static constexpr uint32_t FIA_ATTR_INPUT_LAYOUT_INDEX = 4;
 static constexpr uint32_t FIA_INPUT_ACTUAL_SEQ_LENGTHS_INDEX = 5;
 static constexpr uint32_t FIA_INPUT_ACTUAL_SEQ_LENGTHS_KV_INDEX = 6;
@@ -79,7 +82,9 @@ static ge::graphStatus InferShapeFusedInferAttentionScore(gert::InferShapeContex
     OPS_LOG_E_IF_NULL(context, inputLayoutPtr, return ge::GRAPH_FAILED)
     const int64_t *numHeadsPtr = attrs->GetInt(FIA_ATTR_NUM_HEADS_INDEX);
     OPS_LOG_E_IF_NULL(context, numHeadsPtr, return ge::GRAPH_FAILED)
-    
+    const int64_t *numKvHeadsPtr = attrs->GetInt(FIA_ATTR_NUM_KV_HEADS_INDEX);
+    OPS_LOG_E_IF_NULL(context, numKvHeadsPtr, return ge::GRAPH_FAILED)
+
     int64_t qSeqSize = 1;
     int64_t batchOfQ = 1;
 
@@ -126,6 +131,16 @@ static ge::graphStatus InferShapeFusedInferAttentionScore(gert::InferShapeContex
             OPS_LOG_E(context->GetNodeName(), "Layout BNSD, queryDims(%zu) must be 4!", queryShape->GetDimNum());
             return ge::GRAPH_FAILED;
         }
+        int64_t tempD = 0;
+        if (isPageAttention) {
+            tempD = (*queryShape)[FIA_LAYOUT_DIM3];
+        } else {
+            tempD = (*valueShape)[FIA_LAYOUT_DIM3];
+        }
+        (*attentionOutShape)[FIA_LAYOUT_DIM0] = (*queryShape)[FIA_LAYOUT_DIM0];
+        (*attentionOutShape)[FIA_LAYOUT_DIM1] = (*queryShape)[FIA_LAYOUT_DIM1];
+        (*attentionOutShape)[FIA_LAYOUT_DIM2] = (*queryShape)[FIA_LAYOUT_DIM2];
+        (*attentionOutShape)[FIA_LAYOUT_DIM3] = tempD;
         batchOfQ = (*queryShape)[FIA_LAYOUT_DIM0];
         qSeqSize = (*queryShape)[FIA_LAYOUT_DIM2];
     } else if (strcmp(inputLayoutPtr, "BNSD_BSND") == 0) {
