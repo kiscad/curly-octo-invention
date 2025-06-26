@@ -61,6 +61,9 @@ enum class MmPolicyType {
 
 constexpr int64_t NSA_BASE_S1G_SIZE = 128;
 constexpr int64_t GM_DOUBLE_BUFFER = 2;
+constexpr int64_t MAX_ADD_NUM = 64;
+constexpr int64_t BLOCK_SIZE = 32;
+constexpr int64_t MAX_TIMES = 100;
 constexpr AscendC::SoftmaxConfig SOFTMAX_DEFAULT_CFG = {false};
 constexpr AscendC::SoftmaxConfig SOFTMAX_REDUCE_CFG = {false, 0, 0, AscendC::SoftmaxMode::SOFTMAX_OUTPUT_WITHOUT_BRC};
 
@@ -205,11 +208,12 @@ protected:
     // Importance Score
     LocalTensor<uint8_t> maskTensor;
     LocalTensor<float> softmaxRes;
+    LocalTensor<float> scoreRes;
     LocalTensor<float> trans;
     LocalTensor<float> transBack;
     LocalTensor<uint8_t> tmpBuf;
     LocalTensor<uint8_t> sharedBuf;
-
+    int timesArray[ MAX_TIMES ]; // isInfo.isM + isInfo.isN -1  < 100
     int32_t scoreLoop;
     int32_t innerLoop;
     uint64_t s2Loop;
@@ -353,6 +357,8 @@ __aicore__ inline void NsaCompressAttentionS1s2Bn2gs1SameAB<layOutType, hasAtten
     addrOffset += this->vecS1BaseSize * this->gSize * isInfo.s2ScoreLoopLen * sizeof(float);
     trans = allUbLocal[addrOffset].template ReinterpretCast<T>();
     addrOffset += this->vecS1BaseSize * this->gSize * isInfo.s2ScoreLoopLen * sizeof(float);
+    scoreRes = allUbLocal[addrOffset].template ReinterpretCast<T>();
+    addrOffset += this->s2Aligned64B * this->vecS1BaseSize * this->gSize * sizeof(float);    
     transBack = allUbLocal[addrOffset].template ReinterpretCast<T>();
     if (this->gSize >= 4) {
         tmpBuf = allUbLocal[addrOffset + this->vecS1BaseSize * s2Aligned64B * sizeof(float)];
@@ -364,6 +370,13 @@ __aicore__ inline void NsaCompressAttentionS1s2Bn2gs1SameAB<layOutType, hasAtten
     }
     maskTensor = allUbLocal[addrOffset].template ReinterpretCast<uint8_t>();
     sharedBuf = allUbLocal;
+    for (int i = 0; i < this->innerLoop; ++i) {
+        if (i < this->innerLoop / 2) {
+            this->timesArray[i] = Min(i + 1, isInfo.isN);
+        } else {
+            this->timesArray[i] = Min(this->innerLoop - i, isInfo.isN);
+        }
+    }
 }
 
 template <LayOutTypeEnum layOutType, bool hasAtten, bool hasTopkMask, typename INPUT_T,
@@ -643,61 +656,68 @@ NsaCompressAttentionS1s2Bn2gs1SameAB<layOutType, hasAtten, hasTopkMask, INPUT_T,
         if (loopIdx == 0) {
             lineOffset = 0;
         }
-        for (int scoreIdx = scoreLoop; scoreIdx > 0; --scoreIdx) {
-            int64_t startOffset = (scoreIdx * isInfo.isM + lineOffset) * this->vecS1BaseSize * this->gSize;
-            int64_t dstOffset = startOffset;
-            int64_t tmpBufOffset = dstOffset - this->vecS1BaseSize * this->gSize;
+        int64_t vS1MulsGsize = this->vecS1BaseSize * this->gSize;
+        if (loopIdx == this->s2Loop - 1) {
+            int64_t dstOffset = (scoreLoop * isInfo.isM + lineOffset ) * vS1MulsGsize;
+            uint64_t unalignedLen = (s2Offset + scoreLoop * isInfo.isM + lineOffset - extraInfo.s2RealSize) * vS1MulsGsize;
+            Duplicate(trans[dstOffset - unalignedLen], (float)0.0, unalignedLen + vS1MulsGsize);
+            pipe_barrier(PIPE_V);
+        }
 
-            int times = 0;
-            for (int i = 1; i < innerLoop; ++i) {
-                times = 0;
-                if (i < innerLoop / 2) {
-                    times = Min(i + 1, isInfo.isN);
-                } else {
-                    times = Min(innerLoop - i, isInfo.isN);
-                }
-                int64_t transOffset = startOffset - (i * this->vecS1BaseSize * this->gSize);
-                // l'/d - m - n < 0时 数据不足 不计算
-                if (unlikely(transOffset < 0)) {
-                    continue;
-                }
-                
-                if (loopIdx == this->s2Loop - 1 && scoreIdx == scoreLoop && i == 1) {
-                    Muls(trans[dstOffset], trans[transOffset], static_cast<float>(times), static_cast<int32_t>(this->vecS1BaseSize * this->gSize));
-                    pipe_barrier(PIPE_V);
-                    continue;
-                }
-                Muls(trans[tmpBufOffset], trans[transOffset], static_cast<float>(times), static_cast<int32_t>(this->vecS1BaseSize * this->gSize));
-                pipe_barrier(PIPE_V);
-                Add(trans[dstOffset], trans[dstOffset], trans[tmpBufOffset], static_cast<int32_t>(this->vecS1BaseSize * this->gSize));
-                pipe_barrier(PIPE_V);
+        DataCopyParams dataCopyParamsTrans;
+        dataCopyParamsTrans.blockCount = scoreLoop;
+        dataCopyParamsTrans.blockLen = vS1MulsGsize * sizeof(float) / BLOCK_SIZE;
+        dataCopyParamsTrans.srcStride = (isInfo.isM - 1) * vS1MulsGsize * sizeof(float) / BLOCK_SIZE;
+        dataCopyParamsTrans.dstStride = 0;
+        DataCopy(scoreRes, trans[(isInfo.isM + lineOffset) * vS1MulsGsize], dataCopyParamsTrans);
+        
+        int ubOffset = scoreLoop * vS1MulsGsize;
+        uint8_t srcStride =  isInfo.isM * vS1MulsGsize * sizeof(float) / BLOCK_SIZE;
+        for (int i = 1; i < innerLoop; ++i) {
+            int times = this->timesArray[i];
+            int scoreIdx = 0;
+            int64_t startOffset = ((scoreIdx + 1) * isInfo.isM + lineOffset) * vS1MulsGsize;
+            int64_t transOffset = startOffset - (i * vS1MulsGsize);  
+            if (unlikely(transOffset < 0)) {
+                scoreIdx = 1;
+                startOffset = ((scoreIdx + 1 ) * isInfo.isM + lineOffset) * vS1MulsGsize;
+                transOffset = startOffset - (i * vS1MulsGsize);
             }
+            Muls(scoreRes[scoreIdx *  vS1MulsGsize + ubOffset], 
+                trans[transOffset], static_cast<float>(times), 
+                static_cast<int32_t>(vS1MulsGsize),
+                scoreLoop - scoreIdx, {1, 1, 8, srcStride});
+            pipe_barrier(PIPE_V);
+            Add(scoreRes[scoreIdx * vS1MulsGsize], 
+                scoreRes[scoreIdx * vS1MulsGsize + ubOffset], 
+                scoreRes[scoreIdx * vS1MulsGsize], 
+                static_cast<int32_t>(vS1MulsGsize),
+                scoreLoop - scoreIdx, {1, 1, 1, 8, 8, 8});
+            pipe_barrier(PIPE_V);
         }
+        
         pipe_barrier(PIPE_V);
-
-        // 修改shape 后续连续操作
-        for (int i = 0; i < scoreLoop; ++i) {
-            DataCopy(trans[i * this->vecS1BaseSize * this->gSize], trans[((i+1) * isInfo.isM + lineOffset) * this->vecS1BaseSize * this->gSize], this->vecS1BaseSize * this->gSize);
-        }
-        pipe_barrier(PIPE_V);
-
         WaitFlag<HardEvent::MTE3_V>(eventIdMte3ToV);
-        AscendC::ConfusionTranspose<float>(transBack, trans, sharedBuf,
+        AscendC::ConfusionTranspose<float>(transBack, scoreRes, sharedBuf,
             AscendC::TransposeType::TRANSPOSE_ND2ND_ONLY, transposeInfoBackward);
         SetFlag<HardEvent::V_MTE2>(eventIdVToMte2);
         // reduce g [s1g, outerLoop(s2ScoreLoopLen)]
         if (this->gSize > 1) {
-            for (int rIdx = 0; rIdx < this->vecS1BaseSize; ++rIdx) {
-                uint64_t dstOffset = rIdx * s2Aligned64B;
-                uint64_t startOffset = rIdx * s2Aligned64B * this->gSize;
-                DataCopy(transBack[dstOffset], transBack[startOffset], s2Aligned64B);
-                AscendC::PipeBarrier<PIPE_V>();
-                for (int gIdx = 1; gIdx < this->gSize; ++gIdx) {
-                    uint64_t srcOffset = startOffset + gIdx * s2Aligned64B;
-                    Add(transBack[dstOffset], transBack[srcOffset], transBack[dstOffset], s2Aligned64B);
+            DataCopyParams dataCopyParamsReduce;
+            dataCopyParamsReduce.blockCount = this->vecS1BaseSize;
+            dataCopyParamsReduce.blockLen = s2Aligned64B * sizeof(float) / BLOCK_SIZE;
+            dataCopyParamsReduce.srcStride = s2Aligned64B * sizeof(float) / BLOCK_SIZE * (this->gSize - 1);
+            dataCopyParamsReduce.dstStride = 0;
+            int addLoopOuter = (s2Aligned64B + MAX_ADD_NUM - 1) / MAX_ADD_NUM;
+            for (int addIdex = 0; addIdex < addLoopOuter; addIdex++) {
+                int CalcNum = addIdex == addLoopOuter - 1 ? s2Aligned64B - addIdex * MAX_ADD_NUM : MAX_ADD_NUM;
+                for (int gIdx = 1; gIdx < this->gSize; gIdx *= 2) {  //  this->gSize % 2 == 0
+                    uint8_t sgBlock = static_cast<uint8_t>(s2Aligned64B * gIdx * 2 * sizeof(float) / BLOCK_SIZE);
+                    Add(transBack[addIdex * MAX_ADD_NUM], transBack[gIdx * s2Aligned64B + addIdex * MAX_ADD_NUM], transBack[addIdex * MAX_ADD_NUM], CalcNum, this->vecS1BaseSize * (this->gSize / (gIdx * 2)), {1, 1, 1, sgBlock, sgBlock, sgBlock});
                     AscendC::PipeBarrier<PIPE_V>();
                 }
             }
+            DataCopy(transBack, transBack, dataCopyParamsReduce);
         }
         WaitFlag<HardEvent::MTE2_V>(eventIdMte2ToVMask);
         WaitFlag<HardEvent::MTE3_V>(eventIdMte3ToVMask);
