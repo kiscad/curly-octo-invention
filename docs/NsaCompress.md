@@ -98,11 +98,13 @@ $$
 
 - 该接口与PyTorch配合使用时，需要保证CANN相关包与PyTorch相关包的版本匹配。
 - input和weight需要满足broadcast关系，input.shape[1]=weight.shape[1]，不支持input、weight为空输入。
-- compressBlockSize和compressStride必须是16的整数倍，并且compressBlockSize>=compressStride。
 - actSeqLenType目前仅支持取值0，即actSeqLenOptional需要是前缀和模式。
 - actSeqLenOptional目前不支持为空。
-- layoutOptional目前仅支持TND。
-- headDim需要对齐16。
+- layoutOptional目前仅支持TND，此时input.shape[0]必须等于actSeqLenOptional[-1]。
+- input.shape[1]=weight.shape[1]，需要小于等于128。
+- input.shape[2]必须是16的倍数，上限256。
+- weight.shape[0]=compressBlockSize，必须是16的倍数，上限128。
+- compressStride必须是16的整数倍，并且compressBlockSize>=compressStride。
 
 ## 算子原型
 
