@@ -735,10 +735,6 @@ template <typename IFAT>
 __aicore__ inline void IfaMatmulFullQuant<IFAT>::ComputeMm1(const ExtraInfoMla &info)
 {
     uint32_t mSizeAct = info.gSize * info.s1Size;
-    
-    if (info.isChangeBatch) {
-        // InitKeyGm(info.bIdx);
-    }
 
     uint32_t mSize = Align(mSizeAct, 16U);
     LocalTensor<KV_T> qTensor = qL1Tensor;
@@ -1090,10 +1086,7 @@ template <typename IFAT>
 __aicore__ inline void IfaMatmulFullQuant<IFAT>::ComputeMm2(const ExtraInfoMla &info)
 {
     uint32_t mSizeAct = info.gSize * info.s1Size;
-    if (info.isChangeBatch) {
-        // InitValueGm(info.bIdx);
-    }
-
+    
     uint32_t mSize = Align(mSizeAct, 16U);
     uint32_t nSize = BlockAlign<KV_T>(headDim);
 

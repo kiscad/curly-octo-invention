@@ -169,13 +169,10 @@ private:
     static constexpr uint32_t V_EVENT1 = EVENT_ID3;
     static constexpr uint32_t Q_EVENT1 = EVENT_ID6;
     static constexpr uint32_t BIAS_EVENT0 = EVENT_ID7;
-    // static constexpr uint32_t BIAS_EVENT1 = EVENT_ID7;
 
     // m <> mte1 EventID
     static constexpr uint32_t L0A_EVENT0 = EVENT_ID3;
     static constexpr uint32_t L0A_EVENT1 = EVENT_ID4;
-    // static constexpr uint32_t L0B_EVENT0 = EVENT_ID5;
-    // static constexpr uint32_t L0B_EVENT1 = EVENT_ID6;
 
     static constexpr uint32_t BT_EVENT0 = EVENT_ID5;
     static constexpr uint32_t BT_EVENT1 = EVENT_ID6;
@@ -227,9 +224,6 @@ __aicore__ inline void IfaMatmulKvNzAmla<IFAT>::InitParams(uint64_t qHeadNum, ui
                                                        uint32_t bmm2ResUbSize)
 {
     this->qHeadNum = qHeadNum;
-    // this->kvHeadNum = kvHeadNum;
-    // this->headDim = headDim;
-    // this->headDimRope = headDimRope;
     this->qSeqSize = qSeqSize;
     this->mmResUbSize = mmResUbSize;
     this->bmm2ResUbSize = bmm2ResUbSize;
@@ -329,12 +323,9 @@ __aicore__ inline void IfaMatmulKvNzAmla<IFAT>::AllocEventID()
     SetFlag<HardEvent::MTE1_MTE2>(V_EVENT1);
     SetFlag<HardEvent::MTE1_MTE2>(Q_EVENT1);
     SetFlag<HardEvent::MTE1_MTE2>(BIAS_EVENT0);
-    // SetFlag<HardEvent::MTE1_MTE2>(BIAS_EVENT1);
 
     SetFlag<HardEvent::M_MTE1>(L0A_EVENT0);
     SetFlag<HardEvent::M_MTE1>(L0A_EVENT1);
-    // SetFlag<HardEvent::M_MTE1>(L0B_EVENT0);
-    // SetFlag<HardEvent::M_MTE1>(L0B_EVENT1);
     SetFlag<HardEvent::M_MTE1>(BT_EVENT0);
     SetFlag<HardEvent::M_MTE1>(BT_EVENT1);
 
@@ -351,12 +342,9 @@ __aicore__ inline void IfaMatmulKvNzAmla<IFAT>::FreeEventID()
     WaitFlag<HardEvent::MTE1_MTE2>(V_EVENT1);
     WaitFlag<HardEvent::MTE1_MTE2>(Q_EVENT1);
     WaitFlag<HardEvent::MTE1_MTE2>(BIAS_EVENT0);
-    // WaitFlag<HardEvent::MTE1_MTE2>(BIAS_EVENT1);
 
     WaitFlag<HardEvent::M_MTE1>(L0A_EVENT0);
     WaitFlag<HardEvent::M_MTE1>(L0A_EVENT1);
-    // WaitFlag<HardEvent::M_MTE1>(L0B_EVENT0);
-    // WaitFlag<HardEvent::M_MTE1>(L0B_EVENT1);
     WaitFlag<HardEvent::M_MTE1>(BT_EVENT0);
     WaitFlag<HardEvent::M_MTE1>(BT_EVENT1);
 
@@ -391,38 +379,6 @@ __aicore__ inline void IfaMatmulKvNzAmla<IFAT>::CopyInMm1AToL1(LocalTensor<KV_T>
 {
     auto srcGm = queryGm[info.tensorAOffset];
     CopyGmToL1(l1Tensor, srcGm, info.gSize * info.s1Size, headDim, headDim);
-    // if constexpr (LAYOUT_T != LAYOUT::TND) {
-    //     if (qSeqSize == 1 || LAYOUT_T == LAYOUT::BNSD) {
-    //         CopyGmToL1(l1Tensor, srcGm, info.gSize * info.s1Size, headDim, headDim);
-    //         return;
-    //     }
-    // }
-
-    // if (gSize == 128) { // gSize为128场景会有srcNdMatrixStride搬运越界情况
-    //     for  (uint32_t i = 0; i < info.s1Size; i++) {
-    //         Nd2NzParams nd2nzPara;
-    //         nd2nzPara.ndNum = 1;
-    //         nd2nzPara.nValue = info.gSize;
-    //         nd2nzPara.dValue = headDim;
-    //         nd2nzPara.srcDValue = headDim;
-    //         nd2nzPara.dstNzC0Stride = Align((info.s1Size * info.gSize), 16U);
-    //         nd2nzPara.dstNzNStride = 1;
-    //         nd2nzPara.srcNdMatrixStride = 0;
-    //         nd2nzPara.dstNzMatrixStride = 0;
-    //         DataCopy(l1Tensor[i * info.gSize * 32 / sizeof(Q_T)], srcGm[i * gSize * headDim], nd2nzPara);
-    //     }
-    //     return;
-    // }
-    // Nd2NzParams nd2nzPara;
-    // nd2nzPara.ndNum = info.s1Size;
-    // nd2nzPara.nValue = info.gSize;
-    // nd2nzPara.dValue = headDim;
-    // nd2nzPara.srcDValue = headDim;
-    // nd2nzPara.dstNzC0Stride = Align((info.s1Size * info.gSize), 16U);
-    // nd2nzPara.dstNzNStride = 1;
-    // nd2nzPara.srcNdMatrixStride = gSize * headDim;
-    // nd2nzPara.dstNzMatrixStride = info.gSize * 32 / sizeof(Q_T);
-    // DataCopy(l1Tensor, srcGm, nd2nzPara);
 }
 
 template <typename IFAT>
@@ -431,21 +387,6 @@ __aicore__ inline void IfaMatmulKvNzAmla<IFAT>::CopyInMm1ARopeToL1(LocalTensor<K
 {
     auto srcGm = qRopeGm[info.tensorARopeOffset];
     CopyGmToL1(l1Tensor, srcGm, info.gSize * info.s1Size, headDimRope, headDimRope);
-    // if (qSeqSize == 1 || LAYOUT_T == LAYOUT::BNSD) {
-    //     CopyGmToL1(l1Tensor, srcGm, info.gSize * info.s1Size, headDimRope, headDimRope);
-    //     return;
-    // }
-    
-    // Nd2NzParams nd2nzPara;
-    // nd2nzPara.ndNum = info.s1Size;
-    // nd2nzPara.nValue = info.gSize;
-    // nd2nzPara.dValue = headDimRope;
-    // nd2nzPara.srcDValue = headDimRope;
-    // nd2nzPara.dstNzC0Stride = Align((info.s1Size * info.gSize), 16U);
-    // nd2nzPara.dstNzNStride = 1;
-    // nd2nzPara.srcNdMatrixStride = gSize * headDimRope;
-    // nd2nzPara.dstNzMatrixStride = info.gSize * 32 / sizeof(Q_T);
-    // DataCopy(l1Tensor, srcGm, nd2nzPara);
 }
 
 template <typename IFAT>
@@ -595,36 +536,6 @@ __aicore__ inline void IfaMatmulKvNzAmla<IFAT>::LoadDataMm1A(LocalTensor<KV_T>& 
     loadData3DParams.channelSize = kSize; // Cin=K
     LoadData(aL0Tensor, srcTensor, loadData3DParams);
 }
-
-// template <typename IFAT>
-// __aicore__ inline void IfaMatmulKvNzAmla<IFAT>::LoadDataMm1A(LocalTensor<KV_T>& aL0Tensor,
-//     LocalTensor<KV_T>& aL1Tensor, uint32_t idx, uint32_t kSplitSize, uint32_t mSize, uint32_t kSize)
-// {
-//     uint32_t mLoops = mSize / 16;
-//     LocalTensor<KV_T> srcTensor = aL1Tensor[mSize * kSplitSize * idx];
-
-//     for (uint32_t i = 0; i < mLoops; i++) {
-//         LoadData2DParams loadData2DParams;
-//         loadData2DParams.startIndex = 0;
-
-//         if constexpr (KVINT4) {
-//             loadData2DParams.repeatTimes = kSize / 64;
-//         } else {
-//             loadData2DParams.repeatTimes = kSize / (32 / sizeof(KV_T));
-//         }
-//         loadData2DParams.srcStride = mSize / 16;
-//         loadData2DParams.dstGap = 0;
-//         loadData2DParams.ifTranspose = false;
-
-//         LocalTensor<KV_T> tmpSrcTensor;
-//         if constexpr (KVINT4) {
-//             tmpSrcTensor = srcTensor[i * 16 * 64];
-//         } else {
-//             tmpSrcTensor = srcTensor[i * 16 * (32 / sizeof(KV_T))];
-//         }
-//         LoadData(aL0Tensor[i * 16 * kSize], tmpSrcTensor, loadData2DParams);
-//     }
-// }
 
 template <typename IFAT>
 __aicore__ inline void IfaMatmulKvNzAmla<IFAT>::LoadDataMm1B(LocalTensor<KV_T> &l0Tensor,
@@ -813,16 +724,12 @@ __aicore__ inline void IfaMatmulKvNzAmla<IFAT>::ComputeMm1(const ExtraInfoMla &i
 
             LoadDataMm1A(aL0Tensor, qTensor, k, kSplitSize, mSize, subKSize);
 
-            // WaitFlag<HardEvent::M_MTE1>(L0B_EVENT0 + bL0BufIter % 2);
             LocalTensor<KV_T> bL0Tensor = bL0TensorPingPong[(bL0BufIter % 2) * (L0B_PP_SIZE / sizeof(KV_T))];
 
             LoadDataMm1B(bL0Tensor, kTensor, k, kSplitSize, subKSize, subNSize);
 
             SetFlag<HardEvent::MTE1_M>(L0A_EVENT0 + aL0BufIter % 2);
             WaitFlag<HardEvent::MTE1_M>(L0A_EVENT0 + aL0BufIter % 2);
-
-            // SetFlag<HardEvent::MTE1_M>(L0B_EVENT0 + bL0BufIter % 2);
-            // WaitFlag<HardEvent::MTE1_M>(L0B_EVENT0 + bL0BufIter % 2);
 
             MmadParams mmadParams;
             mmadParams.m = mSizeAct;
@@ -839,8 +746,6 @@ __aicore__ inline void IfaMatmulKvNzAmla<IFAT>::ComputeMm1(const ExtraInfoMla &i
 
             SetFlag<HardEvent::M_MTE1>(L0A_EVENT0 + aL0BufIter % 2);
             aL0BufIter++;
-
-            // SetFlag<HardEvent::M_MTE1>(L0B_EVENT0 + bL0BufIter % 2);
             bL0BufIter++;
         }
 
@@ -891,8 +796,6 @@ __aicore__ inline void IfaMatmulKvNzAmla<IFAT>::UpdatePreMm2Res(const ExtraInfoM
 
         SetFlag<HardEvent::MTE1_M>(L0A_EVENT0 + aL0BufIter % 2);
         WaitFlag<HardEvent::MTE1_M>(L0A_EVENT0 + aL0BufIter % 2);
-        // SetFlag<HardEvent::MTE1_M>(L0B_EVENT0 + bL0BufIter % 2);
-        // WaitFlag<HardEvent::MTE1_M>(L0B_EVENT0 + bL0BufIter % 2);
 
         {
             MmadParams mmadParams;
@@ -906,8 +809,6 @@ __aicore__ inline void IfaMatmulKvNzAmla<IFAT>::UpdatePreMm2Res(const ExtraInfoM
 
         SetFlag<HardEvent::M_MTE1>(L0A_EVENT0 + aL0BufIter % 2);
         aL0BufIter++;
-
-        // SetFlag<HardEvent::M_MTE1>(L0B_EVENT0 + bL0BufIter % 2);
         bL0BufIter++;
     }
 
@@ -918,38 +819,6 @@ __aicore__ inline void IfaMatmulKvNzAmla<IFAT>::UpdatePreMm2Res(const ExtraInfoM
         SetAtomicAdd<int32_t>();
         // mm2的结果不需要多块了，都往一个地方累加
         uint64_t baseOffset = (info.bn2IdxInCurCore % (PRE_LOAD_NUM_MLA)) * bmm2ResUbSize;
-
-        // FixpipeParamsV220 fixParams;
-        // fixParams.nSize = mSize;
-        // fixParams.mSize = 128;
-        // fixParams.srcStride = 128;
-        // fixParams.dstStride = mSize;
-        // fixParams.ndNum = 4;
-        // fixParams.srcNdStride = 0;
-        // fixParams.dstNdStride = 128 * mSize;
-        // Fixpipe(mm2ResInt32Gm[baseOffset], cInt32L0Tensor, fixParams);
-
-        // FixpipeParamsV220 fixParams;
-        // fixParams.nSize = mSize;
-        // fixParams.mSize = 128;
-        // fixParams.srcStride = 128;
-        // fixParams.dstStride = mSize;
-        // fixParams.ndNum = 1;
-        // for (uint32_t i = 0; i < 4; i++) {
-        //     Fixpipe(mm2ResInt32Gm[baseOffset + i * 128 * mSize], cInt32L0Tensor, fixParams);
-        // }
-
-        // // NZ
-        // FixpipeParamsV220 fixParams;
-        // fixParams.nSize = mSize;
-        // fixParams.mSize = 128;
-        // fixParams.srcStride = 128;
-        // fixParams.dstStride = headDim * AscendC::BLOCK_CUBE * sizeof(N_UPDATE_T) / AscendC::ONE_BLK_SIZE; // 注意:不使能NZ2ND时,这个参数的单位为datablock(32B)
-        // fixParams.ndNum = 1;
-        // uint32_t loopTimes = headDim / 128; // 不考虑D不是128倍数
-        // for (uint32_t i = 0; i < loopTimes; i++) {
-        //     Fixpipe<N_UPDATE_T, N_UPDATE_T, CFG_NZ>(mm2ResInt32Gm[baseOffset + i * 128 * 16], cInt32L0Tensor, fixParams);
-        // }
 
         // GNZ
         FixpipeParamsV220 fixParams;
@@ -1101,9 +970,6 @@ __aicore__ inline void IfaMatmulKvNzAmla<IFAT>::ComputeMm2(const ExtraInfoMla &i
                 loadData2DParamsForB.dstGap = 0;
                 loadData2DParamsForB.ifTranspose = false;
                 LoadData(bL0Tensor, pTensor[(k * kSplitSize + kL0Loop * baseK) * mSize], loadData2DParamsForB);
-                // SetFlag<HardEvent::MTE1_M>(L0B_EVENT0 + bL0BufIter % 2);
-                // WaitFlag<HardEvent::MTE1_M>(L0B_EVENT0 + bL0BufIter % 2);
-
                 LocalTensor<KV_T> aL0Tensor = aL0TensorPingPong[(aL0BufIter % 2) * (L0A_PP_SIZE / sizeof(KV_T))];
                 LoadData2DParams loadData2DParamsForA;
                 loadData2DParamsForA.startIndex = 0;
@@ -1133,66 +999,6 @@ __aicore__ inline void IfaMatmulKvNzAmla<IFAT>::ComputeMm2(const ExtraInfoMla &i
                 bL0BufIter++;
             }
 
-            // uint32_t baseK = 128;
-            // uint32_t baseN = 128;
-            // uint32_t kL0Loops = (subKSizeAct + baseK - 1) / baseK;
-            // uint32_t kL0SizeTail = subKSizeAct - (kL0Loops - 1) * baseK;
-            // for (uint32_t kL0Loop = 0, kL0SizeAct = baseK, kL0SizeAlign = baseK; kL0Loop < kL0Loops; kL0Loop++) {
-            //     if (kL0Loop + 1 == kL0Loops) {
-            //         kL0SizeAct = kL0SizeTail;
-            //         kL0SizeAlign = Align(kL0SizeTail, 16U);
-            //     }
-            //     WaitFlag<HardEvent::M_MTE1>(L0B_EVENT0 + bL0BufIter % 2);
-            //     LocalTensor<KV_T> bL0Tensor = bL0TensorPingPong[(bL0BufIter % 2) * (L0B_PP_SIZE / sizeof(KV_T))];
-
-            //     LoadData2DParams loadData2DParamsForB;
-            //     loadData2DParamsForB.startIndex = 0;
-            //     loadData2DParamsForB.repeatTimes = (mSize / 16) * (kL0SizeAlign / (32 / sizeof(KV_T)));
-            //     loadData2DParamsForB.srcStride = 1;
-            //     loadData2DParamsForB.dstGap = 0;
-            //     loadData2DParamsForB.ifTranspose = false;
-            //     LoadData(bL0Tensor, pTensor[(k * kSplitSize + kL0Loop * baseK) * mSize], loadData2DParamsForB);
-
-            //     SetFlag<HardEvent::MTE1_M>(L0B_EVENT0 + bL0BufIter % 2);
-            //     WaitFlag<HardEvent::MTE1_M>(L0B_EVENT0 + bL0BufIter % 2);
-
-            //     uint32_t nL0Loops = nSplitSize / baseN; // 要求nSplitSize是baseN整数倍
-            //     for (uint32_t i = 0; i < nL0Loops; i++) { // nSplitSize(256) 按照 128 切分两份，这里需要处理尾块
-            //         WaitFlag<HardEvent::M_MTE1>(L0A_EVENT0 + aL0BufIter % 2);
-            //         LocalTensor<KV_T> aL0Tensor = aL0TensorPingPong[(aL0BufIter % 2) * (L0A_PP_SIZE / sizeof(KV_T))];
-
-            //         LoadData2DParams loadData2DParamsForA;
-            //         loadData2DParamsForA.startIndex = 0;
-            //         loadData2DParamsForA.repeatTimes = (baseN / 16) * (kL0SizeAlign / (32 / sizeof(KV_T)));
-            //         loadData2DParamsForA.srcStride = 1;
-            //         loadData2DParamsForA.dstGap = 0;
-            //         loadData2DParamsForA.ifTranspose = true;
-            //         LoadData(aL0Tensor, vTensor, loadData2DParamsForA);
-
-            //         SetFlag<HardEvent::MTE1_M>(L0A_EVENT0 + aL0BufIter % 2);
-            //         WaitFlag<HardEvent::MTE1_M>(L0A_EVENT0 + aL0BufIter % 2);
-
-            //         MmadParams mmadParams;
-            //         mmadParams.m = baseN;
-            //         mmadParams.n = mSize;
-            //         mmadParams.k = kL0SizeAct;
-            //         mmadParams.cmatrixInitVal = (k == 0) && (kL0Loop == 0);
-            //         mmadParams.cmatrixSource = false;
-
-            //         LocalTensor<MM_OUT_T> destL0C = cL0Tensor[mSize * baseN * i]; // 64 * 128
-
-            //         Mmad(destL0C, aL0Tensor, bL0Tensor, mmadParams);
-
-            //         SetFlag<HardEvent::M_MTE1>(L0A_EVENT0 + aL0BufIter % 2);
-            //         aL0BufIter++;
-            //     }
-
-            //     SetFlag<HardEvent::M_MTE1>(L0B_EVENT0 + bL0BufIter % 2);
-            //     bL0BufIter++;
-
-            //     PipeBarrier<PIPE_M>();
-            // }
-
             SetFlag<HardEvent::MTE1_MTE2>(V_EVENT0 + (vL1BufIter % 2));
             vL1BufIter++;
         }
@@ -1204,24 +1010,6 @@ __aicore__ inline void IfaMatmulKvNzAmla<IFAT>::ComputeMm2(const ExtraInfoMla &i
             if (!info.isFirstSInnerLoop) {
                 SetAtomicAdd<MM_OUT_T>();
             }
-            // // ND
-            // FixpipeParamsV220 fixParams;
-            // fixParams.nSize = mSizeAct;
-            // fixParams.mSize = subNSize;
-            // fixParams.srcStride = subNSize;
-            // fixParams.dstStride = mSize;
-            // fixParams.ndNum = 1;
-            // Fixpipe(mm2ResGm[(info.bn2IdxInCurCore % (PRE_LOAD_NUM_MLA)) * bmm2ResUbSize + nSplitSize * n * mSize], cL0Tensor, fixParams);
-
-            // // NZ
-            // FixpipeParamsV220 fixParams;
-            // fixParams.nSize = mSize;
-            // fixParams.mSize = subNSize;
-            // fixParams.srcStride = subNSize;
-            // fixParams.dstStride = headDim * AscendC::BLOCK_CUBE * sizeof(MM_OUT_T) / AscendC::ONE_BLK_SIZE; // 注意:不使能NZ2ND时,这个参数的单位为datablock(32B)
-            // fixParams.ndNum = 1;
-            // Fixpipe<MM_OUT_T, MM_OUT_T, CFG_NZ>(mm2ResGm[(info.bn2IdxInCurCore % (PRE_LOAD_NUM_MLA)) * bmm2ResUbSize + nSplitSize * n * 16], cL0Tensor, fixParams);
-
             // GNZ
             FixpipeParamsV220 fixParams;
             fixParams.nSize = mSize; // 注意:不使能NZ2ND时,nSize必须为16倍数

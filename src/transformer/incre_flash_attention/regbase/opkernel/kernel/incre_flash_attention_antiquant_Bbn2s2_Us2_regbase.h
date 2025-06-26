@@ -1545,15 +1545,6 @@ __aicore__ inline void IncreFlashAttentionAntiqSplitBbn2s2Us2<IFAT>::CopyFinalRe
         updateResOutputQue.DeQue<OUT_T>();
         Bmm2DataCopyOut(attenOutOffset, tmpBmm2ResCastTensor, startRow, dealRowCount, PROFILE.D, headDim);
         updateResOutputQue.FreeTensor(tmpBmm2ResCastTensor);
-    } else {
-        // LocalTensor<OUT_T> bmm2ResUbInt8 = outputQue1.AllocTensor<OUT_T>();
-        // uint32_t shapeArray[] = {(uint32_t)dealRowCount, (uint32_t)headDim};
-        // bmm2ResUbInt8.SetShapeInfo(ShapeInfo(2, shapeArray, DataFormat::ND));
-        // PostQuant(accumOutLocal, bmm2ResUbInt8, 0, dealRowCount, headDimAlignFp32, headDim);
-        // outputQue1.EnQue(bmm2ResUbInt8);
-        // outputQue1.DeQue<OUT_T>();
-        // Bmm2DataCopyOut(bmm2ResUbInt8, startRow, dealRowCount, headDimAlignFp32, headDim);
-        // outputQue1.FreeTensor(bmm2ResUbInt8);
     }
 }
 

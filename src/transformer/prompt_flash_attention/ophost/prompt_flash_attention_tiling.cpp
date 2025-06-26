@@ -3320,7 +3320,6 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
     std::vector<int64_t> actualSeqLengthsKV;
 
     if (CheckBaseAPISupportScenarios(contextKeyParams) == ge::GRAPH_SUCCESS) {
-        // OPS_LOG_D(contextKeyParams.opName, "The spareseMode is %ld", contextKeyParams.sparseMode);
         if(CheckBaseApiRequiredInput(contextKeyParams) != ge::GRAPH_SUCCESS) {
             return ge::GRAPH_FAILED;
         }

@@ -858,14 +858,6 @@ ge::graphStatus IFATiling::ProcessQuant1()
                    OPS_LOG_E(context_->opName, "when input type is int8, dqtScale2 should not be null"),
                    return ge::GRAPH_FAILED);
 
-        // if (dqtScale1->GetShapeSize() != 1 || dqtScale2->GetShapeSize() != 1) {
-        //     OPS_LOG_E(
-        //         context_->opName,
-        //         "input type is int8, dqtScale1/dqtScale2 size should be 1. But their size are %ld, %ld",
-        //         dqtScale1->GetShapeSize(), dqtScale2->GetShapeSize());
-        //     return ge::GRAPH_FAILED;
-        // }
-
         auto queryShape = context_->query.shape->GetStorageShape();
         auto deqScale1Shape = dqtScale1->GetStorageShape();
         OPS_ERR_IF(queryShape.GetDimNum() != (deqScale1Shape.GetDimNum() + 1),
@@ -2624,11 +2616,7 @@ IfaAmlaMode IFATiling::GetAmlaMode()
         blockSize_, nNumOfQInOneGroup_);
     // 当前暂时只支持 大于24batch G128 MTP1,3 512对齐 走3buf模板
     if ((blockSize_ == 128) && (nNumOfQInOneGroup_ % 16 == 0)) {
-        // if ((batchSize_ >= aicNum_) && (batchSize_ % aicNum_ == 0) && (nNumOfQInOneGroup_ * qSeqSize_ > 128) && (inputLayout_ != IfaLayout::TND)) {
-        //     return IfaAmlaMode::AMLA_3BUF;
-        // } else {
-            return IfaAmlaMode::AMLA; // s1 * G <= 128 nz amla
-        // }
+        return IfaAmlaMode::AMLA; // s1 * G <= 128 nz amla
     }
     return IfaAmlaMode::DISABLE_AMLA;
 }

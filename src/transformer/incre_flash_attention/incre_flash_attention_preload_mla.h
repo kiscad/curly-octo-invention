@@ -593,7 +593,6 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
         pipe->InitBuffer(inputQue1, 1, BUFFER_SIZE_BYTE_32K);
         pipe->InitBuffer(inputQue2, 1, BUFFER_SIZE_BYTE_16K);
         pipe->InitBuffer(outputQue1, 1, BUFFER_SIZE_BYTE_32K);
-        // pipe->InitBuffer(outputQue2, 1, BUFFER_SIZE_BYTE_8K);
         pipe->InitBuffer(outputQue2, 1, BUFFER_SIZE_BYTE_4K);
 
         // tmpBuff
@@ -1620,7 +1619,6 @@ template <typename IFAT> __aicore__ inline void IncreFlashAttentionAttenPreloadM
     // 根据核id从数组把bns1Idx和份数拿出来
     bIdx = tndFDCoreInfo.bIdx;
     s1Idx = tndFDCoreInfo.s1Idx;
-    // n2Idx = tndFDCoreInfo.n2Idx;
     actualCombineLoopSize = tndFDCoreInfo.kvSplitNum;
 
     uint32_t actualSeqQ = GetBalanceActualSeqLengths(actualSeqLengthsGmQ, bIdx);
@@ -2088,9 +2086,6 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::SoftmaxFlashV2C
 
 #ifndef IFA_SOFTMAX_WITHOUT_BRC
         constexpr int32_t srcRepStride = FP32_MAX_MASK_ELEMENT_NUM / BLOCK_ELEMENT_NUM; // =8
-        // int32_t repeatTime = (dealRowCount * BLOCK_ELEMENT_NUM) / FP32_MAX_MASK_ELEMENT_NUM; // =2, 暂不考虑尾块
-        // // dealRowCount必须是8的倍数
-        // BlockReduceMax(nUpdateTmp, nUpdateTmp, repeatTime, FP32_MAX_MASK_ELEMENT_NUM, 1, 1, srcRepStride);
         BlockReduceMax(nUpdateTmp, nUpdateTmp, (dealRowCount + 7) / 8, FP32_MAX_MASK_ELEMENT_NUM, 1, 1, srcRepStride);
         pipe_barrier(PIPE_V);
 #endif
@@ -2908,20 +2903,6 @@ IncreFlashAttentionAttenPreloadMla<IFAT>::DealBmm2ResBaseBlock(const ExtraInfoMl
         bmm2ResUb.SetSize(vec2ComputeSize);
 
         LocalTensor<MM2_OUT_T> tmpBmm2ResUb = inputQue1.AllocTensor<MM2_OUT_T>();
-        // // ND
-        // uint64_t inOutBaseOffset = mSizeVStart + startRow;
-        // uint64_t srcGmOffset = (info.bn2IdxInCurCore % PRE_LOAD_NUM_MLA) * bmm2ResUbSize + inOutBaseOffset;
-        // DataCopyParams dataCopyParams;
-        // dataCopyParams.blockCount = columnCount; // 512
-        // dataCopyParams.blockLen = dealRowCount * sizeof(T) / 32; // 2
-        // dataCopyParams.srcStride = (gSize * info.s1Size -  dealRowCount) * sizeof(T) / 32; // 16 - 2
-        // dataCopyParams.dstStride = 0;
-        // DataCopy(tmpBmm2ResUb, mm2ResGm[srcGmOffset], dataCopyParams);
-
-        // // NZ
-        // uint64_t inOutBaseOffset = (mSizeVStart + startRow) * headDim;
-        // uint64_t srcGmOffset = (info.bn2IdxInCurCore % PRE_LOAD_NUM_MLA) * bmm2ResUbSize + inOutBaseOffset;
-        // DataCopy(tmpBmm2ResUb, mm2ResGm[srcGmOffset], vec2ComputeSize);
 
         // GNZ
         constexpr uint64_t dGroupSize = 128;
@@ -3200,10 +3181,6 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::CalcParams(uint
     info.isBmm2Output = false;
     info.actS1Size = task.actS1Size;
     info.isValid = task.isValid;
-
-    // if constexpr (!FLASH_DECODE && (outputLayout == LAYOUT_T)) {
-    //     info.isBmm2Output = (info.curSInnerLoopTimes == 1);
-    // }
 
     if constexpr (ANTIQUANT) {
         info.isBmm2Output = false;
