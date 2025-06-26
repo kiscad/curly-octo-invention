@@ -138,10 +138,10 @@ aclnnStatus aclnnFlashAttentionVarLenScoreV2(
     const aclrtStream stream);
 
 /**
- * @brief aclnnFlashAttentionScoreV4的第一段接口，根据具体的计算流程，计算workspace大小。
+ * @brief aclnnFlashAttentionVarLenScoreV3的第一段接口，根据具体的计算流程，计算workspace大小。
  * @domain aclnn_ops_infer
 */
-aclnnStatus aclnnFlashAttentionScoreV4GetWorkspaceSize(
+aclnnStatus aclnnFlashAttentionVarLenScoreV3GetWorkspaceSize(
     const aclTensor *query,
     const aclTensor *queryRope,
     const aclTensor *key,
@@ -152,6 +152,8 @@ aclnnStatus aclnnFlashAttentionScoreV4GetWorkspaceSize(
     const aclTensor *paddingMaskOptional,
     const aclTensor *attenMaskOptional,
     const aclIntArray *prefixOptional,
+    const aclIntArray *actualSeqQLenOptional,
+    const aclIntArray *actualSeqKvLenOptional,
     const aclIntArray *qStartIdxOptional,
     const aclIntArray *kvStartIdxOptional,
     double scaleValue,
@@ -171,9 +173,9 @@ aclnnStatus aclnnFlashAttentionScoreV4GetWorkspaceSize(
     aclOpExecutor **executor);
 
 /**
- * @brief aclnnFlashAttentionScoreV4的第二段接口，用于执行计算。
+ * @brief aclnnFlashAttentionVarLenScoreV3的第二段接口，用于执行计算。
 */
-aclnnStatus aclnnFlashAttentionScoreV4(
+aclnnStatus aclnnFlashAttentionVarLenScoreV3(
     void *workspace,
     uint64_t workspaceSize,
     aclOpExecutor *executor,

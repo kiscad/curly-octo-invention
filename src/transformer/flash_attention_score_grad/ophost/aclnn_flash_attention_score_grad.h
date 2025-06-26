@@ -101,29 +101,31 @@ aclnnStatus aclnnFlashAttentionUnpaddingScoreGradV2GetWorkspaceSize(
 */
 aclnnStatus aclnnFlashAttentionUnpaddingScoreGradV2(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor,
                                                     const aclrtStream stream);
-
+  
  /**
-  * @brief aclnnFlashAttentionScoreGradV4的第一段接口，根据具体的计算流程，计算workspace大小。
+  * @brief aclnnFlashAttentionUnpaddingScoreGradV3的第一段接口，根据具体的计算流程，计算workspace大小。
   * @domain aclnn_ops_train
  */
- aclnnStatus aclnnFlashAttentionScoreGradV4GetWorkspaceSize(
-     const aclTensor *query, const aclTensor *queryRope, const aclTensor *keyIn, const aclTensor *keyInRope,
+ aclnnStatus aclnnFlashAttentionUnpaddingScoreGradV3GetWorkspaceSize(
+     const aclTensor *query, const aclTensor *queryRope, const aclTensor *keyIn, const aclTensor *keyInRope, 
      const aclTensor *value, const aclTensor *dy,
      const aclTensor *pseShiftOptional, const aclTensor *dropMaskOptional, const aclTensor *paddingMaskOptional,
      const aclTensor *attenMaskOptional, const aclTensor *softmaxMaxOptional, const aclTensor *softmaxSumOptional,
      const aclTensor *softmaxInOptional, const aclTensor *attentionInOptional, const aclIntArray *prefixOptional,
+     const aclIntArray *actualSeqQLenOptional, const aclIntArray *actualSeqKvLenOptional,
      const aclIntArray *qStartIdxOptional, const aclIntArray *kvStartIdxOptional, double scaleValue,
-     double keepProb, int64_t preTokens, int64_t nextTokens,
-     int64_t headNum, char *inputLayout, int64_t innerPrecise, int64_t sparseMode,
-     int64_t pseType, const aclTensor *dqOut, const aclTensor *dqRopeOut, const aclTensor *dkOut, 
-     const aclTensor *dkRopeOut, const aclTensor *dvOut,
-     const aclTensor *dpseOut, uint64_t *workspaceSize, aclOpExecutor **executor);
+     double keepProb, int64_t preTokens, int64_t nextTokens, int64_t headNum,
+     char *inputLayout, int64_t innerPrecise, int64_t sparseMode, int64_t pseType,
+     const aclTensor *dqOut, const aclTensor *dqRopeOut, const aclTensor *dkOut, const aclTensor *dkRopeOut, 
+     const aclTensor *dvOut, const aclTensor *dpseOut,
+     uint64_t *workspaceSize, aclOpExecutor **executor);
  
  /**
-  * @brief aclnnFlashAttentionScoreGradV4的第二段接口，用于执行计算。
+  * @brief aclnnFlashAttentionUnpaddingScoreGradV3的第二段接口，用于执行计算。
  */
- aclnnStatus aclnnFlashAttentionScoreGradV4(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor,
-                                            const aclrtStream stream);
+ aclnnStatus aclnnFlashAttentionUnpaddingScoreGradV3(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor,
+                                                     const aclrtStream stream);
+                                                     
  
  /**
   * @brief aclnnFlashAttentionUnpaddingScoreGradV4的第一段接口，根据具体的计算流程，计算workspace大小。
