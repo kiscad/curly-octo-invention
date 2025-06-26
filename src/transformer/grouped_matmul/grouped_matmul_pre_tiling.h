@@ -53,6 +53,18 @@ private:
     int64_t isPreTiling;
 };
 
+__aicore__ inline void GMMPreTilingProcess::GetTokensPerGroup() {
+    if(groupListType == 0) {
+        totalTokenNum = static_cast<int32_t>(groupListGm.GetValue(groupNum - 1));
+    } else {
+        for(int i = 0; i < groupNum; i++) {
+            totalTokenNum += static_cast<int32_t>(groupListGm.GetValue(i));
+        }
+    }
+    tokenPerGroup = totalTokenNum / groupNum;
+    return;
+}
+
 __aicore__ inline void GMMPreTilingProcess::Init(GM_ADDR groupList, GMMBaseParams& tilingData, TCubeTiling& mmTilingData , TPipe *pipe) {
 #if ORIG_DTYPE_X != DT_INT8 || ORIG_DTYPE_WEIGHT != DT_INT8         
     return;                                
@@ -97,7 +109,11 @@ __aicore__ inline void GMMPreTilingProcess::Process(GMMBaseParams& tilingData, T
     int32_t taskNum = mDim * nDim * groupNum;
     int32_t taskNumPerCore = Ceil(taskNum, coreNum);
     int32_t newBaseM = AlignUp(Ceil(tokenPerGroup, mDim), BASE_M_ALIGN_UP);
-    mmTilingData.baseM = newBaseM < baseM ? newBaseM : baseM;
+    if(newBaseM < BASE_M_ALIGN_UP) {
+        return;
+    } else {
+        mmTilingData.baseM = newBaseM < baseM ? newBaseM : baseM;
+    }
 
     // modify singleN
     if(taskNumPerCore >= 2 && n > baseN) { // 2 : taskNum < coreNum, singleN remains unchanged.
@@ -129,18 +145,6 @@ __aicore__ inline void GMMPreTilingProcess::Process(GMMBaseParams& tilingData, T
         return;
     }
 #endif
-}
-
-__aicore__ inline void GMMPreTilingProcess::GetTokensPerGroup() {
-    if(groupListType == 0) {
-        totalTokenNum = static_cast<int32_t>(groupListGm.GetValue(groupNum - 1));
-    } else {
-        for(int i = 0; i < groupNum; i++) {
-            totalTokenNum += static_cast<int32_t>(groupListGm.GetValue(i));
-        }
-    }
-    tokenPerGroup = totalTokenNum / groupNum;
-    return;
 }
 
 __aicore__ inline void GMMPreTilingProcess::FullLoadA(const int32_t curBaseM, TCubeTiling &mmTilingData) {
