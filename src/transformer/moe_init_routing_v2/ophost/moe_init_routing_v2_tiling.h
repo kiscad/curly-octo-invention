@@ -128,7 +128,7 @@ protected:
 
 protected:
     ge::graphStatus CheckTokenCount(int64_t num, const char *tag);
-    virtual ge::graphStatus CheckOutShape();
+    virtual ge::graphStatus CheckOutShape(bool isRegbase);
     virtual void Tiling4GatherOutCompute();
     void Tiling4SrcToDstCompute();
     virtual void Tiling4SrcToDstCapacityCompute();

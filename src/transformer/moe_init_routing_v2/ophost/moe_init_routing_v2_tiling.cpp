@@ -90,7 +90,7 @@ void MoeInitRoutingV2TilingBase::Reset()
 ge::graphStatus MoeInitRoutingV2TilingBase::GetPlatformInfo()
 {
     auto platformInfo = context_->GetPlatformInfo();
-    OPS_CHECK(platformInfo == nullptr, OPS_REPORT_VECTOR_INNER_ERR(opName, "fail to get platform info"),
+    OPS_CHECK(platformInfo == nullptr, OPS_REPORT_VECTOR_INNER_ERR(opName, "fail to get platform info."),
               return ge::GRAPH_FAILED);
     auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfo);
     aivNum = ascendcPlatform.GetCoreNumAiv();
@@ -126,10 +126,9 @@ ge::graphStatus MoeInitRoutingV2TilingBase::CheckTokenCount(int64_t num, const c
     return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus MoeInitRoutingV2TilingBase::CheckOutShape()
+ge::graphStatus MoeInitRoutingV2TilingBase::CheckOutShape(bool isRegbase)
 {
-    // 获取输出shape
-    auto expandedXShapePtr = context_->GetOutputShape(OUTOUT_EXPANDED_X);
+    auto expandedXShapePtr = context_->GetOutputShape(OUTOUT_EXPANDED_X);    // 获取输出shape
     OPS_ERR_IF(expandedXShapePtr == nullptr, OPS_LOG_E(context_, "expandedX is nullptr!"), return ge::GRAPH_FAILED);
 
     const gert::Shape expandedXShape = expandedXShapePtr->GetStorageShape();
@@ -151,9 +150,15 @@ ge::graphStatus MoeInitRoutingV2TilingBase::CheckOutShape()
     } else {
         CHECK_FAIL(context_, expandedXDimNum != DIM_TWO, "The dim number of expandedX should be 2.");
         int64_t firstDim = moeInitRoutingTilingData.get_n() * moeInitRoutingTilingData.get_k();
-        firstDim = activateNum == 0 ? firstDim : std::min(firstDim, activateNum);
-        CHECK_FAIL(context_, expandedXShape.GetDim(0) != firstDim, "The first dim of expandedX should be %ld.",
-                   firstDim);
+        if (!isRegbase) {
+            activateNum = activateNum == 0 ? firstDim : std::min(firstDim, activateNum);
+        } else {
+            activateNum = (activateNum <= 0) ? activateNum + totalLength : activateNum;
+            activateNum = std::min(activateNum, firstDim);
+            activateNum = std::max(activateNum, static_cast<int64_t>(0));
+        }
+        CHECK_FAIL(context_, expandedXShape.GetDim(0) != activateNum, "The first dim of expandedX should be %ld.",
+                   activateNum);
         CHECK_FAIL(context_, expandedXShape.GetDim(1) != moeInitRoutingTilingData.get_cols(),
                    "The second dim of expandedX should be %ld.", moeInitRoutingTilingData.get_cols());
     }
@@ -227,7 +232,6 @@ ge::graphStatus MoeInitRoutingV2TilingBase::GetShapeAttrsInfo()
     CHECK_FAIL(context_, xShape.GetDim(0) < 0, "The first dim of x cannot be less than 0.");
     CHECK_FAIL(context_, xShape.GetDim(1) < 0, "The second dim of x cannot be less than 0.");
     CHECK_FAIL(context_, expertIdxShape.GetDim(0) < 0, "The first dim of expertIdx cannot be less than 0.");
-    CHECK_FAIL(context_, activateNum < 0, "The activeNum cannot be less than 0.");
     CHECK_FAIL(context_, expertCapacity < 0, "The expertCapacity cannot be less than 0.");
     CHECK_FAIL(context_, expertNum < 0, "The expertNum cannot be less than 0.");
     CHECK_FAIL(context_, dropPadMode < 0 || dropPadMode > 1, "The dropPadMode should be 0 or 1.");
@@ -251,7 +255,8 @@ ge::graphStatus MoeInitRoutingV2TilingBase::GetShapeAttrsInfo()
     OPS_CHECK(platformInfo == nullptr, OPS_REPORT_VECTOR_INNER_ERR(opName, "fail to get platform info"),
               return ge::GRAPH_FAILED);
     auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfo);
-    if (ascendcPlatform.GetSocVersion() == platform_ascendc::SocVersion::ASCEND910_95) {
+    bool isRegbase = ascendcPlatform.GetSocVersion() == platform_ascendc::SocVersion::ASCEND910_95;
+    if (isRegbase) {
         CHECK_FAIL(context_, expertIdxDimNum != DIM_ONE && expertIdxDimNum != DIM_TWO,
                    "The dim number of expertIdx should be 1 or 2.");
         if (expertIdxDimNum == DIM_TWO) {
@@ -259,6 +264,7 @@ ge::graphStatus MoeInitRoutingV2TilingBase::GetShapeAttrsInfo()
         }
         moeInitRoutingTilingData.set_k(expertIdxDimNum == DIM_TWO ? expertIdxShape.GetDim(1) : 1);
     } else {
+        CHECK_FAIL(context_, activateNum < 0, "The activeNum cannot be less than 0.");
         CHECK_FAIL(context_, expertIdxDimNum != DIM_TWO, "The dim number of expertIdx should be 2.");
         CHECK_FAIL(context_, expertIdxShape.GetDim(1) < 0, "The second dim of expertIdx cannot be less than 0.");
         moeInitRoutingTilingData.set_k(expertIdxShape.GetDim(1));
@@ -272,7 +278,7 @@ ge::graphStatus MoeInitRoutingV2TilingBase::GetShapeAttrsInfo()
     moeInitRoutingTilingData.set_expertTokensBeforeCapacityFlag(expertTokensBeforeCapacityFlag);
     totalLength = moeInitRoutingTilingData.get_n() * moeInitRoutingTilingData.get_k();
 
-    auto ret = CheckOutShape();
+    auto ret = CheckOutShape(isRegbase);
     inuptXDtypeSize_ = static_cast<int64_t>(ge::GetSizeByDataType(context_->GetInputDesc(0)->GetDataType()));
     return ret;
 }
@@ -487,7 +493,7 @@ void MoeInitRoutingV2TilingBase::Tiling4VBSMultiCoreCompute(MoeV2VBSComputeTilin
                                                      tilingData->get_lastCorePerLoopElements());
         perCoreElements -= SORT32_ALIGN_ELEMENT;
     } while (tilingData->get_lastCoreLastLoopElements() <= 0 && perCoreElements > 0);
-    OPS_CHECK(tilingData->get_lastCoreLastLoopElements() <= 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "vbs tiling failed"),
+    OPS_CHECK(tilingData->get_lastCoreLastLoopElements() <= 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "vbs tiling failed."),
               ;);
 }
 
@@ -620,8 +626,8 @@ void MoeInitRoutingV2TilingBase::Tiling4GatherOutCompute()
 {
     auto tilingData = &moeInitRoutingTilingData.gatherOutComputeParamsOp;
     tilingData->set_activateRows(totalLength);
-    if (dropPadMode == 0 && activateNum > 0) {
-        tilingData->set_activateRows(std::min(activateNum, totalLength));
+    if (dropPadMode == 0) {
+        tilingData->set_activateRows(activateNum);
     }
     int64_t perCoreRows = CeilDiv(totalLength, aivNum);
     if (perCoreRows <= 0 || moeInitRoutingTilingData.get_cols() <= 0) {
