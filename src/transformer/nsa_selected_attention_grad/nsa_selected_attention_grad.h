@@ -105,6 +105,7 @@ protected:
                                         const bool is_sync);
     __aicore__ inline void VectorProcess(int64_t mm12Addr, int64_t mm345Addr);
     __aicore__ inline void CalRowsumAndSftCopyIn();
+    __aicore__ inline void CalAttenMsk(const int32_t processM);
     __aicore__ inline void CalSoftmax(const int32_t loopIdx, const int32_t processM, const int64_t mm12Addr,
                                       const int64_t mm345Addr);
     __aicore__ inline void CalSoftmaxGrad(const int32_t loopIdx, const int32_t processM, const int64_t mm12Addr,
@@ -164,6 +165,7 @@ protected:
     constexpr static const int32_t BLOCK_FP32 = BLOCK / sizeof(float);
     constexpr static const int32_t BLOCK_INT32 = BLOCK / sizeof(int32_t);
     constexpr static const int32_t MSK_LEN = 64;
+    constexpr static const float ATTEN_MASK_SCALE = static_cast<float>(0xFF7FFFFF);
     // core
     int64_t usedCoreNum;
     int64_t formerCoreNum;
@@ -218,10 +220,17 @@ protected:
     int64_t secondLastS1Index{0};
     int64_t secondLastN2Index{0};
     uint64_t currentLoop{0};
+    /*
+     * 计算attenmask时attenmask开始计算的下标
+     */
     int32_t attenMskStartIdx{0};
-    int32_t attenMskLen{0};
+    /*
+     * 计算attenmask时对应blockSize需要保留的长度。
+     * 例如：对于blockSize=64的块，需要保留0-9块，则attenMskRsvLen=10；
+     */
+    int32_t attenMskRsvLen{0};
     int32_t lastAttenMskStartIdx{0};
-    int32_t lastAttenMskLen{0};
+    int32_t lastAttenMskRsvLen{0};
     // 地址相关
     int64_t s1QGmAddr{0};
     int64_t s1AGGmAddr{0};
@@ -661,6 +670,44 @@ template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::Cal
                                    tilingData->softmaxGradTilingData);
 }
 
+template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::CalAttenMsk(const int32_t processM)
+{
+    if (lastAttenMskStartIdx == -1) {
+        return;
+    }
+    LocalTensor<float> tmpTensor;
+    uint64_t mask[1];
+
+    for (int32_t i = 0; i < processM; i++) {
+        int32_t pOffset = i * params.sftBaseN;
+        int32_t mskLoop = (params.sftBaseN + MSK_LEN - 1) / MSK_LEN;
+        int32_t selectIdx = (lastAttenMskStartIdx - 1) / selectedBlockSize;
+        /*
+         * 1.处理对角线上的块。目前仅能处理blockSize=64。
+         * 2.repeatime=1，一次能处理64个FP32数据。
+         * 3.当lastAttenMskRsvLen=0时，mask[0]=UINT64_MAX，表示所有数据需要被掩掉。
+         * 4.当lastAttenMskRsvLen=64时，表示不存在对角线的块。
+         */
+        if (lastAttenMskRsvLen != MSK_LEN) {
+            tmpTensor = pTensor[selectIdx * selectedBlockSize + pOffset];
+            mask[0] = UINT64_MAX - ((1ULL << lastAttenMskRsvLen) - 1);
+            Duplicate(tmpTensor, ATTEN_MASK_SCALE, mask, 1, 0, 0);
+        }
+
+        /*
+         * 1.matmul一次计算selectedS2
+         * 2.如果需要掩掉的块不仅仅在对角线上，则后面所有的块都需要被掩掉
+         */
+        if (lastS1Index + 1 < selectedS2) {
+            uint32_t mskLen = (selectedBlockCount - (selectIdx + 1)) * selectedBlockSize;
+            if (mskLen != 0) {
+                tmpTensor = pTensor[(selectIdx + 1) * selectedBlockSize + pOffset];
+                Duplicate(tmpTensor, ATTEN_MASK_SCALE, (selectedBlockCount - (selectIdx + 1)) * selectedBlockSize);
+            }
+        }
+    }
+}
+
 template <typename FAGT>
 __aicore__ inline void SelectedAttentionGrad<FAGT>::CalSoftmax(const int32_t loopIdx, const int32_t processM,
                                                                const int64_t mm12Addr, const int64_t mm345Addr)
@@ -674,37 +721,14 @@ __aicore__ inline void SelectedAttentionGrad<FAGT>::CalSoftmax(const int32_t loo
                 {false, 0, 0, 0});
     set_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
     wait_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
+
     Muls(pTensor, pTensor, scaleValue, dataSize);
     pipe_barrier(PIPE_V);
 
     if constexpr (ATTEN_ENABLE) {
-        if (lastAttenMskStartIdx != -1) {
-            uint32_t tmp = 0xFF7FFFFF;
-            float scalar = *((float *)&tmp);
-            LocalTensor<float> tmpTensor;
-            uint64_t mask[1];
-
-            for (int32_t i = 0; i < processM; i++) {
-                int32_t pOffset = i * params.sftBaseN;
-                int32_t mskLoop = (params.sftBaseN + MSK_LEN - 1) / MSK_LEN;
-                int32_t selectIdx = (lastAttenMskStartIdx - 1) / selectedBlockSize;
-
-                if (lastAttenMskLen != MSK_LEN) {
-                    tmpTensor = pTensor[selectIdx * selectedBlockSize + pOffset];
-                    mask[0] = UINT64_MAX - ((1ULL << lastAttenMskLen) - 1);
-                    Duplicate(tmpTensor, scalar, mask, 1, 0, 0);
-                }
-                // 一次计算selectedS2，后续所有进行mask
-                if (lastS1Index + 1 < selectedS2) {
-                    tmpTensor = pTensor[(selectIdx + 1) * selectedBlockSize + pOffset];
-                    Duplicate(tmpTensor, scalar, (selectedBlockCount - (selectIdx + 1)) * selectedBlockSize);
-                }
-            }
-
-            pipe_barrier(PIPE_V);
-        }
+        CalAttenMsk(processM);
+        pipe_barrier(PIPE_V);
     }
-
 
     SimpleSoftMax<float, true, false>(pTensor, tmpSumTensor, tmpMaxTensor, pTensor, helpTensor,
                                       tilingData->softmaxTilingData);
@@ -841,11 +865,11 @@ __aicore__ inline void SelectedAttentionGrad<FAGT>::Gather(GlobalTensor<T1> &inG
     uint64_t inGmOffset;
 
     if constexpr (ATTEN_ENABLE) {
+        attenMskStartIdx = -1;
         if (s1Index + 1 < selectedS2) {
             totalProcessLen = s1Index + 1;
             loop = (totalProcessLen + selectedBlockSize - 1) / selectedBlockSize;
             tailLen = totalProcessLen % processLen;
-            attenMskStartIdx = -1;
         }
     }
 
@@ -859,8 +883,8 @@ __aicore__ inline void SelectedAttentionGrad<FAGT>::Gather(GlobalTensor<T1> &inG
         if constexpr (ATTEN_ENABLE) {
             // 处于对角线上的block
             if (topkIdx * selectedBlockSize <= s1Index && (topkIdx + 1) * selectedBlockSize > s1Index) {
-                attenMskLen = s1Index + 1 - (topkIdx * selectedBlockSize);
-                attenMskStartIdx = i * selectedBlockSize + attenMskLen;
+                attenMskRsvLen = s1Index + 1 - (topkIdx * selectedBlockSize);
+                attenMskStartIdx = i * selectedBlockSize + attenMskRsvLen;
             }
 
             if (s1Index + 1 < selectedS2) {
@@ -968,7 +992,7 @@ template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::CVP
     lastS2Offset = currentS2Offset;
     lastS1Index = s1Index;
     lastN2Index = n2Index;
-    lastAttenMskLen = attenMskLen;
+    lastAttenMskRsvLen = attenMskRsvLen;
     lastAttenMskStartIdx = attenMskStartIdx;
 
     // 当前核的最后一次

@@ -36,9 +36,9 @@ bool NsaSelectedAttentionGradTiling::IsCapable()
 
 uint64_t NsaSelectedAttentionGradTiling::GetTilingKey() const
 {
-    uint64_t tilingKey = tmpData.queryType == ge::DT_BF16 ? 0 : 1;
+    uint64_t tilingKey = 0;
     if (tmpData.attenEnable) {
-        tilingKey += 2;
+        tilingKey += 1;
     }
     OPS_LOG_I(context_,
               "NsaSelectedAttentionGrad DoTiling success, tilingkey is"
@@ -473,9 +473,9 @@ ge::graphStatus NsaSelectedAttentionGradTiling::PostTiling()
                return ge::GRAPH_FAILED);
     OPS_ERR_IF((tilingData.GetDataSize() > context_->GetRawTilingData()->GetCapacity()) &&
                    (context_->GetDeterministic() != 1),
-               OPS_LOG_W(context_, "The size of TilingDataSize[%zu] is larger than the size of MaxDataCapacity[%zu].",
+               OPS_LOG_E(context_, "The size of TilingDataSize[%zu] is larger than the size of MaxDataCapacity[%zu].",
                          tilingData.GetDataSize(), context_->GetRawTilingData()->GetCapacity()),
-               return ge::GRAPH_PARAM_INVALID);
+               return ge::GRAPH_FAILED);
 
     tilingData.SaveToBuffer(context_->GetRawTilingData()->GetData(), context_->GetRawTilingData()->GetCapacity());
     context_->GetRawTilingData()->SetDataSize(tilingData.GetDataSize());
@@ -499,25 +499,25 @@ ge::graphStatus NsaSelectedAttentionGradTiling::GetLayoutInfo()
 ge::graphStatus NsaSelectedAttentionGradTiling::SetBaseInfo(const gert::Shape &queryShape, const gert::Shape &keyShape,
                                                             const gert::Shape &valueShape, int64_t dimN1)
 {
-    OPS_ERR_IF(dimN1 == 0, OPS_LOG_W(context_, "headNum is 0."), return ge::GRAPH_PARAM_INVALID);
+    OPS_ERR_IF(dimN1 == 0, OPS_LOG_W(context_, "headNum is 0."), return ge::GRAPH_FAILED);
 
     uint32_t dimSize = queryShape.GetDimNum();
     const char *inputLayout = context_->GetAttrs()->GetAttrPointer<char>(INPUT_LAYOUT);
     OPS_ERR_IF(static_cast<size_t>(dimSize) != strlen(inputLayout),
-               OPS_LOG_W(context_, "layout dims is not inputLayout's length."), return ge::GRAPH_PARAM_INVALID);
+               OPS_LOG_W(context_, "layout dims is not inputLayout's length."), return ge::GRAPH_FAILED);
 
     if (tilingData.opInfo.get_layout() == static_cast<uint32_t>(InputLayout::TND)) {
         auto actualSeqQlenTensor = context_->GetOptionalInputTensor(ACTUAL_SEQ_Q_LEN);
         auto actualSeqKvlenTensor = context_->GetOptionalInputTensor(ACTUAL_SEQ_KV_LEN);
         OPS_ERR_IF((actualSeqQlenTensor == nullptr || actualSeqKvlenTensor == nullptr),
                    OPS_LOG_W(context_, "actualSeqQlenTensor or actualSeqKvlenTensor is nullptr."),
-                   return ge::GRAPH_PARAM_INVALID);
+                   return ge::GRAPH_FAILED);
 
         const size_t seqQShapeSize = static_cast<size_t>(actualSeqQlenTensor->GetShapeSize());
         const size_t kvSeqShapeSize = static_cast<size_t>(actualSeqKvlenTensor->GetShapeSize());
         OPS_ERR_IF((seqQShapeSize != kvSeqShapeSize),
                    OPS_LOG_W(context_, "actualSeqQlenTensor shapeSize is not equal actualSeqKvlenTensor."),
-                   return ge::GRAPH_PARAM_INVALID);
+                   return ge::GRAPH_FAILED);
 
         std::vector<int64_t> actualSeqQlen;
         std::vector<int64_t> actualSeqKvlen;
@@ -564,16 +564,15 @@ ge::graphStatus NsaSelectedAttentionGradTiling::SetBaseInfo(const gert::Shape &q
         int64_t dv = valueShape.GetDim(DIM_2);
         OPS_ERR_IF((dq != dk),
                    OPS_LOG_E(context_, "head_dim of Query[%ld] should be equal to head_dim of Key[%ld].", dq, dk),
-                   return ge::GRAPH_PARAM_INVALID);
+                   return ge::GRAPH_FAILED);
         OPS_ERR_IF((dq < dv),
                    OPS_LOG_E(context_, "head_dim of Query[%ld] can not less than head_dim of Value[%ld].", dq, dv),
-                   return ge::GRAPH_PARAM_INVALID);
+                   return ge::GRAPH_FAILED);
 
         // query [t1, n1, d]   k [t2, n2, d]  v [t2, n2, d2]   dy/attentionIn [t1, n1, d2]
-        OPS_ERR_IF(keyShape.GetDim(DIM_1) == 0, OPS_LOG_E(context_, "dim 1 of key is 0."),
-                   return ge::GRAPH_PARAM_INVALID);
+        OPS_ERR_IF(keyShape.GetDim(DIM_1) == 0, OPS_LOG_E(context_, "dim 1 of key is 0."), return ge::GRAPH_FAILED);
         tilingData.opInfo.set_G(queryShape.GetDim(DIM_1) / keyShape.GetDim(DIM_1));
-        OPS_ERR_IF(tilingData.opInfo.get_G() == 0, OPS_LOG_E(context_, "g is 0"), return ge::GRAPH_PARAM_INVALID);
+        OPS_ERR_IF(tilingData.opInfo.get_G() == 0, OPS_LOG_E(context_, "g is 0"), return ge::GRAPH_FAILED);
         tilingData.opInfo.set_N2(keyShape.GetDim(DIM_1));
         tilingData.opInfo.set_S1(*std::max_element(tmpData.actualSeqQlen.begin(), tmpData.actualSeqQlen.end()));
         tilingData.opInfo.set_S2(*std::max_element(tmpData.actualSeqKvlen.begin(), tmpData.actualSeqKvlen.end()));
