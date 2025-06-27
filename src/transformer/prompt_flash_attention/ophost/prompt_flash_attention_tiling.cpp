@@ -5118,6 +5118,12 @@ ge::graphStatus PromptFlashAttentionTiling::CheckShape(ContextParamsForPFATiling
                 OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "when D != 512 only support layout BSH, "
                 "BSND, BNSD, BNSD_BSND, TND, NTD_TND."),
                 return ge::GRAPH_FAILED);
+    
+    OPS_ERR_IF((inputLayout != InputLayout::NTD_TND) && (inputLayout != InputLayout::TND) &&
+        (contextKeyParams.queryRope != nullptr || contextKeyParams.keyRope != nullptr),
+            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, 
+                "Only layout TND, NTD_TND support queryRope and keyRope!"),
+        return ge::GRAPH_FAILED);
 
     OPS_ERR_IF(((contextKeyParams.fromFused == 0) && (inputLayout == InputLayout::NTD_TND)),
                 OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "NTD_TND layout is only supported in FIA, not in PFA."),

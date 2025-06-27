@@ -171,6 +171,9 @@ static aclnnStatus AnalysisAxis(const aclTensor *query, const aclTensor *key, co
     if (strlen(inputLayout) != 0) {
         shapeInfo.inputLayout = InputLayout::NONE;
         shapeInfo.l0InputLayoutStr = "NONE";
+    } else {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "inputLayout should not be null!");
+        return ACLNN_ERR_PARAM_INVALID;
     }
 
     // query: (B*S1, N1*D)
@@ -294,6 +297,11 @@ static aclnnStatus AnalysisAxis(const aclTensor *query, const aclTensor *key, co
             shapeInfo.inputLayout = InputLayout::BNSD;
             shapeInfo.l0InputLayoutStr = "BNSD";
         }
+    }
+
+    if (shapeInfo.inputLayout == InputLayout::NONE) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "PFA inputLayout only supports BSH, BNSD, BSND, BNSD_BSND, TND, current layout: %s", inputLayout);
+        return ACLNN_ERR_PARAM_INVALID;
     }
 
     if (shapeInfo.axes.d > 512 || shapeInfo.axes.dV > 512) { // 512: D is limited at 512
