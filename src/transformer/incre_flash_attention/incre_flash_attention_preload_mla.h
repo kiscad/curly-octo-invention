@@ -2557,9 +2557,9 @@ IncreFlashAttentionAttenPreloadMla<IFAT>::DealBmm1ResBaseBlock(const ExtraInfoMl
 
         // 先cast 到 half
         LocalTensor<half> tmpf16Ub = mmResUb.template ReinterpretCast<half>();
-        Cast(tmpf16Ub, mmResUb, AscendC::RoundMode::CAST_ROUND, computeSize);
+        Cast(tmpf16Ub, mmResUb, AscendC::RoundMode::CAST_RINT, computeSize);
         pipe_barrier(PIPE_V);
-        Cast(tmpMMResCastTensor, tmpf16Ub, AscendC::RoundMode::CAST_ROUND, computeSize);
+        Cast(tmpMMResCastTensor, tmpf16Ub, AscendC::RoundMode::CAST_RINT, computeSize);
     } else {
         Cast(tmpMMResCastTensor, mmResUb, AscendC::RoundMode::CAST_ROUND, computeSize);
     }
@@ -2821,10 +2821,7 @@ IncreFlashAttentionAttenPreloadMla<IFAT>::DealQuantBmm2ResBaseBlock(const ExtraI
     // same buffer fp32 to fp16
     Cast(maxPFp16, maxPFp32, RoundMode::CAST_RINT, dealRowCount * BLOCK_ELEMENT_NUM * static_cast<uint32_t>(sizeof(T) / sizeof(MM2_OUT_T))); // fp32 to fp16
     pipe_barrier(PIPE_V);
-    LocalTensor<MM2_OUT_T> dequantScale2Ub = tmpBuff2.Get<MM2_OUT_T>();
-    Muls(dequantScale2Ub, maxPFp16, static_cast<half>(deqScale2Val * scaleP2), dealRowCount * BLOCK_ELEMENT_NUM * static_cast<uint32_t>(sizeof(T) / sizeof(MM2_OUT_T))); // dequantScale2 / quant_scale_p = dequantScale2 / INT_MAX * max(p)
-    pipe_barrier(PIPE_V);
-    RowMuls(bmm2ResUb, tmpBmm2ResUb, dequantScale2Ub, dealRowCount, columnCount, actualColumnCount); // max(p)
+    RowMuls(bmm2ResUb, tmpBmm2ResUb, maxPFp16, dealRowCount, columnCount, actualColumnCount); // max(p)
     inputQue1.FreeTensor(tmpBmm2ResUb);
     pipe_barrier(PIPE_V);
 
@@ -2875,6 +2872,8 @@ IncreFlashAttentionAttenPreloadMla<IFAT>::DealQuantBmm2ResBaseBlock(const ExtraI
 #else
         RowDivs(bmm2ResUb1, bmm2ResUb1, softmaxSumUb[idx * BUFFER_SIZE_BYTE_2K / sizeof(T) + baseOffset], dealRowCount, columnCount, actualColumnCount);
 #endif
+        pipe_barrier(PIPE_V);
+        Muls(bmm2ResUb1, bmm2ResUb1, deqScale2Val * scaleP2, dealRowCount * columnCount);
         pipe_barrier(PIPE_V);
         Bmm2ResCopyOut(info, bmm2ResUb1, startRow, dealRowCount, columnCount, actualColumnCount);
     } else {
@@ -2971,10 +2970,7 @@ IncreFlashAttentionAttenPreloadMla<IFAT>::DealBmm2ResBaseBlock(const ExtraInfoMl
             uint32_t baseOffset = startRow * BLOCK_ELEMENT_NUM;
             uint32_t idx = info.loop % (PRE_LOAD_NUM_MLA);
             LocalTensor<T> maxP = pMaxUb[idx * QMAX_UB_SIZE / sizeof(T) + baseOffset];
-            LocalTensor<T> dequantScale2Ub = tmpBuff2.Get<T>();
-            Muls(dequantScale2Ub, maxP, deqScale2Val * scaleP2, dealRowCount * BLOCK_ELEMENT_NUM); // dequantScale2 / quant_scale_p = dequantScale2 / INT_MAX * max(p)
-            pipe_barrier(PIPE_V);
-            RowMuls(bmm2ResUb, bmm2ResUb, dequantScale2Ub, dealRowCount, columnCount, actualColumnCount); // max(p)
+            RowMuls(bmm2ResUb, bmm2ResUb, maxP, dealRowCount, columnCount, actualColumnCount); // max(p)
             pipe_barrier(PIPE_V);
         } else {
             DataCopy(bmm2ResUb, tmpBmm2ResUb, vec2ComputeSize);
@@ -3025,7 +3021,8 @@ IncreFlashAttentionAttenPreloadMla<IFAT>::DealBmm2ResBaseBlock(const ExtraInfoMl
 #else
             RowDivs(bmm2ResUb, bmm2ResUb, softmaxSumUb[idx * BUFFER_SIZE_BYTE_2K / sizeof(T) + baseOffset], dealRowCount, columnCount, actualColumnCount);
 #endif
-
+            pipe_barrier(PIPE_V);
+            Muls(bmm2ResUb, bmm2ResUb, deqScale2Val * scaleP2, dealRowCount * columnCount);
             pipe_barrier(PIPE_V);
             Bmm2ResCopyOut(info, bmm2ResUb, startRow, dealRowCount, columnCount, actualColumnCount);
         } else {
