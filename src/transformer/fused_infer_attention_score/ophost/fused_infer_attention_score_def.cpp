@@ -478,6 +478,11 @@ public:
                        ge::DT_BF16,    ge::DT_FLOAT,   ge::DT_FLOAT16, ge::DT_BF16,   ge::DT_BF16,     ge::DT_BF16})
             .FormatList({ge::FORMAT_ND})
             .AutoContiguous();
+        this->Input("dequant_scale_query")
+            .ParamType(OPTIONAL)
+            .DataTypeList({ge::DT_FLOAT})
+            .FormatList({ge::FORMAT_ND})
+            .AutoContiguous();
         this->Output("attention_out")
             .ParamType(REQUIRED)
             .DataType({ge::DT_FLOAT16, ge::DT_FLOAT16, ge::DT_BF16,    ge::DT_INT8,    ge::DT_FLOAT16, ge::DT_FLOAT16,
@@ -512,6 +517,7 @@ public:
         this->Attr("softmax_lse_flag").AttrType(OPTIONAL).Bool(false);
         this->Attr("key_antiquant_mode").AttrType(OPTIONAL).Int(0);
         this->Attr("value_antiquant_mode").AttrType(OPTIONAL).Int(0);
+        this->Attr("query_quant_mode").AttrType(OPTIONAL).Int(0);
         OpAICoreConfig aicore_config;
         aicore_config.DynamicCompileStaticFlag(true)
             .DynamicFormatFlag(true)

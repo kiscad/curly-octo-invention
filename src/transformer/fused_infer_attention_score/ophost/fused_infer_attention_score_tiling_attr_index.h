@@ -34,6 +34,7 @@ constexpr uint32_t ANTIQUANT_MODE_INDEX = 9;
 constexpr uint32_t SOFTMAX_LSE_FLAG_INDEX = 10;
 constexpr uint32_t KEY_ANTIQUANT_MODE_INDEX = 11;
 constexpr uint32_t VALUE_ANTIQUANT_MODE_INDEX = 12;
+constexpr uint32_t QUERY_QUANT_MODE_INDEX = 13;
 } // namespace optiling
 
 #endif // FUSED_INFER_ATTENTION_SCORE_TILING_ATTR_INDEX_H

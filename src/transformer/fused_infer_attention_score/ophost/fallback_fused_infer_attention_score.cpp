@@ -47,6 +47,7 @@ static const size_t ACTUAL_SHARED_PREFIX_LEN_INDEX = 23;
 static const size_t QUERY_ROPE_INDEX = 24;
 static const size_t KEY_ROPE_INDEX = 25;
 static const size_t KEY_ROPE_ANTIQUANT_SCALE_INDEX = 26;
+static const size_t DEQUANT_SCALE_QUERY_INDEX = 27;
 
 static const size_t ATTR_N_INDEX = 0;
 static const size_t ATTR_SCALE_INDEX = 1;
@@ -61,6 +62,7 @@ static const size_t ATTR_ANTIQUANT_MODE_INDEX = 9;
 static const size_t ATTR_SOFTMAX_LSE_FLAG_INDEX = 10;
 static const size_t ATTR_KEY_ANTIQUANT_MODE_INDEX = 11;
 static const size_t ATTR_VALUE_ANTIQUANT_MODE_INDEX = 12;
+static const size_t ATTR_QUERY_QUANT_MODE_INDEX = 13;
 
 static const size_t ATTENTION_OUT_INDEX = 0;
 static const size_t SOFTMAX_LSE_INDEX = 1;
@@ -114,6 +116,7 @@ static graphStatus FusedInferHostExecuteFunc(OpExecuteContext *host_api_ctx)
     auto queryRopeGe = host_api_ctx->GetOptionalInputTensor(QUERY_ROPE_INDEX);
     auto keyRopeGe = host_api_ctx->GetOptionalInputTensor(KEY_ROPE_INDEX);
     auto keyRopeAntiquantScaleGe = host_api_ctx->GetOptionalInputTensor(KEY_ROPE_ANTIQUANT_SCALE_INDEX);
+    auto dequantScaleQueryGe = host_api_ctx->GetOptionalInputTensor(DEQUANT_SCALE_QUERY_INDEX);
 
     std::vector<int64_t> actSeqArray;
     if (actualSeqLengthsGe != nullptr) {
@@ -156,6 +159,7 @@ static graphStatus FusedInferHostExecuteFunc(OpExecuteContext *host_api_ctx)
     const bool *getSoftmaxLseFlag = attrs->GetAttrPointer<bool>(ATTR_SOFTMAX_LSE_FLAG_INDEX);
     const uint32_t *getKeyAntiquantMode = attrs->GetAttrPointer<uint32_t>(ATTR_KEY_ANTIQUANT_MODE_INDEX);
     const uint32_t *getValueAntiquantMode = attrs->GetAttrPointer<uint32_t>(ATTR_VALUE_ANTIQUANT_MODE_INDEX);
+    const uint32_t *getQueryQuantMode = attrs->GetAttrPointer<uint32_t>(ATTR_QUERY_QUANT_MODE_INDEX);
 
     int64_t numHeads = *getNumHeads;
     double dScaleValue = *scaleValue;
@@ -169,6 +173,7 @@ static graphStatus FusedInferHostExecuteFunc(OpExecuteContext *host_api_ctx)
     bool softmaxLseFlag = *getSoftmaxLseFlag;
     int64_t keyAntiquantMode = *getKeyAntiquantMode;
     int64_t valueAntiquantMode = *getValueAntiquantMode;
+    int64_t queryQuantMode = *getQueryQuantMode;
 
     if (innerPrecise < 0 || innerPrecise > 3) { // innerPrecise=2,3 corresponds to rows with invalid high precision and high performance
         OPS_LOG_E("aclnnfallback", "invalid innerPrecise(%ld). Only support 0~3 now.", innerPrecise);
@@ -189,13 +194,13 @@ static graphStatus FusedInferHostExecuteFunc(OpExecuteContext *host_api_ctx)
     }
 
     auto apiRet = EXEC_OPAPI_CMD(
-        aclnnFusedInferAttentionScoreV3, query, ge_tenserListKey, ge_tenserListValue, pseShiftGe, attenMaskGe,
+        aclnnFusedInferAttentionScoreV4, query, ge_tenserListKey, ge_tenserListValue, pseShiftGe, attenMaskGe,
         actSeqArray, actSeqArrayKv, deqScale1, quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScaleGe,
         antiquantOffsetGe, blocktableGe, queryPaddingGe, kvPaddingGe, keyAntiquantScaleGe, keyAntiquantOffsetGe,
         valueAntiquantScaleGe, valueAntiquantOffsetGe, keySharedPrefixGe, valueSharedPrefixGe, actSeqSharedPrefix,
-        queryRopeGe, keyRopeGe, keyRopeAntiquantScaleGe,
+        queryRopeGe, keyRopeGe, keyRopeAntiquantScaleGe, dequantScaleQueryGe,
         numHeads, dScaleValue, preTokens, nextTokens, layout, kvHeadNum, sparseMode, innerPrecise, blockSize,
-        antiquantMode, softmaxLseFlag, keyAntiquantMode, valueAntiquantMode, output, softmaxLse);
+        antiquantMode, softmaxLseFlag, keyAntiquantMode, valueAntiquantMode, queryQuantMode, output, softmaxLse);
 
     OPS_ERR_IF(apiRet != GRAPH_SUCCESS, OPS_LOG_E("aclnnfallback", "apiRet faild:%u", apiRet), return GRAPH_FAILED);
 

@@ -86,7 +86,7 @@ public:
                                      __gm__ uint8_t *antiquantScale, __gm__ uint8_t *antiquantOffset,
                                      __gm__ uint8_t *keyAntiquantScale, __gm__ uint8_t *keyAntiquantOffset,
                                      __gm__ uint8_t *valueAntiquantScale, __gm__ uint8_t *valueAntiquantOffset,
-                                     __gm__ uint8_t *keyRopeAntiquantScale,
+                                     __gm__ uint8_t *keyRopeAntiquantScale, __gm__ uint8_t *dequantScaleQuery,
                                      __gm__ uint8_t *workspace);
 
     __aicore__ inline void InitAntiquant(__gm__ uint8_t *antiquantScale, __gm__ uint8_t *antiquantOffset,
@@ -174,6 +174,7 @@ protected:
 
     // quant
     GlobalTensor<T> deqScale1Gm;
+    T deqScaleKey;
     T deqScale2Val;
 
     // workspace
@@ -986,15 +987,17 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::InitQuant(
     __gm__ uint8_t *deqScale1, __gm__ uint8_t *quantScale1, __gm__ uint8_t *deqScale2, __gm__ uint8_t *quantScale2,
     __gm__ uint8_t *quantOffset2, __gm__ uint8_t *antiquantScale, __gm__ uint8_t *antiquantOffset,
     __gm__ uint8_t *keyAntiquantScale, __gm__ uint8_t *keyAntiquantOffset, __gm__ uint8_t *valueAntiquantScale,
-    __gm__ uint8_t *valueAntiquantOffset, __gm__ uint8_t *keyRopeAntiquantScale, __gm__ uint8_t *workspace)
+    __gm__ uint8_t *valueAntiquantOffset, __gm__ uint8_t *keyRopeAntiquantScale, __gm__ uint8_t *dequantScaleQuery,
+    __gm__ uint8_t *workspace)
 {
     if constexpr (ANTIQUANT) {
         InitAntiquant(antiquantScale, antiquantOffset, keyAntiquantScale, keyAntiquantOffset, valueAntiquantScale,
             valueAntiquantOffset, keyRopeAntiquantScale);
     }
     if constexpr (QUANT) {
-        deqScale1Gm.SetGlobalBuffer((__gm__ T *)deqScale1);
-        deqScale2Val = *(__gm__ T *)deqScale2;
+        deqScale1Gm.SetGlobalBuffer((__gm__ T *)dequantScaleQuery);
+        deqScaleKey = *(__gm__ T *)keyAntiquantScale;
+        deqScale2Val = *(__gm__ T *)keyAntiquantScale;
     }
 }
 
@@ -3379,6 +3382,8 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadMla<IFAT>::ProcessVec1L(co
             }
             inputQue2.EnQue(tmpDequantScale1);
             inputQue2.DeQue<T>();
+            Muls(tmpDequantScale1, tmpDequantScale1, deqScaleKey, mSizeVector);
+            pipe_barrier(PIPE_V);
             Muls(tmpDequantScale1, tmpDequantScale1, static_cast<T>(tilingData->baseParams.scaleValue), mSizeVector); // 乘以1/sqrt(d)
             pipe_barrier(PIPE_V);
             Brcb(dequantScale1Ub, tmpDequantScale1, (mSizeVector + 7) / 8, {1, 8});

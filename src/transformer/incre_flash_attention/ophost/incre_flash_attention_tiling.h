@@ -234,6 +234,7 @@ struct IncreFlashAttentionContext {
     OptionalParaInfo queryRope;
     OptionalParaInfo keyRope;
     OptionalParaInfo keyRopeAntiquantScale;
+    OptionalParaInfo dequantScaleQuery;
 
     RequiredParaInfo attenOut;
     RequiredParaInfo lseOut;
@@ -250,6 +251,7 @@ struct IncreFlashAttentionContext {
     const int64_t *keyAntiquantMode;
     const int64_t *valueAntiquantMode;
     const uint32_t *sparseMode;
+    const int64_t *queryQuantMode;
 
     size_t *workSpaces;
     std::vector<gert::StorageShape *> kCache;
@@ -390,6 +392,7 @@ private:
     ge::graphStatus ProcessDequant1();
     ge::graphStatus ProcessDequant2();
     ge::graphStatus ProcessAntiQuant();
+    ge::graphStatus ProcessQuant();
     ge::graphStatus ProcessBlockTable();
     ge::graphStatus ProcessKVPaddingSize();
     ge::graphStatus ProcessSharedPrefix();
@@ -540,6 +543,9 @@ private:
 
     uint32_t CalcBalanceFDParamNums(const uint32_t actCoreNum);
     uint32_t CalcUnbalanceFDParamNums();
+
+    ge::graphStatus CheckQueryQuantParam4FullQuant(const gert::Shape dequantScaleQueryShape) const;
+    ge::graphStatus CheckKVQuantParam4FullQuant(const gert::Shape dequantScaleKVShape) const;
 
 private:
     bool passToOldTiling_ = false;

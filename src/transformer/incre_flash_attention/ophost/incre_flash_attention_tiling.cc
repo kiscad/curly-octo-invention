@@ -707,6 +707,7 @@ ge::graphStatus IFATiling::ProcessOptionalTensors()
         (ProcessQuant2() != ge::GRAPH_SUCCESS) ||
         (ProcessDequant1() != ge::GRAPH_SUCCESS) ||
         (ProcessDequant2() != ge::GRAPH_SUCCESS) ||
+        (ProcessQuant() != ge::GRAPH_SUCCESS) ||
         (ProcessAntiQuant() != ge::GRAPH_SUCCESS) ||
         (ProcessBlockTable() != ge::GRAPH_SUCCESS) ||
         (ProcessKVPaddingSize() != ge::GRAPH_SUCCESS) ||
@@ -840,55 +841,6 @@ ge::graphStatus IFATiling::ProcessQuant1()
     auto qtScale1 = context_->quantScale1.tensor;
     auto dqtScale2 = context_->deqScale2.tensor;
 
-    if (inputQType_ == ge::DT_INT8) {
-        OPS_ERR_IF(!ropeFlag_,
-                   OPS_LOG_E(context_->opName, "when input type is int8, query_rope and key rope should not be null"),
-                   return ge::GRAPH_FAILED);
-
-        OPS_ERR_IF(dqtScale1 == nullptr,
-                   OPS_LOG_E(context_->opName, "when input type is int8, dqtScale1 should not be  null"),
-                   return ge::GRAPH_FAILED);
-
-        // 全量化暂不支持quantScale1
-        OPS_ERR_IF(qtScale1 != nullptr,
-                   OPS_LOG_E(context_->opName, "when input type is int8, qtScale1 should be null"),
-                   return ge::GRAPH_FAILED);
-        
-        OPS_ERR_IF(dqtScale2 == nullptr,
-                   OPS_LOG_E(context_->opName, "when input type is int8, dqtScale2 should not be null"),
-                   return ge::GRAPH_FAILED);
-
-        auto queryShape = context_->query.shape->GetStorageShape();
-        auto deqScale1Shape = dqtScale1->GetStorageShape();
-        OPS_ERR_IF(queryShape.GetDimNum() != (deqScale1Shape.GetDimNum() + 1),
-            OPS_LOG_E(context_->opName,
-                "when the dtype of query is int8, the dim of dequantScale1 should be %d, but it is %d",
-                (int32_t)(queryShape.GetDimNum() - 1), (int32_t)deqScale1Shape.GetDimNum()),
-            return ge::GRAPH_FAILED);
-        for (uint32_t i = 0; i < deqScale1Shape.GetDimNum(); i++) {
-            OPS_ERR_IF(queryShape.GetDim(i) != deqScale1Shape.GetDim(i),
-                OPS_LOG_E(context_->opName,
-                    "the %urd dim of dequantScale1 is %d, the %urd dim of query is %d, "
-                    "they should be same when the dtype of query is int8.",
-                    i, (int32_t)deqScale1Shape.GetDim(i), i, (int32_t)queryShape.GetDim(i)),
-                return ge::GRAPH_FAILED);
-        }
-
-        auto deqScale2Shape = dqtScale2->GetStorageShape();
-        OPS_ERR_IF(deqScale2Shape.GetDimNum() != 1,
-            OPS_LOG_E(context_->opName,
-                "when the dtype of query is int8, the dim of dequantScale2 should be 1, but it is %d",
-                (int32_t)deqScale2Shape.GetDimNum()),
-            return ge::GRAPH_FAILED);
-        OPS_ERR_IF(deqScale2Shape.GetDim(0) != 1,
-            OPS_LOG_E(context_->opName,
-                "when the dtype of query is int8, the %drd dim of dequantScale2 should be 1, but it is %d",
-                0, (int32_t)deqScale2Shape.GetDim(0)),
-            return ge::GRAPH_FAILED);
-
-        quantFlag_ = true;
-    }
-
     if (inputQType_ != ge::DT_INT8) {
         OPS_ERR_IF(dqtScale1 != nullptr,
                    OPS_LOG_E(context_->opName, "when input type is not int8, dqtScale1 should be null"),
@@ -900,6 +852,103 @@ ge::graphStatus IFATiling::ProcessQuant1()
                    OPS_LOG_E(context_->opName, "when input type is not int8, dqtScale2 should be null"),
                    return ge::GRAPH_FAILED);
     }
+
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus IFATiling::CheckQueryQuantParam4FullQuant(const gert::Shape dequantScaleQueryShape) const
+{
+    auto queryShape = context_->query.shape->GetStorageShape();
+    OPS_ERR_IF(queryShape.GetDimNum() != (dequantScaleQueryShape.GetDimNum() + 1),
+        OPS_LOG_E(context_->opName,
+            "when the dtype of query is int8, the dim of dequantScaleQuery should be %d, but it is %d",
+            (int32_t)(queryShape.GetDimNum() - 1), (int32_t)dequantScaleQueryShape.GetDimNum()),
+        return ge::GRAPH_FAILED);
+    for (uint32_t i = 0; i < dequantScaleQueryShape.GetDimNum(); i++) {
+        OPS_ERR_IF(queryShape.GetDim(i) != dequantScaleQueryShape.GetDim(i),
+            OPS_LOG_E(context_->opName,
+                "the %urd dim of dequantScaleQuery is %d, the %urd dim of query is %d, "
+                "they should be same when the dtype of query is int8.",
+                i, (int32_t)dequantScaleQueryShape.GetDim(i), i, (int32_t)queryShape.GetDim(i)),
+            return ge::GRAPH_FAILED);
+    }
+
+    return ge::GRAPH_SUCCESS;
+}
+ge::graphStatus IFATiling::CheckKVQuantParam4FullQuant(const gert::Shape dequantScaleKVShape) const
+{
+    OPS_ERR_IF(dequantScaleKVShape.GetDimNum() != 1,
+        OPS_LOG_E(context_->opName,
+            "when the dtype of query is int8, the dim of dequantScaleKV should be 1, but it is %d",
+            (int32_t)dequantScaleKVShape.GetDimNum()),
+        return ge::GRAPH_FAILED);
+    OPS_ERR_IF(dequantScaleKVShape.GetDim(0) != 1,
+        OPS_LOG_E(context_->opName,
+            "when the dtype of query is int8, the %drd dim of dequantScaleKV should be 1, but it is %d",
+            0, (int32_t)dequantScaleKVShape.GetDim(0)),
+        return ge::GRAPH_FAILED);
+
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus IFATiling::ProcessQuant()
+{
+    if (inputQType_ != ge::DT_INT8) {
+        return ge::GRAPH_SUCCESS;
+    }
+
+    OPS_ERR_IF(!ropeFlag_,
+        OPS_LOG_E(context_->opName, "when input type is int8, query_rope and key rope should not be null"),
+        return ge::GRAPH_FAILED);
+
+    // 全量化暂不支持quantScale1/deqScale1/deqScale2
+    OPS_ERR_IF((context_->quantScale1.tensor != nullptr ||
+        context_->deqScale1.tensor != nullptr || context_->deqScale2.tensor != nullptr),
+        OPS_LOG_E(context_->opName, "when input type is int8, quantScale1/deqScale1/deqScale2 should be null"), return ge::GRAPH_FAILED);
+
+    auto dequantScaleQuery = context_->dequantScaleQuery.tensor;
+    auto dequantScaleKey = context_->keyAntiquantScale.tensor;
+    auto dequantScaleValue = context_->valueAntiquantScale.tensor;
+    if (dequantScaleQuery != nullptr && dequantScaleKey != nullptr && dequantScaleValue != nullptr) {
+        OPS_ERR_IF(CheckQueryQuantParam4FullQuant(dequantScaleQuery->GetStorageShape()) != ge::GRAPH_SUCCESS,
+            OPS_LOG_E(context_->opName, "dequant_scale_query shape is illegal"), return ge::GRAPH_FAILED);
+        OPS_ERR_IF(CheckKVQuantParam4FullQuant(dequantScaleKey->GetStorageShape()) != ge::GRAPH_SUCCESS,
+            OPS_LOG_E(context_->opName, "dequant_scale_key shape is illegal"), return ge::GRAPH_FAILED);
+        OPS_ERR_IF(CheckKVQuantParam4FullQuant(dequantScaleValue->GetStorageShape()) != ge::GRAPH_SUCCESS,
+            OPS_LOG_E(context_->opName, "dequant_scale_value shape is illegal"), return ge::GRAPH_FAILED);
+    } else {
+        OPS_LOG_E(context_->opName,
+            "when input type is int8, [dequantScaleQuery, keyAntiquantScale, valueAntiquantScale] should not be null");
+        return ge::GRAPH_FAILED;
+    }
+
+    int64_t queryQuantMode = context_->queryQuantMode != nullptr ? *context_->queryQuantMode : 0;
+    OPS_ERR_IF((queryQuantMode != DEQUANT_PER_TOKEN_HEAD_MODE),
+        OPS_LOG_E(context_->opName, "when input type is int8, queryQuantMode should be 3"), return ge::GRAPH_FAILED);
+
+    int64_t keyQuantMode = context_->keyAntiquantMode != nullptr ? *context_->keyAntiquantMode : 0;
+    int64_t valueQuantMode = context_->valueAntiquantMode != nullptr ? *context_->valueAntiquantMode : 0;
+    OPS_ERR_IF((keyQuantMode != DEQUANT_PER_CHANNEL_MODE || valueQuantMode != DEQUANT_PER_CHANNEL_MODE),
+        OPS_LOG_E(context_->opName, "when input type is int8, keyAntiquantMode and valueAntiquantMode should be 0"),
+        return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF((context_->dequantScaleQuery.desc == nullptr || context_->keyAntiquantScale.desc == nullptr ||
+        context_->valueAntiquantScale.desc == nullptr),
+        OPS_LOG_E(context_->opName, "when input type is int8, dequantScaleQuery/keyAntiquantScale/valueAntiquantScale desc should not be null"),
+        return ge::GRAPH_FAILED);
+    OPS_ERR_IF((context_->dequantScaleQuery.desc->GetDataType() != ge::DT_FLOAT ||
+        context_->keyAntiquantScale.desc->GetDataType() != ge::DT_FLOAT ||
+        context_->valueAntiquantScale.desc->GetDataType() != ge::DT_FLOAT),
+        OPS_LOG_E(context_->opName, "when input type is int8, dequantScaleQuery/keyAntiquantScale/valueAntiquantScale dtype should be fp32"),
+        return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF((context_->queryRope.desc == nullptr || context_->keyRope.desc == nullptr),
+        OPS_LOG_E(context_->opName, "when input type is int8, query_rope and key rope desc should not be null"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF((context_->queryRope.desc->GetDataType() != ge::DT_BF16 ||
+        context_->keyRope.desc->GetDataType() != ge::DT_BF16),
+        OPS_LOG_E(context_->opName, "when input type is int8, query_rope and key rope dtype should be bf16"), return ge::GRAPH_FAILED);
+
+    quantFlag_ = true;
 
     return ge::GRAPH_SUCCESS;
 }
@@ -1199,10 +1248,10 @@ ge::graphStatus IFATiling::ProcessAntiQuant()
     auto valueAntiquantScaleDesc = context_->valueAntiquantScale.desc;
     auto keyRopeAntiquantScaleTensor = context_->keyRopeAntiquantScale.tensor;
 
-    if (!antiQuantFlag_ && (antiquantScaleTensor != nullptr || antiquantOffsetTensor != nullptr ||
+    if ((!antiQuantFlag_ && (antiquantScaleTensor != nullptr || antiquantOffsetTensor != nullptr ||
                             keyAntiquantScaleTensor != nullptr || keyAntiquantOffsetTensor != nullptr ||
                             valueAntiquantScaleTensor != nullptr || valueAntiquantOffsetTensor != nullptr ||
-                            keyRopeAntiquantScaleTensor != nullptr)) {
+                            keyRopeAntiquantScaleTensor != nullptr)) && !quantFlag_) {
         OPS_LOG_E(context_->opName, "KV antiquant is unenabled, but antiquant antiquantScale/antiquantOffset exist");
         return ge::GRAPH_FAILED;
     }
@@ -3339,6 +3388,7 @@ IFA_EXTERN_C ge::graphStatus TilingIncreFlashAttention(gert::TilingContext *cont
                                           .queryRope = {nullptr, nullptr},
                                           .keyRope = {nullptr, nullptr},
                                           .keyRopeAntiquantScale = {nullptr, nullptr},
+                                          .dequantScaleQuery = {nullptr, nullptr},
                                           .attenOut = {nullptr, nullptr},
                                           .lseOut = {nullptr, nullptr},
                                           .numHeads = nullptr,
@@ -3354,6 +3404,7 @@ IFA_EXTERN_C ge::graphStatus TilingIncreFlashAttention(gert::TilingContext *cont
                                           .keyAntiquantMode = nullptr,
                                           .valueAntiquantMode = nullptr,
                                           .sparseMode = nullptr,
+                                          .queryQuantMode = nullptr,
                                           .workSpaces = nullptr,
                                           .kCache = {nullptr},
                                           .vCache = {nullptr},

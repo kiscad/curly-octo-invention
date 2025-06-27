@@ -413,6 +413,8 @@ static ge::graphStatus ConvertContextToParamsIFA(gert::TilingContext &context, I
     ifaContext.keyRope.desc = context.GetOptionalInputDesc(KEY_ROPE_INDEX);
     ifaContext.keyRopeAntiquantScale.tensor = context.GetOptionalInputTensor(KEY_ROPE_ANTIQUANT_SCALE_INDEX);
     ifaContext.keyRopeAntiquantScale.desc = context.GetOptionalInputDesc(KEY_ROPE_ANTIQUANT_SCALE_INDEX);
+    ifaContext.dequantScaleQuery.tensor = context.GetOptionalInputTensor(DEQUANT_SCALE_QUERY_INDEX);
+    ifaContext.dequantScaleQuery.desc = context.GetOptionalInputDesc(DEQUANT_SCALE_QUERY_INDEX);
 
     auto attrs = context.GetAttrs();
     OPS_ERR_IF(attrs == nullptr, OPS_REPORT_VECTOR_INNER_ERR(context.GetNodeName(), "attrs got from ge is nullptr"),
@@ -429,6 +431,7 @@ static ge::graphStatus ConvertContextToParamsIFA(gert::TilingContext &context, I
     ifaContext.valueAntiquantMode = attrs->GetAttrPointer<int64_t>(VALUE_ANTIQUANT_MODE_INDEX);
     ifaContext.innerPrecise = attrs->GetAttrPointer<uint32_t>(ATTR_INNER_PRECISE_INDEX);
     ifaContext.sparseMode = attrs->GetAttrPointer<uint32_t>(ATTR_SPARSE_MODE_INDEX);
+    ifaContext.queryQuantMode = attrs->GetAttrPointer<int64_t>(QUERY_QUANT_MODE_INDEX);
 
     OPS_ERR_IF(context.GetWorkspaceSizes(1) == nullptr,
                OPS_REPORT_VECTOR_INNER_ERR(context.GetNodeName(), "workSpaceSize got from ge is nullptr"),
@@ -799,6 +802,7 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
                                               .queryRope = {nullptr, nullptr},
                                               .keyRope = {nullptr, nullptr},
                                               .keyRopeAntiquantScale = {nullptr, nullptr},
+                                              .dequantScaleQuery = {nullptr, nullptr},
                                               .attenOut = {nullptr, nullptr},
                                               .lseOut = {nullptr, nullptr},
                                               .numHeads = nullptr,
@@ -814,6 +818,7 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
                                               .keyAntiquantMode = nullptr,
                                               .valueAntiquantMode = nullptr,
                                               .sparseMode = nullptr,
+                                              .queryQuantMode = nullptr,
                                               .workSpaces = nullptr,
                                               .kCache = {nullptr},
                                               .vCache = {nullptr},
