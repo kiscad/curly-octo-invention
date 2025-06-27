@@ -41,6 +41,10 @@ set(_IFA_KernelPrivateCompileDefinitionsExt
         KernelCtrlParam incre_flash_attention,incre_flash_attention_FIAS bf16_int8 ORIG_DTYPE_QUERY=DT_BF16 ORIG_DTYPE_ATTENTION_OUT=DT_INT8
 )
 
+set(_IFA_KernelTilingExtInclude
+        ${CMAKE_SOURCE_DIR}/src/transformer/prompt_flash_attention/ophost/
+)
+
 OpsTest_Level2_AddOp(
         SUB_SYSTEM                              transformer
         BRIEF                                   Ifa
@@ -51,4 +55,5 @@ OpsTest_Level2_AddOp(
         TILING_SOURCES_EXT                      ${_IFA_TilingSourcesExt}
         UTEST_COMMON_PRIVATE_LINK_LIBRARIES_EXT ${_IFA_TargetPrivateLinkLibrariesExt}
         KERNEL_PRIVATE_INCLUDES_EXT             ${_IFA_OpKernelPrivateIncludesExt}
+        TILING_PRIVATE_INCLUDES_EXT             ${_IFA_KernelTilingExtInclude}
 )
