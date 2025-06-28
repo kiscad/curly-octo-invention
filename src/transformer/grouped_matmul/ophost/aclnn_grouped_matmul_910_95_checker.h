@@ -20,24 +20,27 @@ public:
     explicit AclnnGroupedMatmul91095Checker(const GroupedMatmulParams &gmmParams) : gmmParams_(gmmParams) {};
     ~AclnnGroupedMatmul91095Checker() {};
     aclnnStatus CheckGroupedMatmul91095() const;
+    bool IsPerTileQuantMode() const;
 
 private:
-    bool isQuant(DataType &xDtype, DataType &weightDtype) const;
+    bool IsQuant(DataType &xDtype, DataType &weightDtype) const;
     aclnnStatus CheckGeneralQuantShape() const;
     aclnnStatus CheckQuantCasesFormat() const;
 
     aclnnStatus CheckGroupedMatmulMxfp8Dtype() const;
-    aclnnStatus CheckGroupedMatmulMxfp8Dim() const;
+    aclnnStatus CheckGroupedMatmulPerGroupDim() const;
     aclnnStatus CheckGroupedMatmulMxfp8Shape() const;
+    aclnnStatus CheckGroupedMatmulPerTile() const;
+    aclnnStatus CheckGroupedMatmulPerTileShape() const;
     aclnnStatus CheckGroupedMatmulMxfp8() const;
 
-    aclnnStatus CheckNonGroupQuantTransposeStatus() const;
     aclnnStatus CheckNonGroupQuantDim() const;
     aclnnStatus CheckNonGroupQuantShape() const;
     aclnnStatus CheckInt8QuantDtype() const;
     aclnnStatus CheckInt8QuantParams() const;
     aclnnStatus CheckFp8Hif8QuantParams() const;
     aclnnStatus CheckFp8Params(DataType &scaleDtype) const;
+    aclnnStatus CheckNonMxQuantTransposeStatus() const;
 
 private:
     GroupedMatmulParams gmmParams_;

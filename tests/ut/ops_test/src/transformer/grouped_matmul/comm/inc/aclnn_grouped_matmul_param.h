@@ -34,6 +34,7 @@ public:
         ANTIQUANT,
         QUANT_PERTOKEN,
         MXFP,
+        PERTILE,
     };
 
     enum class AclnnGroupedMatmulVersion {

@@ -80,6 +80,17 @@ x is [%s] and the data type of weight is [%s].",
                   TypeUtils::DataTypeToAscendString(xDtype).GetString(),
                   TypeUtils::DataTypeToAscendString(weightDtype).GetString()), return GRAPH_FAILED);
     }
+    OPS_CHECK((xDtype == DataType::DT_HIFLOAT8) ^ (weightDtype == DataType::DT_HIFLOAT8),
+        OPS_LOG_E(context->GetNodeName(),
+            "When one input dtype is HIFLOAT8, then the other input dtype must be HIFLOAT8, vice versa, actual \
+x is %s, weight is %s.", TypeUtils::DataTypeToAscendString(xDtype).GetString(),
+            TypeUtils::DataTypeToAscendString(weightDtype).GetString()), return GRAPH_FAILED);
+    OPS_CHECK((xDtype == DataType::DT_FLOAT8_E4M3FN || xDtype == DataType::DT_FLOAT8_E5M2) ^
+              (weightDtype == DataType::DT_FLOAT8_E4M3FN || weightDtype == DataType::DT_FLOAT8_E5M2),
+        OPS_LOG_E(context->GetNodeName(),
+            "When one input dtype is FLOAT8, then the other input dtype must be FLOAT8, vice versa, actual x is %s, \
+weight is %s.", TypeUtils::DataTypeToAscendString(xDtype).GetString(),
+            TypeUtils::DataTypeToAscendString(weightDtype).GetString()), return GRAPH_FAILED);
     auto ScaleDtype = context->GetDynamicInputDataType(GMM_INDEX_IN_SCALE, 0);
     OPS_CHECK(
         SCALE_TYPE_SUPPORT_SET.find(ScaleDtype) == SCALE_TYPE_SUPPORT_SET.end(),
@@ -186,7 +197,7 @@ graphStatus GroupedMatmulQuantChecker::CheckShapeForBias(const gert::InferShapeC
 }
 
 bool GroupedMatmulQuantChecker::IsDoubleScaleScenario(const gert::Shape *scaleShape,
-                                                      const gert::Shape *perTokenScaleShape)
+                                                      const gert::Shape *perTokenScaleShape) const
 {   // pertoken dim num support 2 or 1 for now
     if (perTokenScaleShape->GetDimNum() != 2 && perTokenScaleShape->GetDimNum() != 1) {
         return false;
@@ -209,23 +220,151 @@ bool GroupedMatmulQuantChecker::IsDoubleScaleScenario(const gert::Shape *scaleSh
     return IsScaleMatchedDoubleScale && IsPertokenScaleMatchedDoubleScale;
 }
 
+bool GroupedMatmulQuantChecker::IsPerTileQuantMode(const gert::InferShapeContext *context,
+                                                   const GMMAttrs &gmmAttrs) const
+{
+    auto perTokenScaleShape = context->GetDynamicInputShape(GMM_INDEX_IN_PERTOKEN_SCALE, 0);
+    bool isPerTileQuantMode = false;
+    if (!IsNonEmpty(perTokenScaleShape)) {
+        return isPerTileQuantMode;
+    }
+    auto perTokenScaleDimNum = perTokenScaleShape->GetDimNum();
+    // 2 is the minimum dimension for perTokenScale in perTile case
+    if (perTokenScaleDimNum < 2 || perTokenScaleDimNum != xdimNum_) {
+        return false;
+    }
+    auto perTokenMDim = gmmAttrs.transposeX ?
+        perTokenScaleShape->GetDim(xdimNum_ - 1) : perTokenScaleShape->GetDim(xdimNum_ - PENULTIMATE_DIM);
+    if (perTokenMDim != xMDim_) {
+        return false;
+    }
+    auto scaleShape = context->GetDynamicInputShape(GMM_INDEX_IN_SCALE, 0);
+    auto scaleDimNum = scaleShape->GetDimNum();
+    // 2 is the minimum dimension for scale in perTile case
+    if (scaleDimNum < 2 || scaleDimNum != weightdimNum_) {
+        return false;
+    }
+    auto scaleKDim =
+        gmmAttrs.transposeWeight ?
+            scaleShape->GetDim(scaleDimNum - 1) : scaleShape->GetDim(scaleDimNum - PENULTIMATE_DIM);
+    auto scaleNDim =
+        gmmAttrs.transposeWeight ?
+            scaleShape->GetDim(scaleDimNum - PENULTIMATE_DIM) : scaleShape->GetDim(scaleDimNum - 1);
+    bool isKdimValid =
+        ((gmmAttrs.groupType == GMM_SPLIT_K && scaleKDim == (weightKDim_ / PERTILE_GROUP_SIZE) + groupNum_) ||
+         (gmmAttrs.groupType == GMM_SPLIT_M &&
+          scaleKDim == (weightKDim_ + PERTILE_GROUP_SIZE - 1) / PERTILE_GROUP_SIZE));
+    if (scaleNDim == (weightNDim_ + PERTILE_GROUP_SIZE - 1) / PERTILE_GROUP_SIZE && isKdimValid) {
+        isPerTileQuantMode = true;
+    }
+    return isPerTileQuantMode;
+}
+
+graphStatus GroupedMatmulQuantChecker::CheckGroupedMatmulPerGroupDim(const gert::InferShapeContext *context,
+                                                                     const GMMAttrs &gmmAttrs) const
+{
+    auto scaleDimNum = context->GetDynamicInputShape(GMM_INDEX_IN_SCALE, 0)->GetDimNum();
+    auto perTokenDimNum = context->GetDynamicInputShape(GMM_INDEX_IN_PERTOKEN_SCALE, 0)->GetDimNum();
+    OPS_CHECK(xdimNum_ != GMM_MIN_FM_DIM,
+              OPS_LOG_E(context->GetNodeName(), "The dim num of x should be 2, but actual dim num is %zu.", xdimNum_),
+              return GRAPH_FAILED);
+    if (gmmAttrs.groupType == GMM_SPLIT_M) {
+        OPS_CHECK(
+            weightdimNum_ != GMM_SPLIT_M_SINGLE_WEIGHT_DIM,
+            OPS_LOG_E(context->GetNodeName(), "The dim num of weight should be 3 when groupType is 0 (split M), but \
+actual dim num is %zu.", weightdimNum_),
+            return GRAPH_FAILED);
+    } else if (gmmAttrs.groupType == GMM_SPLIT_K) {
+        OPS_CHECK(
+            weightdimNum_ != GMM_SPLIT_K_SINGLE_WEIGHT_DIM,
+            OPS_LOG_E(context->GetNodeName(), "The dim num of weight should be 2 when groupType is 2 (split K), but \
+actual dim num is %zu.", weightdimNum_),
+            return GRAPH_FAILED);
+    }
+    OPS_CHECK(
+        scaleDimNum != weightdimNum_,
+        OPS_LOG_E(context->GetNodeName(), "The dim num of scale[%zu] should be equal to that of weight[%zu] when \
+groupType is %ld.", scaleDimNum, weightdimNum_, gmmAttrs.groupType),
+        return GRAPH_FAILED);
+    OPS_CHECK(
+        perTokenDimNum != xdimNum_,
+        OPS_LOG_E(context->GetNodeName(), "The dim num of per_token_scale[%zu] should be equal to that of x[%zu].",
+                  perTokenDimNum, xdimNum_),
+        return GRAPH_FAILED);
+    return GRAPH_SUCCESS;
+}
+
+graphStatus GroupedMatmulQuantChecker::CheckGroupedMatmulPerTileShape(const gert::InferShapeContext *context,
+                                                                      const GMMAttrs &gmmAttrs) const
+{
+    auto scaleShape = context->GetDynamicInputShape(GMM_INDEX_IN_SCALE, 0);
+    auto perTokenShape = context->GetDynamicInputShape(GMM_INDEX_IN_PERTOKEN_SCALE, 0);
+    auto perTokenMDim = gmmAttrs.transposeX ?
+        perTokenShape->GetDim(xdimNum_ - 1) : perTokenShape->GetDim(xdimNum_ - PENULTIMATE_DIM);
+    auto perTokenKDim = gmmAttrs.transposeX ?
+        perTokenShape->GetDim(xdimNum_ - PENULTIMATE_DIM) : perTokenShape->GetDim(xdimNum_ - 1);
+    auto scaleKDim =
+        gmmAttrs.transposeWeight ?
+            scaleShape->GetDim(weightdimNum_ - 1) : scaleShape->GetDim(weightdimNum_ - PENULTIMATE_DIM);
+    auto scaleNDim =
+        gmmAttrs.transposeWeight ?
+            scaleShape->GetDim(weightdimNum_ - PENULTIMATE_DIM) : scaleShape->GetDim(weightdimNum_ - 1);
+    OPS_CHECK(
+        perTokenMDim != xMDim_,
+        OPS_LOG_E(context->GetNodeName(), "When quantification mode is G-B quantification, the M value in x[%ld] and \
+per_token_scale[%ld] should be consistent.", xMDim_, perTokenMDim), return GRAPH_FAILED);
+    OPS_CHECK(
+        scaleNDim != (weightNDim_ + PERTILE_GROUP_SIZE - 1) / PERTILE_GROUP_SIZE,
+        OPS_LOG_E(context->GetNodeName(), "When quantification mode is G-B quantification, the N value in scale [%ld] \
+must be equal to the N value in weight [%ld] divided by 128.", scaleNDim, weightNDim_), return GRAPH_FAILED);
+    if (gmmAttrs.groupType == GMM_SPLIT_M) {
+        int64_t expectScaleKValue  = (weightKDim_ + PERTILE_GROUP_SIZE - 1) / PERTILE_GROUP_SIZE;
+    OPS_CHECK(
+        perTokenKDim != scaleKDim || scaleKDim != expectScaleKValue,
+        OPS_LOG_E(context->GetNodeName(), "When quantification mode is G-B quantification, and groupType is 0 (split \
+M), the K dim of per_token_scale [%ld] should equal the K dim of scalel [%ld], and its value should be equal to the K \
+dim of weight [%ld] divided by 128, rounded up to the next integer.",
+                  perTokenKDim, scaleNDim, weightNDim_), return GRAPH_FAILED);
+    } else {
+        int64_t expectScaleKValue = (weightKDim_ / PERTILE_GROUP_SIZE) + groupNum_;
+    OPS_CHECK(
+        perTokenKDim != scaleKDim || scaleKDim != expectScaleKValue,
+        OPS_LOG_E(context->GetNodeName(), "When quantification mode is G-B quantification, and groupType is 2 (split \
+K), the K dim of per_token_scale [%ld] should equal the K dim of scale [%ld], its value must be equal to the K dim of \
+weight [%ld] divided by 128, plus the groupSize [%ld].", perTokenKDim, scaleKDim, weightKDim_, groupNum_),
+                  return GRAPH_FAILED);
+    }
+    return GRAPH_SUCCESS;
+}
+
+graphStatus GroupedMatmulQuantChecker::CheckShapeForPerGroupQuantParam(const gert::InferShapeContext *context,
+                                                                       const GMMAttrs &gmmAttrs) const
+{
+    if (IsPerTileQuantMode(context, gmmAttrs)) {
+        OPS_CHECK(CheckGroupedMatmulPerGroupDim(context, gmmAttrs) != GRAPH_SUCCESS ||
+                  CheckGroupedMatmulPerTileShape(context, gmmAttrs) != GRAPH_SUCCESS,
+                  OPS_LOG_E(context->GetNodeName(), "CheckShapeForPerGroupQuantParam failed"),
+                  return GRAPH_FAILED);
+    }
+    return GRAPH_SUCCESS;
+}
+
 graphStatus GroupedMatmulQuantChecker::CheckShapeForQuantParam(const gert::InferShapeContext *context,
-                                                               const GMMAttrs &gmmAttrs)
+                                                               const GMMAttrs &gmmAttrs) const
 {
     auto scaleShape = context->GetDynamicInputShape(GMM_INDEX_IN_SCALE, 0);
     auto perTokenScaleShape = context->GetDynamicInputShape(GMM_INDEX_IN_PERTOKEN_SCALE, 0);
-    OPS_CHECK(!IsNonEmpty(scaleShape),
-              OPS_LOG_E(context->GetNodeName(), "The 1st tensor of tensor list scale cannot be empty."),
-              return GRAPH_FAILED);
+    if (IsPerTileQuantMode(context, gmmAttrs)) {
+        return CheckShapeForPerGroupQuantParam(context, gmmAttrs);
+    }
     OPS_CHECK(scaleShape->GetDimNum() != 2 && scaleShape->GetDimNum() != 1,
               OPS_LOG_E(context->GetNodeName(), "The dim num of scale should be 1 or 2, but the actual is [%zu].",
                         scaleShape->GetDimNum()), return GRAPH_FAILED);
     if (scaleShape->GetDimNum() == 1) {
-        OPS_CHECK(
-            scaleShape->GetDim(0) != groupNum_,
-            OPS_LOG_E(context->GetNodeName(),
-                      "The 1st dim value of scale should be g[%ld], but the actual 1st dim value is [%ld].",
-                      groupNum_, scaleShape->GetDim(0)), return GRAPH_FAILED);
+        OPS_CHECK(scaleShape->GetDim(0) != groupNum_,
+                  OPS_LOG_E(context->GetNodeName(),
+                            "The 1st dim value of scale should be g[%ld], but the actual 1st dim value is [%ld].",
+                            groupNum_, scaleShape->GetDim(0)), return GRAPH_FAILED);
     } else {
         OPS_CHECK(
             scaleShape->GetDim(0) != groupNum_ && (scaleShape->GetDim(1) != 1 || scaleShape->GetDim(1) != weightNDim_),
@@ -234,7 +373,6 @@ graphStatus GroupedMatmulQuantChecker::CheckShapeForQuantParam(const gert::Infer
 , but the actual 1st dim value is [%ld], and the 2nd dim value is [%ld].",
                       groupNum_, weightNDim_, scaleShape->GetDim(0), scaleShape->GetDim(1)), return GRAPH_FAILED);
     }
-
     if (IsNonEmpty(perTokenScaleShape)) {
         if (IsDoubleScaleScenario(scaleShape, perTokenScaleShape)) {
             return GRAPH_SUCCESS;
@@ -315,7 +453,8 @@ but the actual x dim num is [%zu], actual weight dim num is [%zu].", xdimNum_, w
     }
     OPS_CHECK(CheckShapeForBias(context) != GRAPH_SUCCESS,
               OPS_LOG_E(context->GetNodeName(), "CheckShapeForBias failed."), return GRAPH_FAILED);
-
+    OPS_CHECK(!IsNonEmpty(context->GetDynamicInputShape(GMM_INDEX_IN_SCALE, 0)),
+              OPS_LOG_E(context->GetNodeName(), "The 1st tensor of scale cannot be empty."), return GRAPH_FAILED);
     OPS_CHECK(CheckShapeForQuantParam(context, gmmAttrs) != GRAPH_SUCCESS,
               OPS_LOG_E(context->GetNodeName(), "CheckShapeForQuantParam failed."), return GRAPH_FAILED);
 
@@ -367,6 +506,7 @@ graphStatus GroupedMatmulQuantChecker::CheckScenarioValidForDtype(const gert::In
 {
     auto xDtype = context->GetDynamicInputDataType(GMM_INDEX_IN_X, 0);
     auto scaleDtype = context->GetDynamicInputDataType(GMM_INDEX_IN_SCALE, 0);
+    auto perTokenScaleDtype = context->GetDynamicInputDataType(GMM_INDEX_IN_PERTOKEN_SCALE, 0);
 
     if (gmmAttrs.groupType == GMM_SPLIT_K) {
         OPS_CHECK(xDtype == ge::DT_INT8 || scaleDtype == ge::DT_INT64 || scaleDtype == ge::DT_UINT64,
@@ -375,6 +515,15 @@ graphStatus GroupedMatmulQuantChecker::CheckScenarioValidForDtype(const gert::In
 is not supported, but the acutal x dtype is [%s] and actual scale dtype is [%s].",
                             TypeUtils::DataTypeToAscendString(xDtype).GetString(),
                             TypeUtils::DataTypeToAscendString(scaleDtype).GetString()), return GRAPH_FAILED);
+    }
+    if ((xDtype == ge::DT_HIFLOAT8 || xDtype == ge::DT_FLOAT8_E5M2 ||
+         xDtype == ge::DT_FLOAT8_E4M3FN) && perTokenScaleDtype != DT_UNDEFINED) {
+        OPS_CHECK(
+            scaleDtype != perTokenScaleDtype || (scaleDtype != DataType::DT_FLOAT && scaleDtype != DataType::DT_FLOAT8_E8M0),
+            OPS_LOG_E(context->GetNodeName(), "When x data type is float8/hifloat8, data type of scale [%s] should be \
+equal to per_token_scale's dtype [%s], and be float32/float8_e8m0.",
+                    TypeUtils::DataTypeToAscendString(scaleDtype).GetString(),
+                    TypeUtils::DataTypeToAscendString(perTokenScaleDtype).GetString()), return GRAPH_FAILED);
     }
     return GRAPH_SUCCESS;
 }

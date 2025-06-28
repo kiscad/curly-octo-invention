@@ -83,7 +83,7 @@ namespace {
     OP_LOGD("Unpack int32 to int4 finished.");
   }
 
-  bool isQuant(const DataType &xDtype, const DataType &weightDtype)
+  bool IsQuant(const DataType &xDtype, const DataType &weightDtype)
   {
     if (xDtype == DataType::DT_FLOAT4_E1M2 || xDtype == DataType::DT_FLOAT4_E2M1 || xDtype == DataType::DT_INT4) {
       return true;
@@ -823,7 +823,7 @@ static aclnnStatus CheckFunctionParams(const gmm::GroupedMatmulParams &gmmParams
     CHECK_COND(isNoActivation, ACLNN_ERR_PARAM_INVALID, "Activation is not supported on Ascend310P platforms.");
   } else if (GetCurrentPlatformInfo().GetSocVersion() == SocVersion::ASCEND910_95) {
     CHECK_COND(isNoActivation, ACLNN_ERR_PARAM_INVALID, "Activation is not supported on Ascend910_95 platforms.");
-    if (isQuant(gmmParams.xDtype, weightDtype)) {
+    if (IsQuant(gmmParams.xDtype, weightDtype)) {
       return gmm::AclnnGroupedMatmul91095Checker(gmmParams).CheckGroupedMatmul91095();
     } else if (IsWeightQuant(gmmParams.xDtype, weightDtype)) {
       return gmm::AclnnGroupedMatmulWeightQuant91095Checker(gmmParams).CheckGroupedMatmulWeightQuant91095();
@@ -1489,13 +1489,21 @@ static aclnnStatus CheckOutputShape(const aclTensorList* l0Res, const aclTensorL
   return ACLNN_SUCCESS;
 }
 
-void SetTransposedTensorListContiguous(gmm::GroupedMatmulParams &params, aclOpExecutor *executorPtr)
+static void SetTransposedTensorListContiguous(gmm::GroupedMatmulParams &params, aclOpExecutor *executorPtr)
 {
+  bool isPerTileQuantMode = false;
+  DataType weightDtype = (*params.weight)[0]->GetDataType();
+  if (GetCurrentPlatformInfo().GetSocVersion() == SocVersion::ASCEND910_95 &&
+      IsQuant(params.xDtype, weightDtype)) {
+    gmm::AclnnGroupedMatmul91095Checker checker(params);
+    isPerTileQuantMode = checker.IsPerTileQuantMode();
+  }
   if (params.transposeX) {
     std::vector<aclTensor*> xTensorList;
     CreateContiguousTensorList(params.x, xTensorList, executorPtr);
     params.x = executorPtr->AllocTensorList(xTensorList.data(), xTensorList.size());
-    if (params.perTokenScaleOptional != nullptr && (*params.perTokenScaleOptional)[0]->GetDataType() == DataType::DT_FLOAT8_E8M0) {
+    if (params.perTokenScaleOptional != nullptr &&
+        ((*params.perTokenScaleOptional)[0]->GetDataType() == DataType::DT_FLOAT8_E8M0 || isPerTileQuantMode)) {
       std::vector<aclTensor*> perTokenScaleTensorList;
       CreateContiguousTensorList(params.perTokenScaleOptional, perTokenScaleTensorList, executorPtr);
       params.perTokenScaleOptional = executorPtr->AllocTensorList(perTokenScaleTensorList.data(), perTokenScaleTensorList.size());
@@ -1505,7 +1513,8 @@ void SetTransposedTensorListContiguous(gmm::GroupedMatmulParams &params, aclOpEx
     std::vector<aclTensor*> weightTensorList;
     CreateContiguousTensorList(params.weight, weightTensorList, executorPtr);
     params.weight = executorPtr->AllocTensorList(weightTensorList.data(), weightTensorList.size());
-    if (params.scaleOptional != nullptr && (*params.scaleOptional)[0]->GetDataType() == DataType::DT_FLOAT8_E8M0) {
+    if (params.scaleOptional != nullptr &&
+        ((*params.scaleOptional)[0]->GetDataType() == DataType::DT_FLOAT8_E8M0 || isPerTileQuantMode)) {
       std::vector<aclTensor*> scaleTensorList;
       CreateContiguousTensorList(params.scaleOptional, scaleTensorList, executorPtr);
       params.scaleOptional = executorPtr->AllocTensorList(scaleTensorList.data(), scaleTensorList.size());

@@ -133,9 +133,9 @@ void AclnnGroupedMatmulParam::InitFunctionParams()
         if (iter != mTensorLists.end()) {
             aclnnAntiquantOffset = ops::adv::tests::utils::AclnnTensorList(mTensorLists["antiquant_offset"]);
         }
-    } else if (mFunctionType == FunctionType::QUANT_PERTOKEN || mFunctionType == FunctionType::MXFP) {
-        bool scaleTrans = mFunctionType == FunctionType::MXFP ? mTransposeWeight : false;
-        bool pertokenScaleTrans = mFunctionType == FunctionType::MXFP ? mTransposeX : false;
+    } else if (mFunctionType == FunctionType::QUANT_PERTOKEN || mFunctionType == FunctionType::MXFP || mFunctionType == FunctionType::PERTILE) {
+        bool scaleTrans = (mFunctionType == FunctionType::MXFP || mFunctionType == FunctionType::PERTILE) ? mTransposeWeight : false;
+        bool pertokenScaleTrans = (mFunctionType == FunctionType::MXFP || mFunctionType == FunctionType::PERTILE) ? mTransposeX : false;
         aclnnScale = ops::adv::tests::utils::AclnnTensorList(mTensorLists["scale"], scaleTrans);
         aclnnPerTokenScale =
             ops::adv::tests::utils::AclnnTensorList(mTensorLists["pertoken_scale"], pertokenScaleTrans);

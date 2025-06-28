@@ -37,11 +37,15 @@ private:
     graphStatus CheckScenarioValidForDtype(const gert::InferDataTypeContext *context, const GMMAttrs &gmmAttrs);
     graphStatus CheckShapeValid(const gert::InferShapeContext *context, const GMMAttrs &gmmAttrs);
     graphStatus CheckShapeForBias(const gert::InferShapeContext *context);
-    graphStatus CheckShapeForQuantParam(const gert::InferShapeContext *context, const GMMAttrs &gmmAttrs);
+    graphStatus CheckShapeForQuantParam(const gert::InferShapeContext *context, const GMMAttrs &gmmAttrs) const;
     graphStatus CheckNotZeroValueForNoneSplitAxis(const gert::InferShapeContext *context, const GMMAttrs &gmmAttrs);
     graphStatus CheckShapeForGrouplist(const gert::InferShapeContext *context, const gert::Shape *groupListShape);
     graphStatus UpdateShapeY(gert::InferShapeContext *context, size_t idxY, std::vector<int64_t> &yDims);
-    bool IsDoubleScaleScenario(const gert::Shape *scaleShape, const gert::Shape *perTokenScaleShape);
+    graphStatus CheckGroupedMatmulPerGroupDim(const gert::InferShapeContext *context, const GMMAttrs &gmmAttrs) const;
+    graphStatus CheckShapeForPerGroupQuantParam(const gert::InferShapeContext *context, const GMMAttrs &gmmAttrs) const;
+    graphStatus CheckGroupedMatmulPerTileShape(const gert::InferShapeContext *context, const GMMAttrs &gmmAttrs) const;
+    bool IsDoubleScaleScenario(const gert::Shape *scaleShape, const gert::Shape *perTokenScaleShape) const;
+    bool IsPerTileQuantMode(const gert::InferShapeContext *context, const GMMAttrs &gmmAttrs) const;
 
 private:
     int64_t groupNum_;

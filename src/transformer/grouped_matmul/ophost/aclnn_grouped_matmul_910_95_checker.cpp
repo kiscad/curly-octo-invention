@@ -12,7 +12,7 @@
 
 using namespace gmm;
 
-bool AclnnGroupedMatmul91095Checker::isQuant(DataType &xDtype, DataType &weightDtype) const
+bool AclnnGroupedMatmul91095Checker::IsQuant(DataType &xDtype, DataType &weightDtype) const
 {
     if (std::find(SPECIAL_QUANT_DTYPES.begin(), SPECIAL_QUANT_DTYPES.end(), xDtype) != SPECIAL_QUANT_DTYPES.end()) {
         return true;
@@ -79,7 +79,7 @@ aclnnStatus AclnnGroupedMatmul91095Checker::CheckGroupedMatmulMxfp8Dtype() const
     return ACLNN_SUCCESS;
 }
 
-aclnnStatus AclnnGroupedMatmul91095Checker::CheckGroupedMatmulMxfp8Dim() const
+aclnnStatus AclnnGroupedMatmul91095Checker::CheckGroupedMatmulPerGroupDim() const
 {
     for (size_t i = 0; i < gmmParams_.x->Size(); i++) {
         auto xDimNum = (*gmmParams_.x)[i]->GetViewShape().GetDimNum();
@@ -172,14 +172,14 @@ aclnnStatus AclnnGroupedMatmul91095Checker::CheckGroupedMatmulMxfp8() const
     CHECK_COND(transposePerTokenScale == gmmParams_.transposeX, ACLNN_ERR_PARAM_INVALID,
                "The transposition of perTokenScale/X should be equal, but actual transpositions are %d/%d.",
                transposePerTokenScale, gmmParams_.transposeX);
-    CHECK_COND(CheckGroupedMatmulMxfp8Dim() == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
-               "CheckGroupedMatmulMxfp8Dim failed");
+    CHECK_COND(CheckGroupedMatmulPerGroupDim() == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
+               "CheckGroupedMatmulPerGroupDim failed");
     CHECK_COND(CheckGroupedMatmulMxfp8Shape() == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
                "CheckGroupedMatmulMxfp8Shape failed");
     return ACLNN_SUCCESS;
 }
 
-aclnnStatus AclnnGroupedMatmul91095Checker::CheckNonGroupQuantTransposeStatus() const
+aclnnStatus AclnnGroupedMatmul91095Checker::CheckNonMxQuantTransposeStatus() const
 {
     if (gmmParams_.groupType == SPLIT_M) {
         CHECK_COND(!gmmParams_.transposeX, ACLNN_ERR_PARAM_INVALID,
@@ -318,7 +318,7 @@ float32, but actual dtype is %s",
 aclnnStatus AclnnGroupedMatmul91095Checker::CheckInt8QuantParams() const
 {
     CHECK_RET(CheckInt8QuantDtype() == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
-    CHECK_RET(CheckNonGroupQuantTransposeStatus() == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
+    CHECK_RET(CheckNonMxQuantTransposeStatus() == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
     CHECK_RET(CheckNonGroupQuantDim() == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
     CHECK_RET(CheckNonGroupQuantShape() == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
 
@@ -334,10 +334,109 @@ aclnnStatus AclnnGroupedMatmul91095Checker::CheckInt8QuantParams() const
     return ACLNN_SUCCESS;
 }
 
+bool AclnnGroupedMatmul91095Checker::IsPerTileQuantMode() const
+{
+    bool isPerTileQuantMode = false;
+    if (gmmParams_.perTokenScaleOptional == nullptr) {
+        return isPerTileQuantMode;
+    }
+    auto groupNum = gmmParams_.groupTensorOptional->GetViewShape().GetDim(0);
+    for (size_t i = 0; i < gmmParams_.weight->Size(); ++i) {
+        auto scaleDimNum = (*gmmParams_.scaleOptional)[i]->GetViewShape().GetDimNum();
+        auto weightDimNum = (*gmmParams_.weight)[i]->GetViewShape().GetDimNum();
+        // 2 is the minimum dimension for scale in perTile case
+        if (scaleDimNum < 2 || weightDimNum != scaleDimNum) {
+            return false;
+        }
+        auto xDimNum = (*gmmParams_.x)[i]->GetViewShape().GetDimNum();
+        auto perTokenDimNum = (*gmmParams_.perTokenScaleOptional)[i]->GetViewShape().GetDimNum();
+        // 2 is the minimum dimension for perTokenScaleOptional in perTile case
+        if (perTokenDimNum < 2 || xDimNum != perTokenDimNum) {
+            return false;
+        }
+        bool transposePerTokenScale = IsTransposeLastTwoDims((*gmmParams_.perTokenScaleOptional)[i]);
+        // m轴分组通过校验weight与scale是否维度一致可区分开其他场景，这里仅通过判断k分组时x与perToken的转置是否一致区分其他场景
+        if (transposePerTokenScale != gmmParams_.transposeX) {
+            return false;
+        }
+        auto scaleNDim = (*gmmParams_.scaleOptional)[i]->GetViewShape().GetDim(scaleDimNum - 1);
+        auto scaleKDim = (*gmmParams_.scaleOptional)[i]->GetViewShape().GetDim(scaleDimNum - LAST_TOW_DIM_INDEX);
+        auto weightNDim = (*gmmParams_.weight)[i]->GetViewShape().GetDim(weightDimNum - 1);
+        auto weightKDim = (*gmmParams_.weight)[i]->GetViewShape().GetDim(weightDimNum - LAST_TOW_DIM_INDEX);
+        isPerTileQuantMode = false;
+        bool isKdimValid =
+            ((gmmParams_.groupType == SPLIT_K && scaleKDim == (weightKDim / PERTILE_GROUP_SIZE) + groupNum) ||
+             (gmmParams_.groupType == SPLIT_M &&
+              scaleKDim == (weightKDim + PERTILE_GROUP_SIZE - 1) / PERTILE_GROUP_SIZE));
+        if (scaleNDim == (weightNDim + PERTILE_GROUP_SIZE - 1) / PERTILE_GROUP_SIZE && isKdimValid) {
+            isPerTileQuantMode = true;
+        }
+    }
+    return isPerTileQuantMode;
+}
+
+aclnnStatus AclnnGroupedMatmul91095Checker::CheckGroupedMatmulPerTileShape() const
+{
+    for (size_t i = 0; i < gmmParams_.x->Size(); i++) {
+        auto xMIdx = 0;
+        auto weightNIdx = (*gmmParams_.weight)[i]->GetViewShape().GetDimNum() - 1;
+        auto xKIdx = 1;
+        auto weightKIdx = (*gmmParams_.weight)[i]->GetViewShape().GetDimNum() - LAST_TOW_DIM_INDEX;
+        auto weightKDim = (*gmmParams_.weight)[i]->GetViewShape().GetDim(weightKIdx);
+        auto xMDim = (*gmmParams_.x)[i]->GetViewShape().GetDim(xMIdx);
+        auto weightNDim = (*gmmParams_.weight)[i]->GetViewShape().GetDim(weightNIdx);
+        auto scaleKDim = (*gmmParams_.scaleOptional)[i]->GetViewShape().GetDim(weightKIdx);
+        auto perTokenKDim = (*gmmParams_.perTokenScaleOptional)[i]->GetViewShape().GetDim(xKIdx);
+        auto scaleNDim = (*gmmParams_.scaleOptional)[i]->GetViewShape().GetDim(weightNIdx);
+        auto perTokenMDim = (*gmmParams_.perTokenScaleOptional)[i]->GetViewShape().GetDim(xMIdx);
+        CHECK_COND(perTokenMDim == xMDim,
+                   ACLNN_ERR_PARAM_INVALID, "When quantification mode is G-B quantification, the M value in x[%ld] and \
+perTokenScale[%ld] should be consistent.",
+                   xMDim, perTokenMDim);
+        CHECK_COND(scaleNDim == (weightNDim + PERTILE_GROUP_SIZE - 1) / PERTILE_GROUP_SIZE,
+                   ACLNN_ERR_PARAM_INVALID, "When quantification mode is G-B quantification, the N value in \
+scaleOptional [%ld] must be equal to the N value in weight [%ld] divided by 128.", scaleNDim, weightNDim);
+        if (gmmParams_.groupType == SPLIT_M) {
+            int64_t expectScaleKValue  = (weightKDim + PERTILE_GROUP_SIZE - 1) / PERTILE_GROUP_SIZE;
+            CHECK_COND(perTokenKDim == scaleKDim && scaleKDim == expectScaleKValue, ACLNN_ERR_PARAM_INVALID,
+                       "When quantification mode is G-B quantification, and groupType is 0 (split M), the K dim of \
+perTokenScaleOptional [%ld] should equal the K dim of scaleOptional [%ld], and its value should be equal to the K dim \
+of weight [%ld] divided by 128, rounded up to the next integer.", perTokenKDim, scaleKDim, weightKDim);
+        } else {
+            int64_t expectScaleKValue = (weightKDim / PERTILE_GROUP_SIZE) +
+                                         gmmParams_.groupTensorOptional->GetViewShape().GetDim(0);
+            CHECK_COND(
+                perTokenKDim == scaleKDim && scaleKDim == expectScaleKValue, ACLNN_ERR_PARAM_INVALID,
+                "When quantification mode is G-B quantification, and groupType is 2 (split K), the K dim of \
+perTokenScaleOptional [%ld] should equal the K dim of scaleOptional [%ld], its value must be equal to the K dim of \
+weight [%ld] divided by 128, plus the groupSize [%ld].",
+                perTokenKDim, scaleKDim, weightKDim, gmmParams_.groupTensorOptional->GetViewShape().GetDim(0));
+        }
+    }
+    return ACLNN_SUCCESS;
+}
+
+aclnnStatus AclnnGroupedMatmul91095Checker::CheckGroupedMatmulPerTile() const
+{
+    CHECK_COND(CheckGroupedMatmulPerGroupDim() == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
+               "CheckGroupedMatmulPerGroupDim failed");
+    bool transposeScale = IsTransposeLastTwoDims((*gmmParams_.scaleOptional)[0]);
+    bool transposePerTokenScale = IsTransposeLastTwoDims((*gmmParams_.perTokenScaleOptional)[0]);
+    CHECK_COND(transposeScale == gmmParams_.transposeWeight, ACLNN_ERR_PARAM_INVALID,
+               "When quantification mode is G-B quantification, the transposition of scale/weight should be equal, \
+but actual transpositions are %d/%d.", transposeScale, gmmParams_.transposeWeight);
+    CHECK_COND(transposePerTokenScale == gmmParams_.transposeX, ACLNN_ERR_PARAM_INVALID,
+               "When quantification mode is G-B quantification, the transposition of perTokenScale/x should be equal, \
+but actual transpositions are %d/%d.", transposePerTokenScale, gmmParams_.transposeX);
+    CHECK_COND(CheckGroupedMatmulPerTileShape() == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
+               "CheckGroupedMatmulMxfp8Shape failed");
+    return ACLNN_SUCCESS;
+}
+
 aclnnStatus AclnnGroupedMatmul91095Checker::CheckFp8Hif8QuantParams() const
 {
     CHECK_COND(gmmParams_.biasOptional == nullptr, ACLNN_ERR_PARAM_INVALID, "Float8/hifloat8 does not support bias.");
-    CHECK_RET(CheckNonGroupQuantTransposeStatus() == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
+    CHECK_RET(CheckNonMxQuantTransposeStatus() == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
 
     DataType scaleDtype = (*gmmParams_.scaleOptional)[0]->GetDataType();
     if (scaleDtype == DataType::DT_UINT64 || scaleDtype == DataType::DT_INT64) {
@@ -359,15 +458,18 @@ groupType 2 (split K).");
 float8/hifloat8 case, but actual dtype is %s",
             op::ToString(scaleDtype).GetString());
     }
-
-    CHECK_RET(CheckNonGroupQuantDim() == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
-    CHECK_RET(CheckNonGroupQuantShape() == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
-
     DataType yDtype = (*gmmParams_.y)[0]->GetDataType();
     CHECK_COND(yDtype == DataType::DT_FLOAT || yDtype == DataType::DT_BF16 || yDtype == DataType::DT_FLOAT16,
                ACLNN_ERR_PARAM_INVALID,
                "Expect yDtype to be float32, float16 or bfloat16 in float8/hifloat8 quant case, but actual dtype is %s",
                op::ToString(yDtype).GetString());
+    if (IsPerTileQuantMode()) {
+        CHECK_RET(CheckGroupedMatmulPerTile() == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
+        return ACLNN_SUCCESS;
+    }
+    CHECK_RET(CheckNonGroupQuantDim() == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
+    CHECK_RET(CheckNonGroupQuantShape() == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
+
     return ACLNN_SUCCESS;
 }
 
@@ -389,7 +491,7 @@ aclnnStatus AclnnGroupedMatmul91095Checker::CheckGroupedMatmul91095() const
 {
     DataType xDtype = gmmParams_.xDtype;
     DataType weightDtype = (*gmmParams_.weight)[0]->GetDataType();
-    if (isQuant(xDtype, weightDtype)) {
+    if (IsQuant(xDtype, weightDtype)) {
         CHECK_COND(gmmParams_.scaleOptional != nullptr, ACLNN_ERR_PARAM_INVALID,
                    "In quant case, scaleOptional should not be nullptr.");
         CHECK_COND(gmmParams_.groupTensorOptional != nullptr, ACLNN_ERR_PARAM_INVALID,

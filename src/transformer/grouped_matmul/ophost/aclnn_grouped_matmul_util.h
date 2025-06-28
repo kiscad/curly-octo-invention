@@ -27,7 +27,9 @@ constexpr size_t SPLIT_M_SINGLE_WEIGHT_DIM = 3;
 constexpr size_t SPLIT_K_SINGLE_WEIGHT_DIM = 2;
 
 constexpr int64_t MX_GROUP_SIZE = 32;
+constexpr int64_t PERTILE_GROUP_SIZE = 128;
 constexpr int64_t EVEN_FACTOR = 2;
+constexpr int64_t LAST_TOW_DIM_INDEX = 2;
 
 constexpr int64_t N_K_MAX_VALUE_WEIGHT_QUANT = 65535;
 constexpr int64_t N_K_ALIGN_VALUE_WEIGHT_QUANT = 32;

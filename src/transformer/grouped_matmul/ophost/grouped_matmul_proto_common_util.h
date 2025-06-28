@@ -59,6 +59,8 @@ constexpr size_t GMM_SEPARATED_WEIGHT_DIM = 2UL;
 constexpr size_t GMM_SPLIT_M_SINGLE_WEIGHT_DIM = 3UL;
 constexpr size_t GMM_SPLIT_K_SINGLE_WEIGHT_DIM = 2UL;
 constexpr size_t PENULTIMATE_DIM = 2UL;
+constexpr int64_t PERTILE_GROUP_SIZE = 128UL;
+constexpr int64_t MX_GROUP_SIZE = 32UL;
 
 struct GMMAttrs {
     int64_t splitItem;
