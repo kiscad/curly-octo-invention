@@ -22,6 +22,7 @@ target_sources(opapi PRIVATE
         grouped_matmul.cpp
         aclnn_grouped_matmul_util.cpp
         aclnn_grouped_matmul_910_95_checker.cpp
+        aclnn_grouped_matmul_weight_quant_910_95_checker.cpp
         aclnn_grouped_matmul.cpp
 )
 
@@ -30,6 +31,7 @@ if (NOT BUILD_OPEN_PROJECT)
         grouped_matmul.cpp
         aclnn_grouped_matmul_util.cpp
         aclnn_grouped_matmul_910_95_checker.cpp
+        aclnn_grouped_matmul_weight_quant_910_95_checker.cpp
         aclnn_grouped_matmul.cpp
     )
 
@@ -37,6 +39,7 @@ if (NOT BUILD_OPEN_PROJECT)
         grouped_matmul.cpp
         aclnn_grouped_matmul_util.cpp
         aclnn_grouped_matmul_910_95_checker.cpp
+        aclnn_grouped_matmul_weight_quant_910_95_checker.cpp
         aclnn_grouped_matmul.cpp
     )
 endif ()
@@ -56,11 +59,13 @@ target_include_directories(optiling PRIVATE
 target_sources(opsproto PRIVATE
         grouped_matmul_proto.cpp
         grouped_matmul_proto_quant_checker.cpp
+        grouped_matmul_proto_weight_quant_checker.cpp
 )
 
 file(GLOB _GMM_Aclnn_header
         ${CMAKE_CURRENT_SOURCE_DIR}/aclnn_grouped_matmul_util.h
         ${CMAKE_CURRENT_SOURCE_DIR}/aclnn_grouped_matmul_910_95_checker.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/aclnn_grouped_matmul_weight_quant_910_95_checker.h
         ${CMAKE_CURRENT_SOURCE_DIR}/aclnn_grouped_matmul*.h)
 
 install(FILES ${_GMM_Aclnn_header}

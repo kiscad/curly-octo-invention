@@ -18,6 +18,7 @@
 #include "register/op_impl_registry.h"
 #include "log/ops_log.h"
 #include "platform/platform_info.h"
+#include "grouped_matmul_proto_weight_quant_checker.h"
 #include "grouped_matmul_proto_quant_checker.h"
 #include "grouped_matmul_proto_common_util.h"
 
@@ -1295,6 +1296,22 @@ static ge::graphStatus GMMSetOutputShape(gert::InferShapeContext* context, GMMAt
     return GRAPH_SUCCESS;
 }
 
+static graphStatus InferShape4DavidWeightQuantGMM(gert::InferShapeContext *context)
+{
+    GroupedMatmulWeightQuantChecker davidWeightQuantGMMChecker;
+    GroupedMatmulCommonUtil utilForDavidWeightQuantGMM;
+    OPS_CHECK(GetAttrsValue(context, utilForDavidWeightQuantGMM.attrsInfo) != GRAPH_SUCCESS,
+              OPS_LOG_E(context->GetNodeName(), "GetAttrsValue failed"), return GRAPH_FAILED);
+    OPS_CHECK(davidWeightQuantGMMChecker.GetXAndWeightDimValue(context, utilForDavidWeightQuantGMM.attrsInfo) !=
+                  GRAPH_SUCCESS,
+              OPS_LOG_E(context->GetNodeName(), "GetXAndWeightDimValue failed"), return GRAPH_FAILED);
+    OPS_CHECK(davidWeightQuantGMMChecker.CheckShape(context, utilForDavidWeightQuantGMM) != GRAPH_SUCCESS,
+              OPS_LOG_E(context->GetNodeName(), "CheckShape failed"), return GRAPH_FAILED);
+    OPS_CHECK(davidWeightQuantGMMChecker.InferOutShape(context) != GRAPH_SUCCESS,
+              OPS_LOG_E(context->GetNodeName(), "InferOutShape failed"), return GRAPH_FAILED);
+    return GRAPH_SUCCESS;
+}
+
 static graphStatus InferShape4DavidQuantGMM(gert::InferShapeContext* context) {
     GroupedMatmulQuantChecker davidQuantGMMChecker;
     GroupedMatmulCommonUtil utilForDavidQuantGMM;
@@ -1307,6 +1324,18 @@ static graphStatus InferShape4DavidQuantGMM(gert::InferShapeContext* context) {
     OPS_CHECK(davidQuantGMMChecker.InferOutShape(context, utilForDavidQuantGMM.attrsInfo) != GRAPH_SUCCESS,
               OPS_LOG_E(context->GetNodeName(), "InferOutShape failed"), return GRAPH_FAILED);
     return GRAPH_SUCCESS;
+}
+
+template <typename T>
+static bool IsDavidWeightQuantGMMByShape(T context)
+{
+    auto xDesc = context->GetDynamicInputDesc(GMM_INDEX_IN_X, 0);
+    auto weightDesc = context->GetDynamicInputDesc(GMM_INDEX_IN_WEIGHT, 0);
+    OPS_LOG_E_IF_NULL("xDesc", xDesc, return false);
+    OPS_LOG_E_IF_NULL("weightDesc", weightDesc, return false);
+    DataType xDtype = xDesc->GetDataType();
+    DataType weightDtype = weightDesc->GetDataType();
+    return GetSizeByDataType(xDtype) != GetSizeByDataType(weightDtype);
 }
 
 template<typename T>
@@ -1335,10 +1364,16 @@ static ge::graphStatus InferShape4GroupedMatmul(gert::InferShapeContext* context
     fe::PlatformInfo platformInfo;
     fe::OptionalInfo optionalInfo;
     auto ret = fe::PlatformInfoManager::Instance().GetPlatformInfoWithOutSocVersion(platformInfo, optionalInfo);
-    if (ret == GRAPH_SUCCESS && GmmDavidSupportSoc.count(platformInfo.str_info.short_soc_version) > 0 && isDavidQuantGMMByShape(context)) {
-        OPS_CHECK(InferShape4DavidQuantGMM(context) != GRAPH_SUCCESS,
-                  OPS_LOG_E(context->GetNodeName(), "Check params failed"), return GRAPH_FAILED);
-        return GRAPH_SUCCESS;
+    if (ret == GRAPH_SUCCESS && GmmDavidSupportSoc.count(platformInfo.str_info.short_soc_version) > 0) {
+        if (isDavidQuantGMMByShape(context)) {
+            OPS_CHECK(InferShape4DavidQuantGMM(context) != GRAPH_SUCCESS,
+                      OPS_LOG_E(context->GetNodeName(), "Check params failed"), return GRAPH_FAILED);
+            return GRAPH_SUCCESS;
+        } else if (IsDavidWeightQuantGMMByShape(context)) {
+            OPS_CHECK(InferShape4DavidWeightQuantGMM(context) != GRAPH_SUCCESS,
+                      OPS_LOG_E(context->GetNodeName(), "Check params failed"), return GRAPH_FAILED);
+            return GRAPH_SUCCESS;
+        }
     }
     GMMAttrs gmmAttrs{GMM_X_Y_SEPARATED, 0, GMM_NO_SPLIT, false, false, 0, 0};
     OPS_CHECK(GetAttrsValue(context, gmmAttrs) != GRAPH_SUCCESS || CheckAttrs(context, gmmAttrs) != GRAPH_SUCCESS,
@@ -1578,6 +1613,15 @@ static graphStatus CheckQuantParamsDtype(const gert::InferDataTypeContext* conte
     return GRAPH_SUCCESS;
 }
 
+static graphStatus InferDtype4DavidWeightQuantGMM(gert::InferDataTypeContext *context)
+{
+    GroupedMatmulWeightQuantChecker davidWeightQuantGMMChecker;
+    OPS_CHECK(davidWeightQuantGMMChecker.CheckDtype(context) != GRAPH_SUCCESS,
+              OPS_LOG_E(context->GetNodeName(), "CheckDtype failed"), return GRAPH_FAILED);
+    OPS_CHECK(davidWeightQuantGMMChecker.InferOutDtype(context) != GRAPH_SUCCESS,
+              OPS_LOG_E(context->GetNodeName(), "SetYDtype failed"), return GRAPH_FAILED);
+    return GRAPH_SUCCESS;
+}
 
 static graphStatus InferDtype4DavidQuantGMM(gert::InferDataTypeContext* context) {
     GroupedMatmulQuantChecker davidQuantGMMChecker;
@@ -1591,19 +1635,24 @@ static graphStatus InferDtype4DavidQuantGMM(gert::InferDataTypeContext* context)
     return GRAPH_SUCCESS;
 }
 
-static graphStatus InferDataType4GroupedMatmul(gert::InferDataTypeContext* context) {
+static graphStatus InferDataType4GroupedMatmul(gert::InferDataTypeContext *context){
     OPS_LOG_E_IF_NULL("context", context, return ge::GRAPH_FAILED);
     fe::PlatformInfo platformInfo;
     fe::OptionalInfo optionalInfo;
     auto ret = fe::PlatformInfoManager::Instance().GetPlatformInfoWithOutSocVersion(platformInfo, optionalInfo);
-    if (ret == GRAPH_SUCCESS && GmmDavidSupportSoc.count(platformInfo.str_info.short_soc_version) > 0 && isDavidQuantGMMByShape(context)) {
-        OPS_CHECK(InferDtype4DavidQuantGMM(context) != GRAPH_SUCCESS,
-                  OPS_LOG_E(context->GetNodeName(), "InferDtype4DavidQuantGMM failed"), return GRAPH_FAILED);
-        return GRAPH_SUCCESS;
+    if (ret == GRAPH_SUCCESS && GmmDavidSupportSoc.count(platformInfo.str_info.short_soc_version) > 0) {
+        if (isDavidQuantGMMByShape(context)) {
+            OPS_CHECK(InferDtype4DavidQuantGMM(context) != GRAPH_SUCCESS,
+                      OPS_LOG_E(context->GetNodeName(), "InferDtype4DavidQuantGMM failed"), return GRAPH_FAILED);
+            return GRAPH_SUCCESS;
+        } else if (IsDavidWeightQuantGMMByShape(context)) {
+            OPS_CHECK(InferDtype4DavidWeightQuantGMM(context) != GRAPH_SUCCESS,
+                      OPS_LOG_E(context->GetNodeName(), "InferDtype4DavidWeightQuantGMM failed"), return GRAPH_FAILED);
+            return GRAPH_SUCCESS;
+        }
     }
     OPS_CHECK(CheckFunctionParamsForDtype(context) != GRAPH_SUCCESS,
-              OPS_LOG_E(context->GetNodeName(), "CheckFunctionParamsForDtype failed!"),
-              return GRAPH_FAILED);
+              OPS_LOG_E(context->GetNodeName(), "CheckFunctionParamsForDtype failed!"), return GRAPH_FAILED);
 
     auto x0Dtype = context->GetDynamicInputDataType(GMM_INDEX_IN_X, 0);
     auto weight0Dtype = context->GetDynamicInputDataType(GMM_INDEX_IN_WEIGHT, 0);
@@ -1623,8 +1672,7 @@ static graphStatus InferDataType4GroupedMatmul(gert::InferDataTypeContext* conte
         yDtype = it->second;
         if (*outputDtype != GMM_OUT_DTYPE_INT32) {  // output dtype is int32, this scene does not need scale
             OPS_CHECK(CheckQuantParamsDtype(context, *outputDtype, yDtype) != GRAPH_SUCCESS,
-                    OPS_LOG_E(context->GetNodeName(), "Check quant params data type failed!"),
-                    return GRAPH_FAILED);
+                      OPS_LOG_E(context->GetNodeName(), "Check quant params data type failed!"), return GRAPH_FAILED);
         }
     }
     if (isA8W4 && outputDtype != nullptr) {
@@ -1635,9 +1683,7 @@ static graphStatus InferDataType4GroupedMatmul(gert::InferDataTypeContext* conte
                   return GRAPH_FAILED);
         yDtype = it->second;
     }
-    for (size_t k = 0; k < numY; k++) {
-        context->SetOutputDataType(GMM_INDEX_OUT_Y + k, yDtype);
-    }
+    for (size_t k = 0; k < numY; k++) {context->SetOutputDataType(GMM_INDEX_OUT_Y + k, yDtype);}
     return GRAPH_SUCCESS;
 }
 

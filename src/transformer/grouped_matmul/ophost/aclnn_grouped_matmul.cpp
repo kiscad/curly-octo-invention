@@ -37,6 +37,7 @@
 
 #include "aclnn_grouped_matmul_util.h"
 #include "aclnn_grouped_matmul_910_95_checker.h"
+#include "aclnn_grouped_matmul_weight_quant_910_95_checker.h"
 
 using namespace op;
 
@@ -88,6 +89,11 @@ namespace {
       return true;
     }
     return ge::GetSizeByDataType(xDtype) == 1 && ge::GetSizeByDataType(weightDtype) == 1;
+  }
+
+  bool IsWeightQuant(const DataType &xDtype, const DataType &weightDtype)
+  {
+    return ge::GetSizeByDataType(xDtype) != ge::GetSizeByDataType(weightDtype);
   }
 }
 
@@ -816,10 +822,11 @@ static aclnnStatus CheckFunctionParams(const gmm::GroupedMatmulParams &gmmParams
     CHECK_COND(isAllInputFP16, ACLNN_ERR_PARAM_INVALID, "Only float16 is supported on Ascend310P platforms.");
     CHECK_COND(isNoActivation, ACLNN_ERR_PARAM_INVALID, "Activation is not supported on Ascend310P platforms.");
   } else if (GetCurrentPlatformInfo().GetSocVersion() == SocVersion::ASCEND910_95) {
+    CHECK_COND(isNoActivation, ACLNN_ERR_PARAM_INVALID, "Activation is not supported on Ascend910_95 platforms.");
     if (isQuant(gmmParams.xDtype, weightDtype)) {
-      CHECK_COND(isNoActivation, ACLNN_ERR_PARAM_INVALID, "Activation is not supported on Ascend910_95 platforms.");
-      gmm::AclnnGroupedMatmul91095Checker checker(gmmParams);
-      return checker.CheckGroupedMatmul91095();
+      return gmm::AclnnGroupedMatmul91095Checker(gmmParams).CheckGroupedMatmul91095();
+    } else if (IsWeightQuant(gmmParams.xDtype, weightDtype)) {
+      return gmm::AclnnGroupedMatmulWeightQuant91095Checker(gmmParams).CheckGroupedMatmulWeightQuant91095();
     }
   }
 
@@ -1414,6 +1421,20 @@ static aclnnStatus CheckZeroShape(gmm::GroupedMatmulParams &params, uint64_t *wo
     return ACLNN_SUCCESS;
 }
 
+static void SetAntiQuantParamsTensorEmpty91095(gmm::GroupedMatmulParams &params, aclOpExecutor *executor)
+{
+    DataType weightDtype = (*params.weight)[0]->GetDataType();
+    if (GetCurrentPlatformInfo().GetSocVersion() == SocVersion::ASCEND910_95 &&
+        IsWeightQuant(params.xDtype, weightDtype)) {
+        aclTensorList *emptyBiasList = nullptr;
+        CreateEmptyTensor(ToAclDataType(params.xDtype), params.biasOptional, emptyBiasList, executor);
+
+        aclTensorList *emptyAntiquantOffsetList = nullptr;
+        CreateEmptyTensor(ToAclDataType(params.xDtype), params.antiquantOffsetOptional, emptyAntiquantOffsetList,
+                          executor);
+    }
+}
+
 static void SetParamsTensorEmpty(gmm::GroupedMatmulParams &params, aclOpExecutor *executor) {
   aclTensorList *emptyBiasList = nullptr;
   DataType weightDtype = (*(params.weight))[0]->GetDataType();
@@ -1581,6 +1602,7 @@ static aclnnStatus GetGMMResultByL0Api(gmm::GroupedMatmulParams &params, uint64_
   CHECK_COND(gmm::BIAS_DTYPE.find(params.xDtype) != gmm::BIAS_DTYPE.cend(), ACLNN_ERR_PARAM_INVALID,
              "GMM: Cannot find bias dtype match with xDtype[%s]", op::ToString(params.xDtype).GetString());
 
+  SetAntiQuantParamsTensorEmpty91095(params, executorPtr);
   SetParamsTensorEmpty(params, executorPtr);  // create empty tensorLists
 
   SetTransposedTensorListContiguous(params, executorPtr);

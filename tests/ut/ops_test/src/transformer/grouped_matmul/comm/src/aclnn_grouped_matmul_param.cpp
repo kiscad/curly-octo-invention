@@ -76,7 +76,7 @@ AclnnGroupedMatmulParam::~AclnnGroupedMatmulParam()
         auto ret = aclDestroyIntArray(aclnnTuningConfigIntAry);
         LOG_IF_EXPR(ret != ACL_SUCCESS, LOG_ERR("aclnnTuningConfigIntAry failed, ERROR: %d", ret),
                     aclnnTuningConfigIntAry = nullptr);
-    }    
+    }
 }
 
 bool AclnnGroupedMatmulParam::Init()
@@ -88,25 +88,7 @@ bool AclnnGroupedMatmulParam::Init()
         aclnnBias = ops::adv::tests::utils::AclnnTensorList(mTensorLists["bias"]);
     }
     aclnnY = ops::adv::tests::utils::AclnnTensorList(mTensorLists["y"]);
-    if (mFunctionType == FunctionType::QUANT) {
-        aclnnScale = ops::adv::tests::utils::AclnnTensorList(mTensorLists["scale"]);
-        iter = mTensorLists.find("offset");
-        if (iter != mTensorLists.end()) {
-            aclnnOffset = ops::adv::tests::utils::AclnnTensorList(mTensorLists["offset"]);
-        }
-    } else if (mFunctionType == FunctionType::ANTIQUANT) {
-        aclnnAntiquantScale = ops::adv::tests::utils::AclnnTensorList(mTensorLists["antiquant_scale"]);
-        aclnnAntiquantOffset = ops::adv::tests::utils::AclnnTensorList(mTensorLists["antiquant_offset"]);
-    } else if (mFunctionType == FunctionType::QUANT_PERTOKEN || mFunctionType == FunctionType::MXFP) {
-        bool scaleTrans = mFunctionType == FunctionType::MXFP ? mTransposeWeight : false;
-        bool pertokenScaleTrans = mFunctionType == FunctionType::MXFP ? mTransposeX : false;
-        aclnnScale = ops::adv::tests::utils::AclnnTensorList(mTensorLists["scale"], scaleTrans);
-        aclnnPerTokenScale = ops::adv::tests::utils::AclnnTensorList(mTensorLists["pertoken_scale"], pertokenScaleTrans);
-        iter = mTensorLists.find("offset");
-        if (iter != mTensorLists.end()) {
-            aclnnOffset = ops::adv::tests::utils::AclnnTensorList(mTensorLists["offset"]);
-        }
-    }
+    InitFunctionParams();
     auto ret = InitGroupList();
     LOG_IF_EXPR(ret == false, LOG_ERR("InitGroupList faild"), return false);
     auto ret_tuningConfig = InitTuningConfig();
@@ -135,6 +117,33 @@ bool AclnnGroupedMatmulParam::Init()
         }
     }
     return true;
+}
+
+void AclnnGroupedMatmulParam::InitFunctionParams()
+{
+    if (mFunctionType == FunctionType::QUANT) {
+        aclnnScale = ops::adv::tests::utils::AclnnTensorList(mTensorLists["scale"]);
+        auto iter = mTensorLists.find("offset");
+        if (iter != mTensorLists.end()) {
+            aclnnOffset = ops::adv::tests::utils::AclnnTensorList(mTensorLists["offset"]);
+        }
+    } else if (mFunctionType == FunctionType::ANTIQUANT) {
+        aclnnAntiquantScale = ops::adv::tests::utils::AclnnTensorList(mTensorLists["antiquant_scale"]);
+        auto iter = mTensorLists.find("antiquant_offset");
+        if (iter != mTensorLists.end()) {
+            aclnnAntiquantOffset = ops::adv::tests::utils::AclnnTensorList(mTensorLists["antiquant_offset"]);
+        }
+    } else if (mFunctionType == FunctionType::QUANT_PERTOKEN || mFunctionType == FunctionType::MXFP) {
+        bool scaleTrans = mFunctionType == FunctionType::MXFP ? mTransposeWeight : false;
+        bool pertokenScaleTrans = mFunctionType == FunctionType::MXFP ? mTransposeX : false;
+        aclnnScale = ops::adv::tests::utils::AclnnTensorList(mTensorLists["scale"], scaleTrans);
+        aclnnPerTokenScale =
+            ops::adv::tests::utils::AclnnTensorList(mTensorLists["pertoken_scale"], pertokenScaleTrans);
+        auto iter = mTensorLists.find("offset");
+        if (iter != mTensorLists.end()) {
+            aclnnOffset = ops::adv::tests::utils::AclnnTensorList(mTensorLists["offset"]);
+        }
+    }
 }
 
 bool AclnnGroupedMatmulParam::InitGroupList()

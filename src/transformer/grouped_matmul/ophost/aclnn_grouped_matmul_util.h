@@ -29,6 +29,9 @@ constexpr size_t SPLIT_K_SINGLE_WEIGHT_DIM = 2;
 constexpr int64_t MX_GROUP_SIZE = 32;
 constexpr int64_t EVEN_FACTOR = 2;
 
+constexpr int64_t N_K_MAX_VALUE_WEIGHT_QUANT = 65535;
+constexpr int64_t N_K_ALIGN_VALUE_WEIGHT_QUANT = 32;
+
 enum class GMMApiVersion : uint32_t {
     V1 = 1,
     V2 = 2,

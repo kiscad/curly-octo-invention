@@ -51,6 +51,7 @@ constexpr int64_t GMM_OUT_DTYPE_INT32 = 2L;
 constexpr int64_t GMM_MAX_GROUP_LIST_SIZE_ARRAY = 128L;
 constexpr int64_t GMM_MAX_GROUP_LIST_SIZE_TENSOR = 1024L;
 constexpr int64_t GMM_MAX_INNER_AXIS = 65535L;
+constexpr int64_t GMM_N_K_ALIGN_VALUE_WEIGHT_QUANT = 32L;
 constexpr size_t GMM_MAX_FM_DIM = 6UL;
 constexpr size_t GMM_MIN_FM_DIM = 2UL;
 constexpr size_t GMM_MIN_WEIGHT_DIM = 2UL;

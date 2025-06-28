@@ -73,6 +73,7 @@ public:
     bool Init();
 
 private:
+    void InitFunctionParams();
     bool InitGroupList();
     bool InitTuningConfig();
 };
