@@ -1,0 +1,6 @@
+nodes:
+  - backend: pyaclnn
+    task: ['accuracy']
+    devices: [7]
+  - backend: cpu
+    task: ['accuracy'] 
