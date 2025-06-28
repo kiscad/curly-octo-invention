@@ -2966,19 +2966,9 @@ IncreFlashAttentionAttenPreloadMla<IFAT>::DealBmm2ResBaseBlock(const ExtraInfoMl
         DataCopy(tmpBmm2ResUb, mm2ResGm[srcGmOffset + batchBase], vec2ComputeSize);
         inputQue1.EnQue(tmpBmm2ResUb);
         inputQue1.DeQue<MM2_OUT_T>();
-        if constexpr (QUANT) {
-            Cast(bmm2ResUb, tmpBmm2ResUb, RoundMode::CAST_NONE, vec2ComputeSize);
-            inputQue1.FreeTensor(tmpBmm2ResUb);
-
-            uint32_t baseOffset = startRow * BLOCK_ELEMENT_NUM;
-            uint32_t idx = info.loop % (PRE_LOAD_NUM_MLA);
-            LocalTensor<T> maxP = pMaxUb[idx * QMAX_UB_SIZE / sizeof(T) + baseOffset];
-            RowMuls(bmm2ResUb, bmm2ResUb, maxP, dealRowCount, columnCount, actualColumnCount); // max(p)
-            pipe_barrier(PIPE_V);
-        } else {
-            DataCopy(bmm2ResUb, tmpBmm2ResUb, vec2ComputeSize);
-            inputQue1.FreeTensor(tmpBmm2ResUb);
-        }
+        
+        DataCopy(bmm2ResUb, tmpBmm2ResUb, vec2ComputeSize);
+        inputQue1.FreeTensor(tmpBmm2ResUb);
 
         // 除第一个循环外，均需要更新中间计算结果
         if (!info.isFirstSInnerLoop) {
@@ -3010,12 +3000,6 @@ IncreFlashAttentionAttenPreloadMla<IFAT>::DealBmm2ResBaseBlock(const ExtraInfoMl
         if (info.s2Idx + 1 == info.curSInnerLoopTimes) {
             pipe_barrier(PIPE_V);
             uint32_t idx = info.loop % (PRE_LOAD_NUM_MLA);
-#ifdef QUANT_MM2_FP16
-            if constexpr (QUANT) {
-                Muls(bmm2ResUb, bmm2ResUb, (T)(1024.0), dealRowCount * columnCount);
-            }
-#endif
-
 #ifdef IFA_SOFTMAX_WITHOUT_BRC
             LocalTensor<T> tmpSumBrcbResUb = tmpBuff2.Get<T>();
             Brcb(tmpSumBrcbResUb, softmaxSumUb[idx * BUFFER_SIZE_BYTE_2K / sizeof(T) + startRow], (dealRowCount + 7) / 8, {1, 8});
@@ -3024,8 +3008,6 @@ IncreFlashAttentionAttenPreloadMla<IFAT>::DealBmm2ResBaseBlock(const ExtraInfoMl
 #else
             RowDivs(bmm2ResUb, bmm2ResUb, softmaxSumUb[idx * BUFFER_SIZE_BYTE_2K / sizeof(T) + baseOffset], dealRowCount, columnCount, actualColumnCount);
 #endif
-            pipe_barrier(PIPE_V);
-            Muls(bmm2ResUb, bmm2ResUb, deqScale2Val * scaleP2, dealRowCount * columnCount);
             pipe_barrier(PIPE_V);
             Bmm2ResCopyOut(info, bmm2ResUb, startRow, dealRowCount, columnCount, actualColumnCount);
         } else {
