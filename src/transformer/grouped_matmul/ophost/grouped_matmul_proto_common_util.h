@@ -61,6 +61,13 @@ constexpr size_t GMM_SPLIT_K_SINGLE_WEIGHT_DIM = 2UL;
 constexpr size_t PENULTIMATE_DIM = 2UL;
 constexpr int64_t PERTILE_GROUP_SIZE = 128UL;
 constexpr int64_t MX_GROUP_SIZE = 32UL;
+constexpr size_t GMM_A8W4_OFFSET_DIM_NUM = 3UL;
+constexpr size_t GMM_A8W4_BIAS_DIM_NUM = 2UL;
+// The optional values of {k,n} for A8W4 are {{7168,4096}, {2048,7168}}
+constexpr size_t GMM_A8W4_K1 = 7168;
+constexpr size_t GMM_A8W4_N1 = 4096;
+constexpr size_t GMM_A8W4_K2 = 2048;
+constexpr size_t GMM_A8W4_N2 = 7168;
 
 struct GMMAttrs {
     int64_t splitItem;

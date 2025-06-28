@@ -47,7 +47,8 @@ TILING_DATA_FIELD_DEF(uint64_t, n);                    // for A8W4 MSD
 TILING_DATA_FIELD_DEF(uint64_t, vBaseM);               // for A8W4 MSD
 TILING_DATA_FIELD_DEF(uint64_t, parallNum);            // for A8W4 MSD
 TILING_DATA_FIELD_DEF(uint64_t, quantGroupNum);        // for A8W4 MSD
-TILING_DATA_FIELD_DEF(uint64_t, isPreTiling);        
+TILING_DATA_FIELD_DEF(uint64_t, isPreTiling);
+TILING_DATA_FIELD_DEF(uint32_t, withOffset);    
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(GMMBaseParamsOp, GMMBaseParams)
 

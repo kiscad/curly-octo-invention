@@ -568,6 +568,53 @@ static ge::graphStatus CheckGroupedMatmulQuant(gert::InferShapeContext* context,
               return GRAPH_FAILED);
     return GRAPH_SUCCESS;
 }
+static bool isA8W4AsymmetricQuant(gert::InferShapeContext* context) {
+    auto offsetShape = context->GetDynamicInputShape(GMM_INDEX_IN_OFFSET, 0);
+    if (offsetShape == nullptr) {
+        return false;
+    }
+    size_t offsetDimNum = offsetShape->GetDimNum();
+    if (offsetDimNum != GMM_A8W4_OFFSET_DIM_NUM) {
+        return false;
+    }
+    auto weightShape = context->GetDynamicInputShape(GMM_INDEX_IN_WEIGHT, 0);
+    if (offsetShape->GetDim(0) == weightShape->GetDim(0) && offsetShape->GetDim(1) == 1 
+        && offsetShape->GetDim(GMM_A8W4_OFFSET_DIM_NUM - 1) == weightShape->GetDim(GMM_A8W4_OFFSET_DIM_NUM - 1)) {
+        return true;
+    }
+    return false;
+}
+static ge::graphStatus CheckA8W4AsymQuantParams(gert::InferShapeContext* context, const GMMParamsInfo& paramsInfo) {
+    OPS_CHECK(paramsInfo.platform == PlatformID::ASCEND310P,
+              OPS_LOG_E(context->GetNodeName(), "quant cases do not support on Ascend310P."),
+              return GRAPH_FAILED);
+    auto xShape = context->GetDynamicInputShape(GMM_INDEX_IN_X, 0);
+    OPS_LOG_E_IF_NULL(context, xShape, return ge::GRAPH_FAILED);
+    auto weightShape = context->GetDynamicInputShape(GMM_INDEX_IN_WEIGHT, 0);
+    OPS_LOG_E_IF_NULL(context, weightShape, return ge::GRAPH_FAILED);
+    auto biasShape = context->GetDynamicInputShape(GMM_INDEX_IN_BIAS, 0);
+    OPS_LOG_E_IF_NULL(context, biasShape, return ge::GRAPH_FAILED);
+    auto scaleShape = context->GetDynamicInputShape(GMM_INDEX_IN_SCALE, 0);
+    OPS_LOG_E_IF_NULL(context, scaleShape, return ge::GRAPH_FAILED);
+    size_t biasDimNum = biasShape->GetDimNum();
+    size_t scaleDimNum = scaleShape->GetDimNum();
+    int64_t e = weightShape->GetDim(0);
+    int64_t k = xShape->GetDim(1);
+    int64_t n = weightShape->GetDim(GMM_A8W4_OFFSET_DIM_NUM - 1);
+
+    // The optional values of {k,n} for A8W4 are {{7168,4096}, {2048,7168}}
+    OPS_CHECK(!((k == GMM_A8W4_K1 && n == GMM_A8W4_N1) || (k == GMM_A8W4_K2 || n == GMM_A8W4_N2)),
+              OPS_LOG_E(context->GetNodeName(), "(k,n) currently only supports shapes of (7168,4096) or (2048,7168)"),
+              return GRAPH_FAILED);
+    OPS_CHECK(biasDimNum != GMM_A8W4_BIAS_DIM_NUM || biasShape->GetDim(0) != e || biasShape->GetDim(1) != n,
+              OPS_LOG_E(context->GetNodeName(), "bias shape is invalid, must be (e,n)."),
+              return GRAPH_FAILED);
+    auto isScaleInvalid = !(scaleDimNum == GMM_A8W4_OFFSET_DIM_NUM && scaleShape->GetDim(0) == e
+            && scaleShape->GetDim(1) == 1 && scaleShape->GetDim(GMM_A8W4_OFFSET_DIM_NUM - 1) == n);
+    OPS_CHECK(isScaleInvalid, OPS_LOG_E(context->GetNodeName(), "scale shape is invalid, must be (e,1,n)."),
+            return GRAPH_FAILED);
+    return GRAPH_SUCCESS;
+}
 
 static int64_t GetPergroupSize(const GMMAttrs& gmmAttrs, bool isSingleWeight,
                                const gert::Shape* wShape, const gert::Shape* shape) {
@@ -639,26 +686,7 @@ static ge::graphStatus CheckGroupedMatmulAntiQuantForShape(gert::InferShapeConte
               "Detected antiquant, but quant inputs is not empty!"), return GRAPH_FAILED);
     return GRAPH_SUCCESS;
 }
-
-static ge::graphStatus CheckFunctionParamsForShape(gert::InferShapeContext* context, const GMMAttrs& gmmAttrs,
-                                                   GMMParamsInfo& paramsInfo) {
-    if (context == nullptr) {
-        return GRAPH_FAILED;
-    }
-
-    fe::PlatformInfo platformInfo;
-    fe::OptionalInfo optionalInfo;
-    auto ret = fe::PlatformInfoManager::Instance().GetPlatformInfoWithOutSocVersion(platformInfo, optionalInfo);
-    if (ret != ge::GRAPH_SUCCESS) {
-        paramsInfo.platform = PlatformID::UNKNOWN;
-        OPS_LOG_W(context->GetNodeName(), "Cannot get platform info!");
-        return GRAPH_SUCCESS;
-    } else {
-        paramsInfo.platform = (optionalInfo.soc_version.find("310P") != std::string::npos) ?
-                                PlatformID::ASCEND310P : (optionalInfo.soc_version.find("910_95") != std::string::npos) ?
-                                PlatformID::ASCEND910_95 : PlatformID::ASCEND910B;
-    }
-
+static ge::graphStatus CheckQuantParams(gert::InferShapeContext* context, const GMMAttrs& gmmAttrs, GMMParamsInfo& paramsInfo) {
     auto x0Desc = context->GetDynamicInputDesc(GMM_INDEX_IN_X, 0);
     OPS_LOG_E_IF_NULL(context, x0Desc, return ge::GRAPH_FAILED);
     DataType xDtype = x0Desc->GetDataType();
@@ -666,7 +694,10 @@ static ge::graphStatus CheckFunctionParamsForShape(gert::InferShapeContext* cont
     OPS_LOG_E_IF_NULL(context, w0Desc, return ge::GRAPH_FAILED);
     DataType weightDtype = w0Desc->GetDataType();
     if (xDtype == DataType::DT_INT8 && weightDtype == DataType::DT_INT4) {
-        return GRAPH_SUCCESS;
+        if (!isA8W4AsymmetricQuant(context)) {
+            return GRAPH_SUCCESS;
+        }
+        return CheckA8W4AsymQuantParams(context, paramsInfo);
     }
     if ((xDtype == DataType::DT_BF16 || xDtype == DataType::DT_FLOAT16 ||
         xDtype == DataType::DT_FLOAT) && xDtype == weightDtype) {
@@ -684,7 +715,28 @@ static ge::graphStatus CheckFunctionParamsForShape(gert::InferShapeContext* cont
     }
     return GRAPH_SUCCESS;
 }
-
+static ge::graphStatus CheckFunctionParamsForShape(gert::InferShapeContext* context, const GMMAttrs& gmmAttrs,
+                                                   GMMParamsInfo& paramsInfo) {
+    if (context == nullptr) {
+        return GRAPH_FAILED;
+    }
+    fe::PlatformInfo platformInfo;
+    fe::OptionalInfo optionalInfo;
+    auto ret = fe::PlatformInfoManager::Instance().GetPlatformInfoWithOutSocVersion(platformInfo, optionalInfo);
+    if (ret != ge::GRAPH_SUCCESS) {
+        paramsInfo.platform = PlatformID::UNKNOWN;
+        OPS_LOG_W(context->GetNodeName(), "Cannot get platform info!");
+        return GRAPH_SUCCESS;
+    } else {
+        paramsInfo.platform = (optionalInfo.soc_version.find("310P") != std::string::npos) ?
+                                PlatformID::ASCEND310P : (optionalInfo.soc_version.find("910_95") != std::string::npos) ?
+                                PlatformID::ASCEND910_95 : PlatformID::ASCEND910B;
+    }
+    OPS_CHECK(CheckQuantParams(context, gmmAttrs, paramsInfo) != GRAPH_SUCCESS,
+                  OPS_LOG_E(context->GetNodeName(), "CheckQuantParams failed!"),
+                  return GRAPH_FAILED);
+    return GRAPH_SUCCESS;
+}
 static ge::graphStatus CheckDimNumAndGroupListNoSplitAndFormat(const gert::InferShapeContext* context,
     uint64_t tensorListLength, const size_t numWeight) {
     // when groupList is not empty, check its size equal with the length of x.

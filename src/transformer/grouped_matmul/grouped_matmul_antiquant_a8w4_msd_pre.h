@@ -31,6 +31,8 @@ constexpr int TWO = 2;
 constexpr int EIGHT = 8;
 constexpr size_t LEN_128 = 128;     // 16bit operator
 constexpr int DATA_BLOCK_SIZE_32 = 32;
+constexpr uint32_t WITH_OFFSET = 1;
+
 class GMMA8W4PreProcess {
 public:
     __aicore__ inline GMMA8W4PreProcess(){};
@@ -42,6 +44,7 @@ private:
     TQue<QuePosition::VECOUT, BUFFER_NUM_A8W4_PRE> vecOutQueueA2;
 
     TQue<QuePosition::VECOUT, BUFFER_NUM_A8W4_PRE> vecOutQueueA3;
+    TQue<QuePosition::VECOUT, BUFFER_NUM_A8W4_PRE> vecOutQueueA3Float;
     TQue<QuePosition::VECOUT, BUFFER_NUM_A8W4_PRE> vecOutQueueA4;
     TQue<QuePosition::VECOUT, BUFFER_NUM_A8W4_PRE> vecOutQueueA5;
     TQue<QuePosition::VECOUT, BUFFER_NUM_A8W4_PRE> vecOutQueue0F;
@@ -49,8 +52,11 @@ private:
     TQue<QuePosition::VECIN, BUFFER_NUM_A8W4_PRE> vecInQueueGF;
     TQue<QuePosition::VECIN, BUFFER_NUM_A8W4_PRE> vecInWork;
 
+    TQue<QuePosition::VECOUT, BUFFER_NUM_A8W4_PRE> vecOutQueueRowSum;
+
     LocalTensor<int8_t> xTensor;
     LocalTensor<half> xHighHalfTensor;
+    LocalTensor<float> xHighFloatTensor;
     LocalTensor<half> xLowHalfTensor;
     LocalTensor<half> xLowHalfTensor2;
     LocalTensor<int4b_t> xHighI4Tensor;
@@ -59,9 +65,13 @@ private:
     LocalTensor<int64_t> groupListTensor;
     LocalTensor<float> groupListFTensor;
     LocalTensor<float> workTensor;
+    LocalTensor<float> xRowSumTensor;
+
     GlobalTensor<int8_t> xGm;
     GlobalTensor<int8_t> yGm;
     GlobalTensor<int64_t> groupListGm;
+    GlobalTensor<float> xRowSumGm;
+
     uint32_t vK;
     uint32_t vKAlign;
     uint32_t totalGroup{0};
@@ -70,6 +80,8 @@ private:
     uint32_t currentNum;
     uint32_t startNum;
     uint32_t groupNum;
+    uint32_t xRowSumRepeatNum;
+    uint32_t withOffset;
 };
 
 __aicore__ inline void GMMA8W4PreProcess::Init(GM_ADDR x, GM_ADDR y, GM_ADDR groupList, GM_ADDR workspace, const GMMBaseParams& tilingData, TPipe *pipe){
@@ -78,6 +90,7 @@ __aicore__ inline void GMMA8W4PreProcess::Init(GM_ADDR x, GM_ADDR y, GM_ADDR gro
     groupListGm.SetGlobalBuffer((__gm__ int64_t *)groupList);
 
     vK = tilingData.k;
+    withOffset = tilingData.withOffset;
     pipe->InitBuffer(vecInQueueX, BUFFER_NUM_A8W4_PRE, vK * sizeof(int8_t)); // 2KB
     pipe->InitBuffer(vecOutQueueA1, BUFFER_NUM_A8W4_PRE, vK * sizeof(int4b_t)); // 1KB
     
@@ -93,6 +106,13 @@ __aicore__ inline void GMMA8W4PreProcess::Init(GM_ADDR x, GM_ADDR y, GM_ADDR gro
     pipe->InitBuffer(vecInQueueG, BUFFER_NUM_A8W4_PRE, Ceil(groupNum * sizeof(int64_t), DATA_BLOCK_SIZE_32));
     pipe->InitBuffer(vecInQueueGF, BUFFER_NUM_A8W4_PRE, Ceil(groupNum * sizeof(float), DATA_BLOCK_SIZE_32));
     pipe->InitBuffer(vecInWork, BUFFER_NUM_A8W4_PRE, BUFFER_SIZE_256B * sizeof(float));
+
+    if (withOffset == WITH_OFFSET) {
+        xRowSumGm.SetGlobalBuffer((__gm__ float *)workspace);
+        pipe->InitBuffer(vecOutQueueA3Float, BUFFER_NUM_A8W4_PRE, vK * sizeof(float));
+        pipe->InitBuffer(vecOutQueueRowSum, BUFFER_NUM_A8W4_PRE, 1 * sizeof(float));
+    }
+
     startNum = GetBlockIdx();
     blockDim = GetBlockNum() * GetTaskRation();
 }
@@ -107,6 +127,12 @@ __aicore__ inline void GMMA8W4PreProcess::Process()
     xLowHalfTensor = vecOutQueueA4.AllocTensor<half>();
     xLowHalfTensor2 = vecOutQueueA5.AllocTensor<half>();
     xLowI16Tensor = vecOutQueue0F.AllocTensor<int16_t>();
+    
+    if (withOffset == WITH_OFFSET) {
+        xHighFloatTensor = vecOutQueueA3Float.AllocTensor<float>();
+        xRowSumTensor = vecOutQueueRowSum.AllocTensor<float>();
+    }
+
     Duplicate(xLowI16Tensor, static_cast<int16_t>(0x0F0F), MASK);   // get rid of high 4 bits in every int8
 
     const size_t LEN_VK = (vK / 2) / 128;   // align to 128
@@ -140,6 +166,22 @@ __aicore__ inline void GMMA8W4PreProcess::Process()
         WaitFlag<HardEvent::MTE2_V>(EVENT_ID0);
         Cast(xHighHalfTensor, xTensor, AscendC::RoundMode::CAST_NONE, vK);
         pipe_barrier(PIPE_V);
+
+        if (withOffset == WITH_OFFSET) {
+            Cast(xHighFloatTensor, xHighHalfTensor, AscendC::RoundMode::CAST_NONE, vK);
+            pipe_barrier(PIPE_V);
+
+            SetFlag<HardEvent::MTE3_V>(EVENT_ID2);
+            WaitFlag<HardEvent::MTE3_V>(EVENT_ID2);
+            ReduceSum(xRowSumTensor, xHighFloatTensor, workTensor, vK);
+            SetFlag<HardEvent::V_MTE3>(EVENT_ID2);
+            WaitFlag<HardEvent::V_MTE3>(EVENT_ID2);
+
+            DataCopyExtParams xRowSumParams{1, static_cast<uint32_t>(1 * sizeof(float)), 0, 0, 0};
+            DataCopyPad(xRowSumGm[xloop], xRowSumTensor, xRowSumParams);
+            AscendC::PipeBarrier<PIPE_V>();
+        }
+        
         Muls(xHighHalfTensor, xHighHalfTensor, one_eight, vK);
         pipe_barrier(PIPE_V);
         WaitFlag<HardEvent::MTE3_V>(EVENT_ID1);
@@ -172,12 +214,17 @@ __aicore__ inline void GMMA8W4PreProcess::Process()
     vecOutQueueA2.FreeTensor(xLowI4Tensor);
 
     vecOutQueueA3.FreeTensor(xHighHalfTensor);
+    
     vecOutQueueA4.FreeTensor(xLowHalfTensor);
     vecOutQueueA5.FreeTensor(xLowHalfTensor2);
     vecOutQueue0F.FreeTensor(xLowI16Tensor);
     vecInQueueG.FreeTensor(groupListTensor);
     vecInQueueGF.FreeTensor(groupListFTensor);
     vecInWork.FreeTensor(workTensor);
+    if (withOffset == WITH_OFFSET) {
+        vecOutQueueA3Float.FreeTensor(xHighFloatTensor);
+        vecOutQueueRowSum.FreeTensor(xRowSumTensor);
+    }
 }
 
 } // namespace

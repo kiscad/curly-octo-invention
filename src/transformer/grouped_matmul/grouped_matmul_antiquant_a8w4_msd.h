@@ -32,6 +32,7 @@ using namespace AscendC;
 
 using DTYPE_PERTOKEN_SCALE_A8W4MSD = float;
 using DTYPE_BIAS_A8W4MSD = float;
+using DTYPE_OFFSET_A8W4MSD = float;
 
 #ifdef GMM_ANTI_QUANT_A8W4_MSD_OUT_BF16
     using DTYPE_Y_A8W4MSD = bfloat16_t;
@@ -100,7 +101,7 @@ public:
 public:
     __aicore__ inline GMMA8W4MSDCompute(typename mmType::MT &matmul) : mm(matmul) {}
     __aicore__ inline void Init(GM_ADDR x, GM_ADDR weight, GM_ADDR bias,
-        GM_ADDR group_tokens, GM_ADDR scale, GM_ADDR pertoken_scale, GM_ADDR logits, GM_ADDR token_ranks, GM_ADDR residual,
+        GM_ADDR group_tokens, GM_ADDR scale, GM_ADDR pertoken_scale, GM_ADDR offset, GM_ADDR logits, GM_ADDR token_ranks, GM_ADDR residual,
         GM_ADDR y, GM_ADDR workspace, const GMMBaseParams* tilingData, const TCubeTiling* mmTilingData, TPipe *tPipeIn);
     __aicore__ inline void Process();
 private:
@@ -110,7 +111,10 @@ private:
     __aicore__ inline void ComputeDequantAndActivate(MNConfig& mnConfig, uint32_t curVecBaseM, uint32_t alignBaseN,
                                                      uint32_t curVecBaseN, uint32_t offsetM);
     __aicore__ inline void DataCopyScale(uint32_t curBaseN, uint32_t alignBaseN, uint64_t scaleOffset);
+    __aicore__ inline void DataCopyOffset(uint32_t curBaseN, uint32_t alignBaseN, uint64_t scaleOffset);
     __aicore__ inline void DataCopyPerTokenScaleAndBrcb(MNConfig& mnConfig, uint32_t curBaseM, uint32_t alignBaseN,
+                                                        uint32_t offsetM);
+    __aicore__ inline void DataCopyAndBrcbOfRowSum(MNConfig& mnConfig, uint32_t curBaseM, uint32_t alignBaseN,
                                                         uint32_t offsetM);
 
 private:
@@ -122,18 +126,23 @@ private:
     GlobalTensor<cT::T> mmOutGm;
     GlobalTensor<DTYPE_SCALE_DEV_A8W4MSD> scaleGm;
     GlobalTensor<DTYPE_PERTOKEN_SCALE_A8W4MSD> perTokenScaleGm;
+    GlobalTensor<DTYPE_OFFSET_A8W4MSD> offsetGm;
     GlobalTensor<int64_t> groupTokensGm;
     GlobalTensor<float> logitsGm;
     GlobalTensor<bfloat16_t> residualGm;
     GlobalTensor<int32_t> tokenRanksGm;
     GlobalTensor<DTYPE_OUT> yGm;
+    GlobalTensor<float> xRowSumGm;
     // define the que
     TQue<QuePosition::VECIN, 1> vecInQueue;
     TQue<QuePosition::VECOUT, 1> vecOutQueue;
     TQue<QuePosition::VECIN, 1> scaleInQueue;
+    TQue<QuePosition::VECIN, 1> offsetInQueue;
     TQue<QuePosition::VECIN, 1> perTokenScaleInQueue;
+    TQue<QuePosition::VECIN, 1> xRowSumInQueue;
     TBuf<TPosition::VECCALC> tmpBuff;
     LocalTensor<DTYPE_BIAS_A8W4MSD> scaleInUb;
+    LocalTensor<DTYPE_OFFSET_A8W4MSD> offsetInUb;
     LocalTensor<float> buffer1;
     LocalTensor<float> buffer2;
     LocalTensor<float> buffer3;
@@ -146,6 +155,8 @@ private:
     uint32_t quantGroupSize;
     uint32_t cubeCount = 0;
     uint32_t vecCount = 0;
+    uint32_t xRowSumCount;
+    uint32_t withOffset;
     TPipe *pipe;
     const GMMBaseParams *tiling;
     const TCubeTiling* mmTilingData;
@@ -153,19 +164,28 @@ private:
 
 template <typename mmType>
 __aicore__ inline void GMMA8W4MSDCompute<mmType>::Init(GM_ADDR x, GM_ADDR weight, GM_ADDR bias,
-        GM_ADDR group_tokens, GM_ADDR scale, GM_ADDR pertoken_scale, GM_ADDR logits, GM_ADDR token_ranks, GM_ADDR residual,
+        GM_ADDR group_tokens, GM_ADDR scale, GM_ADDR pertoken_scale, GM_ADDR offset, GM_ADDR logits, GM_ADDR token_ranks, GM_ADDR residual,
         GM_ADDR y, GM_ADDR workspace, const GMMBaseParams* tilingData, const TCubeTiling* mmTilingData, TPipe *tPipeIn)
 {
+    tiling = tilingData;
+    xRowSumCount = tiling->m;
+    withOffset = tiling->withOffset;
+
     xGm.SetGlobalBuffer(GetTensorAddr<DTYPE_X_DEV_A8W4MSD>(0, x));
     weightGm.SetGlobalBuffer(GetTensorAddr<DTYPE_WEIGHT_DEV_A8W4MSD>(0, weight));
     biasGm.SetGlobalBuffer(GetTensorAddr<DTYPE_BIAS_A8W4MSD>(0, bias));
-    mmOutGm.SetGlobalBuffer(reinterpret_cast<__gm__ cT::T *>(workspace));
     scaleGm.SetGlobalBuffer(GetTensorAddr<DTYPE_SCALE_DEV_A8W4MSD>(0, scale));
     perTokenScaleGm.SetGlobalBuffer(reinterpret_cast<__gm__ DTYPE_PERTOKEN_SCALE_A8W4MSD *>(pertoken_scale));
     groupTokensGm.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t *>(group_tokens));
-    yGm.SetGlobalBuffer(GetTensorAddr<DTYPE_OUT>(0, y));
+    yGm.SetGlobalBuffer(GetTensorAddr<DTYPE_OUT>(0, y));  
+    if (withOffset == WITH_OFFSET) {
+        xRowSumGm.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(workspace));
+        mmOutGm.SetGlobalBuffer(reinterpret_cast<__gm__ cT::T *>(workspace + xRowSumCount * sizeof(float)));
+        offsetGm.SetGlobalBuffer(GetTensorAddr<DTYPE_OFFSET_A8W4MSD>(0, offset));
+    } else {
+        mmOutGm.SetGlobalBuffer(reinterpret_cast<__gm__ cT::T *>(workspace));
+    }
 
-    tiling = tilingData;
     this->mmTilingData = mmTilingData;
     quantGroupSize = tiling->k / tiling->quantGroupNum;  // 约束为整除关系
     subBlockIdx = GetSubBlockIdx();
@@ -186,21 +206,31 @@ __aicore__ inline void GMMA8W4MSDCompute<mmType>::InitUbBuffer()
         return;
     }
     pipe->InitBuffer(scaleInQueue, BUFFER_NUM, mmTilingData->baseN * sizeof(DTYPE_BIAS_A8W4MSD)); // bias queue
+    if (withOffset == WITH_OFFSET) {
+        pipe->InitBuffer(offsetInQueue, BUFFER_NUM, mmTilingData->baseN * sizeof(DTYPE_OFFSET_A8W4MSD));
+        pipe->InitBuffer(xRowSumInQueue, BUFFER_NUM, Ceil(tiling->vBaseM * sizeof(float), 32) * 32);
+    }
     pipe->InitBuffer(perTokenScaleInQueue, BUFFER_NUM, Ceil(tiling->vBaseM * sizeof(float), 32) * 32);
     pipe->InitBuffer(vecInQueue, BUFFER_NUM, tiling->ubCalSize * 2 * sizeof(cT::T));
     pipe->InitBuffer(vecOutQueue, BUFFER_NUM, tiling->ubCalSize * sizeof(DTYPE_OUT));
     pipe->InitBuffer(tmpBuff, tiling->ubRestBytes);
+    
     uint32_t ubCalSizeFloat = tiling->ubCalSize * sizeof(float);
     // ub分配，依次划分中间结果，划分方式参考设计文档
     buffer1 = tmpBuff.GetWithOffset<float>(tiling->ubCalSize * 2, 0);
-    buffer7 = tmpBuff.GetWithOffset<uint8_t>(2 * ubCalSizeFloat, 0);
     uint32_t offset = ubCalSizeFloat * 2;
     buffer2 = tmpBuff.GetWithOffset<float>(tiling->ubCalSize, offset);
-    buffer6 = tmpBuff.GetWithOffset<uint8_t>(2 * ubCalSizeFloat, offset);
     offset += ubCalSizeFloat;
     buffer3 = tmpBuff.GetWithOffset<float>(tiling->ubCalSize, offset);
     buffer4 = tmpBuff.GetWithOffset<float>(tiling->ubCalSize, 0);
     buffer5 = tmpBuff.GetWithOffset<float>(tiling->ubCalSize, ubCalSizeFloat);
+    if (withOffset == WITH_OFFSET) {
+        buffer6 = tmpBuff.GetWithOffset<uint8_t>(ubCalSizeFloat, ubCalSizeFloat);
+        buffer7 = tmpBuff.GetWithOffset<uint8_t>(ubCalSizeFloat, 0);
+    } else {
+        buffer6 = tmpBuff.GetWithOffset<uint8_t>(2 * ubCalSizeFloat, offset);
+        buffer7 = tmpBuff.GetWithOffset<uint8_t>(2 * ubCalSizeFloat, 0);
+    }
 }
 
 template <typename mmType>
@@ -259,9 +289,9 @@ __aicore__ inline void GMMA8W4MSDCompute<mmType>::MMCompute(uint32_t groupIdx, M
         uint64_t xOffset = (mnConfig.offsetM + mnConfig.mIdx * mnConfig.singleM) * tiling->k;
         uint64_t weightOffset;
         if constexpr (mmType::BT::format == CubeFormat::NZ) {
-            weightOffset = groupIdx * tiling->n * tiling->k + tailN * tiling->k;
+            weightOffset = static_cast<uint64_t>(groupIdx) * tiling->n * tiling->k + tailN * tiling->k;
         } else {
-            weightOffset = groupIdx * tiling->n * tiling->k + tailN;
+            weightOffset = static_cast<uint64_t>(groupIdx) * tiling->n * tiling->k + tailN;
         }
         if (cubeCount >= tiling->parallNum) {
             CrossCoreWaitFlag(SYNC_AIV_TO_AIC);
@@ -281,8 +311,10 @@ __aicore__ inline void GMMA8W4MSDCompute<mmType>::MMCompute(uint32_t groupIdx, M
             mm.SetTensorB(weightSlice);
             mm.SetQuantVector(scaleGm[groupIdx * tiling->n * tiling->quantGroupNum + loopK * tiling->n + tailN]);
             uint64_t worskspaceOffset = mnConfig.workSpaceOffset;
+#ifndef __CCE_KT_TEST__
             mm.Iterate();
             mm.GetTensorC(mmOutGm[worskspaceOffset], loopK == 0 ? 0 : 1, true);
+#endif
             worskspaceOffset += MM_BASE_BLOCK_OFFSET;
         }
         CrossCoreSetFlag<2, PIPE_FIX>(SYNC_AIC_TO_AIV);  // 2: mode为2, group内同步
@@ -303,12 +335,17 @@ __aicore__ inline void GMMA8W4MSDCompute<mmType>::VectorCompute(uint32_t groupId
     vecBaseM = vecBaseM < curCubeSingleM ? vecBaseM : curCubeSingleM;
     uint32_t curVecBaseN = mnConfig.baseN;
     uint64_t scaleOffset = groupIdx * tiling->n + mnConfig.nIdx * mnConfig.singleN;
+    uint64_t offsetOffset = scaleOffset;
     uint32_t taskRation = GetTaskRation();
     CrossCoreWaitFlag(SYNC_AIC_TO_AIV);
     for (uint32_t offsetN = 0; offsetN < curCubeSingleN; offsetN += mnConfig.baseN) {
         if (unlikely(offsetN + mnConfig.baseN >= curCubeSingleN)) curVecBaseN = curCubeSingleN - offsetN;
         uint32_t alignBaseN = Ceil(curVecBaseN, uint32_t(8)) * 8;  //  8: num int32_t in 32B ub block
         DataCopyScale(curVecBaseN, alignBaseN, scaleOffset + offsetN);
+        if (withOffset == WITH_OFFSET) {
+            DataCopyOffset(curVecBaseN, alignBaseN, offsetOffset + offsetN);
+        }
+
         uint32_t curVecBaseM = vecBaseM;
         uint64_t mmOutOffset = mnConfig.workSpaceOffset + offsetN * mnConfig.baseM;
         for (uint32_t offsetM = 0; offsetM < curCubeSingleM; offsetM += vecBaseM) {
@@ -346,6 +383,9 @@ __aicore__ inline void GMMA8W4MSDCompute<mmType>::VectorCompute(uint32_t groupId
             vecOutQueue.FreeTensor(yLocal);
         }
         scaleInQueue.FreeTensor(scaleInUb);
+        if (withOffset == WITH_OFFSET) {
+            offsetInQueue.FreeTensor(offsetInUb);
+        }
     }
     CrossCoreSetFlag<2, PIPE_MTE2>(SYNC_AIV_TO_AIC);  // 2: mode为2, group内同步
 }
@@ -375,6 +415,7 @@ __aicore__ inline void GMMA8W4MSDCompute<mmType>::ComputeDequantAndActivate(MNCo
     }
     Add(buffer3, buffer1[addStartAddr], buffer2, computeSize);
     PipeBarrier<PIPE_V>();
+    
     uint32_t loop = alignBaseN / 64; // 256B为64个float，alignBaseN需约束为64倍数
     uint8_t blkStride = static_cast<uint8_t>(alignBaseN * sizeof(float) / 32);  //32: 单位32B
     BinaryRepeatParams param(1, 1, 1, blkStride, blkStride, 0);
@@ -391,16 +432,37 @@ __aicore__ inline void GMMA8W4MSDCompute<mmType>::ComputeDequantAndActivate(MNCo
     }
     PipeBarrier<PIPE_V>();
 
-    DataCopyPerTokenScaleAndBrcb(mnConfig, curVecBaseM, alignBaseN, offsetM);
+    if (withOffset == WITH_OFFSET) {
+        DataCopyAndBrcbOfRowSum(mnConfig, curVecBaseM, alignBaseN, offsetM);
+        PipeBarrier<PIPE_V>();
+        
+        for (uint32_t i = 0; i < loop; i++) {
+            uint32_t offset = i * 64; // 每次64个元素
+            Mul(buffer4[offset], buffer3[offset], offsetInUb[offset], mask, curVecBaseM, param);
+        }
+        PipeBarrier<PIPE_V>();
+        if (unlikely(last > 0)) {
+            uint32_t offset = loop * 64;
+            Mul(buffer4[offset], buffer3[offset], offsetInUb[offset], last, curVecBaseM, param);
+        }
+        PipeBarrier<PIPE_V>();
 
-    Mul(buffer4, buffer2, buffer3, computeSize);
+        Add(buffer5, buffer4, buffer2, computeSize);
+        PipeBarrier<PIPE_V>();
+    }
+
+
+    DataCopyPerTokenScaleAndBrcb(mnConfig, curVecBaseM, alignBaseN, offsetM);
     PipeBarrier<PIPE_V>();
-    auto out = buffer4;
 
     LocalTensor<DTYPE_OUT> yLocalInUb = vecOutQueue.AllocTensor<DTYPE_OUT>();
-    // Cast后获得最终输出
-    Cast(yLocalInUb, out, RoundMode::CAST_RINT, computeSize);
+    if (withOffset == WITH_OFFSET) {
+        Mul(buffer4, buffer5, buffer3, computeSize);
+    } else {
+        Mul(buffer4, buffer2, buffer3, computeSize);
+    }
     PipeBarrier<PIPE_V>();
+    Cast(yLocalInUb, buffer4, RoundMode::CAST_RINT, computeSize);
     vecOutQueue.EnQue(yLocalInUb);
 }
 
@@ -415,6 +477,18 @@ __aicore__ inline void GMMA8W4MSDCompute<mmType>::DataCopyScale(uint32_t curBase
     scaleInQueue.EnQue(scaleLocal);
     scaleInUb = scaleInQueue.DeQue<float>();
 }
+
+template <typename mmType>
+__aicore__ inline void GMMA8W4MSDCompute<mmType>::DataCopyOffset(uint32_t curBaseN, uint32_t alignBaseN, uint64_t offsetOffset)
+{
+    DataCopyExtParams offsetParams{1, static_cast<uint32_t>(curBaseN * sizeof(float)), 1, 1, 0};
+    DataCopyPadExtParams<float> offsetPadParams;
+    LocalTensor<float> offsetLocal = offsetInQueue.AllocTensor<DTYPE_OFFSET_A8W4MSD>();
+    DataCopyPad(offsetLocal, offsetGm[offsetOffset], offsetParams, offsetPadParams);
+    offsetInQueue.EnQue(offsetLocal);
+    offsetInUb = offsetInQueue.DeQue<float>();
+}
+
 
 template <typename mmType>
 __aicore__ inline void GMMA8W4MSDCompute<mmType>::DataCopyPerTokenScaleAndBrcb(MNConfig& mnConfig,
@@ -437,6 +511,26 @@ __aicore__ inline void GMMA8W4MSDCompute<mmType>::DataCopyPerTokenScaleAndBrcb(M
     const uint32_t broadCastSrc[2] = {curBaseM, 1};
     BroadCast<float, 2, 1>(buffer3, scaleTmp, broadCastDst, broadCastSrc, buffer7);
     perTokenScaleInQueue.FreeTensor(perTokenScaleLocal);
+}
+
+template <typename mmType>
+__aicore__ inline void GMMA8W4MSDCompute<mmType>::DataCopyAndBrcbOfRowSum(MNConfig& mnConfig,
+        uint32_t curBaseM, uint32_t alignBaseN, uint32_t offsetM)
+{
+    const uint64_t xRowSumOffset = mnConfig.offsetM / 2 + mnConfig.mIdx * mnConfig.singleM / 2 + offsetM; //2: m方向两行合并为1行
+
+    DataCopyPadExtParams<float> padParams;
+    DataCopyExtParams xRowSumParams{1, static_cast<uint32_t>(curBaseM * sizeof(float)), 0, 0, 0};
+    LocalTensor<float> xRowSumLocal = xRowSumInQueue.AllocTensor<float>();
+    DataCopyPad(xRowSumLocal, xRowSumGm[xRowSumOffset], xRowSumParams, padParams);
+
+    xRowSumInQueue.EnQue(xRowSumLocal);
+    xRowSumLocal = xRowSumInQueue.DeQue<float>();
+
+    const uint32_t xRowSumBroadCastDst[2] = {curBaseM, alignBaseN};
+    const uint32_t xRowSumBroadCastSrc[2] = {curBaseM, 1};
+    BroadCast<float, 2, 1>(buffer3, xRowSumLocal, xRowSumBroadCastDst, xRowSumBroadCastSrc, buffer6);
+    xRowSumInQueue.FreeTensor(xRowSumLocal);
 }
 } // namespace GROUPED_MATMUL
 #endif

@@ -1054,7 +1054,26 @@ ASCENDC_EXTERN_C ge::graphStatus TilingGMM(gert::TilingContext* context) {
       const uint32_t groupNum = context->GetDynamicInputTensor(WEIGHT_INDEX, 0)->GetStorageShape().GetDim(0);
       const uint32_t quantGroupNum = context->GetDynamicInputTensor(SCALE_INDEX, 0)->GetStorageShape().GetDim(1);
       std::array<int64_t, FIVE> mKNList = {groupNum, m, k, n, wNZ}; // 5: input shape info size
-      const int is_in_a8w4_white_list = A8W4_PRETILING_WHITE_LIST.count(mKNList) && quantGroupNum != 0 && k / quantGroupNum == 256 && k % quantGroupNum == 0; // 256: 新方案只支持256 pergroup
+
+      auto offset = context->GetDynamicInputTensor(OFFSET_INDEX, 0);
+      uint32_t withOffset = 0;
+      if (offset != nullptr) {
+        auto &offsetShape = offset->GetStorageShape();
+        const size_t offsetDimNum = offsetShape.GetDimNum();
+        auto offsetDim0 = offsetShape.GetDim(0);
+        auto offsetDim1 = offsetShape.GetDim(1);
+        auto offsetDim2 = offsetShape.GetDim(TWO);
+        if (offsetDimNum == OFFSET_DIM_A8W4 && offsetDim0 == groupNum && offsetDim1 == 1 && offsetDim2 == n) {
+            withOffset = 1U;
+            OPS_LOG_D(context->GetNodeName(), "GMM A8W4: offset is enable .");
+        } else {
+            OPS_LOG_W(context->GetNodeName(), "GMM A8W4: offset's shape is invalid, If you want to enable offset, the expected shape is (%ld,1,%ld), and the current shape is (%ld,%ld,%ld).",
+                groupNum, n, offsetDim0, offsetDim1, offsetDim2);
+        }
+      }
+      const int is_in_a8w4_white_list = A8W4_PRETILING_WHITE_LIST.count(mKNList) 
+            && quantGroupNum != 0 && k / quantGroupNum == 256 && k % quantGroupNum == 0
+            && withOffset == 0; // 256: 新方案只支持256 pergroup
 
       tilingData.gmmBaseParams.set_coreNum(usedCoreNum_);
       tilingData.gmmBaseParams.set_groupNum(groupNum);
@@ -1067,6 +1086,7 @@ ASCENDC_EXTERN_C ge::graphStatus TilingGMM(gert::TilingContext* context) {
       tilingData.gmmBaseParams.set_parallNum(cvParallNum);
       tilingData.gmmBaseParams.set_quantGroupNum(quantGroupNum);
       tilingData.gmmBaseParams.set_m(m);
+      tilingData.gmmBaseParams.set_withOffset(withOffset);
       context->SetBlockDim(aicNum);
 
       //GEMM Tiling

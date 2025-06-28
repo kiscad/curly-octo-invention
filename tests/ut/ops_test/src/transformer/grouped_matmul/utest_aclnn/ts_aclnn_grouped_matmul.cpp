@@ -36,6 +36,23 @@ const auto Tc_GroupedMatmul_Aclnn_Case = ::testing::Values(
                                                  GenTensor("grouped_list", {0}, ge::DataType::DT_INT64),
                                                  {}, 0, -1, false, true, 2, 1, 0, FunctionType::NO_QUANT,
                                                  AclnnGroupedMatmulVersion::V4)),
+    AclnnGroupedMatmulCase("Test_GMMV5_offset", true, "",       /* CaseName,Enable,DebugInfo */
+                           OpInfo(ControlInfo(true, true),                         /* RunTiling,RunKernel */
+                                  ExpectInfo(false,                                 /* ExpectSuccess */
+                                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+                           AclnnGroupedMatmulParam({GenTensorList("x", {{64,256}}, ge::DataType::DT_INT8),
+                                          GenTensorList("weight", {{1,256,64}}, ge::DataType::DT_INT4),
+                                          GenTensorList("bias", {{1,64}}, ge::DataType::DT_FLOAT),
+                                          GenTensorList("scale", {{1,1,64}}, ge::DataType::DT_UINT64),
+                                          GenTensorList("offset", {{1,1,64}}, ge::DataType::DT_FLOAT),
+                                          GenTensorList("antiquant_scale", {{2}}, ge::DataType::DT_FLOAT16),
+                                          GenTensorList("antiquant_offset", {{2}}, ge::DataType::DT_FLOAT16),
+                                          GenTensorList("pertoken_scale", {{64,1}}, ge::DataType::DT_FLOAT),
+                                          GenTensorList("y", {{64,64}}, ge::DataType::DT_FLOAT16)},
+                                         GenTensor("grouped_list", {1}, ge::DataType::DT_INT64),
+                                         {64}, 3, -1, false, false, 0, 1, 0, {84}, FunctionType::QUANT_PERTOKEN,
+                                         AclnnGroupedMatmulVersion::V5)),
     AclnnGroupedMatmulCase("Test_GMMV4_A8W4", true, "",                         /* CaseName,Enable,DebugInfo */
                             OpInfo(ControlInfo(true, true),                     /* RunTiling,RunKernel */
                                    ExpectInfo(true,                             /* ExpectSuccess */

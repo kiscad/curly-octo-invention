@@ -209,7 +209,7 @@ using biasType = MatmulType<AscendC::TPosition::GM, CubeFormat::ND, DTYPE_BIAS>;
             mm.Init(&mmTilingData_, &tPipe); \
         } \
         computeClass<matmulType> op(mm); \
-        op.Init(x, weight, bias, groupList, scale, perTokenScale, nullptr, nullptr, nullptr, \
+        op.Init(x, weight, bias, groupList, scale, perTokenScale, offset, nullptr, nullptr, nullptr, \
                     y, user1, &gmmBaseParams_, &mmTilingData_, &tPipe); \
         op.Process(); \
     } while (0)

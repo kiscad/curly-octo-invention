@@ -23,6 +23,7 @@ constexpr uint32_t X_INDEX = 0;
 constexpr uint32_t WEIGHT_INDEX = 1;
 constexpr uint32_t BIAS_INDEX = 2;
 constexpr uint32_t SCALE_INDEX = 3;
+constexpr uint32_t OFFSET_INDEX = 4;
 constexpr uint32_t ANTIQUANT_SCALE_INDEX = 5;
 constexpr uint32_t GROUPLIST_INDEX = 7;
 constexpr uint32_t PER_TOKEN_SCALE_INDEX = 8;
@@ -102,6 +103,7 @@ constexpr int64_t FULL_K_MIN_K_THRESHOLD = 320;  // used for fullload k case, by
 constexpr uint32_t MIN_NZ_DIM = 4;
 constexpr uint32_t MIN_ND_DIM = 2;
 constexpr uint32_t A3_AIC_NUM = 24;
+constexpr uint32_t OFFSET_DIM_A8W4 = 3;
 
 const std::map<std::array<int64_t, 4>, std::array<int64_t, 2>> A8W8_PRETILING_WHITE_LIST = {   // used for A8W8 preTiling, by experiment
     {{576, 7168, 4096, 0}, {128, 512}},

@@ -69,6 +69,16 @@ namespace {
 
   static constexpr uint64_t INT4_PER_INT32 = 8;
 
+  static constexpr size_t WEIGHT_DIM_A8W4 = 3;
+  static constexpr size_t OFFSET_DIM_A8W4 = 3;
+  static constexpr size_t BIAS_DIM_A8W4 = 2;
+
+  // The optional values of {k,n} for A8W4 are {{7168,4096}, {2048,7168}}
+  constexpr size_t GMM_A8W4_K1 = 7168;
+  constexpr size_t GMM_A8W4_N1 = 4096;
+  constexpr size_t GMM_A8W4_K2 = 2048;
+  constexpr size_t GMM_A8W4_N2 = 7168;
+
   static void UnpackInt32ToInt4(const aclTensorList *&weightIn)
   {
     OP_LOGD("Unpack int32 to int4 start.");
@@ -783,7 +793,17 @@ static aclnnStatus CheckGroupedMatmulAntiQuant(const gmm::GroupedMatmulParams &g
              "Detected antiquant, but quant inputs is not empty!");
   return ACLNN_SUCCESS;
 }
-
+static aclnnStatus Check310PlatformForFunction(const gmm::GroupedMatmulParams &gmmParams, const DataType &weightDtype, bool isNoActivation) {
+  if (GetCurrentPlatformInfo().GetSocVersion() == SocVersion::ASCEND310P) {
+    bool isAllInputFP16 = gmmParams.xDtype == DataType::DT_FLOAT16 && weightDtype == DataType::DT_FLOAT16;
+    if (gmmParams.biasOptional != nullptr) {
+      isAllInputFP16 = isAllInputFP16 && (*gmmParams.biasOptional)[0]->GetDataType() == DataType::DT_FLOAT16;
+    }
+    CHECK_COND(isAllInputFP16, ACLNN_ERR_PARAM_INVALID, "Only float16 is supported on Ascend310P platforms.");
+    CHECK_COND(isNoActivation, ACLNN_ERR_PARAM_INVALID, "Activation is not supported on Ascend310P platforms.");
+  }
+  return ACLNN_SUCCESS;
+}
 static aclnnStatus CheckFunctionQuantParams(const gmm::GroupedMatmulParams &gmmParams) {
   DataType yDtypeOrg = (*gmmParams.y)[0]->GetDataType();
   for (size_t i = 0; i < gmmParams.y->Size(); i++) {
@@ -810,18 +830,91 @@ static aclnnStatus CheckFunctionQuantParams(const gmm::GroupedMatmulParams &gmmP
              "CheckGroupedMatmulQuant failed.");
   return ACLNN_SUCCESS;
 }
+static aclnnStatus CheckA8W4AsymQuantParams(const gmm::GroupedMatmulParams &gmmParams) {
+  DataType yDtype = (*gmmParams.y)[0]->GetDataType();
+  CHECK_COND(yDtype == DataType::DT_FLOAT16, ACLNN_ERR_PARAM_INVALID,
+               "GMM Asymmetric Quant: output y dtype should be float16, current dtype is %s.",
+               op::ToString(yDtype).GetString());
+  DataType offsetDtype = (*gmmParams.offsetOptional)[0]->GetDataType();
+  CHECK_COND(offsetDtype == DataType::DT_FLOAT, ACLNN_ERR_PARAM_INVALID,
+               "GMM Asymmetric Quant: offset dtype does not match with required dtype float32, current dtype is %s.",
+               op::ToString(offsetDtype).GetString());
+  CHECK_COND(gmmParams.biasOptional != nullptr, ACLNN_ERR_PARAM_INVALID,
+               "GMM Asymmetric Quant: bias must not be null");
+  CHECK_COND(gmmParams.scaleOptional != nullptr, ACLNN_ERR_PARAM_INVALID,
+               "GMM Asymmetric Quant: scale must not be null");
+  CHECK_COND(gmmParams.perTokenScaleOptional != nullptr, ACLNN_ERR_PARAM_INVALID,
+               "GMM Asymmetric Quant: perTokenScale must not be null");
+  DataType biasDtype = (*gmmParams.biasOptional)[0]->GetDataType();
+  CHECK_COND(biasDtype == DataType::DT_FLOAT, ACLNN_ERR_PARAM_INVALID,
+               "GMM Asymmetric Quant: bias dtype does not match with required dtype float32, current dtype is %s.",
+               op::ToString(biasDtype).GetString());
+  DataType scaleDtype = (*gmmParams.scaleOptional)[0]->GetDataType();
+  CHECK_COND(scaleDtype == DataType::DT_UINT64, ACLNN_ERR_PARAM_INVALID,
+               "GMM Asymmetric Quant: scale dtype does not match with required dtype uint64, current dtype is %s.",
+               op::ToString(scaleDtype).GetString());
+
+  const op::Shape &xShape = (*gmmParams.x)[0]->GetViewShape();
+  const op::Shape &weightShape = (*gmmParams.weight)[0]->GetViewShape();
+  const op::Shape &biasShape = (*gmmParams.biasOptional)[0]->GetViewShape();
+  const op::Shape &scaleShape = (*gmmParams.scaleOptional)[0]->GetViewShape();
+  const op::Shape &perTokenScaleShape = (*gmmParams.perTokenScaleOptional)[0]->GetViewShape();
+  size_t biasDim = biasShape.GetDimNum();
+  size_t scaleDim = scaleShape.GetDimNum();
+  size_t perTokenScaleDim = perTokenScaleShape.GetDimNum();
+  int64_t e = weightShape.GetDim(0);
+  int64_t m = xShape.GetDim(0);
+  int64_t k = xShape.GetDim(1);
+  int64_t n = weightShape.GetDim(WEIGHT_DIM_A8W4 - 1);
+  // The optional values of {k,n} for A8W4 are {{7168,4096}, {2048,7168}}
+  CHECK_COND((k == GMM_A8W4_K1 && n == GMM_A8W4_N1) || (k == GMM_A8W4_K2 && n == GMM_A8W4_N2), ACLNN_ERR_PARAM_INVALID,
+      "GMM Asymmetric Quant: (k, n) currently only supports shapes of (7168, 4096) or (2048, 7168), "
+      "the current shape is (%lu, %lu)", k, n);
+  CHECK_COND(biasDim == BIAS_DIM_A8W4 && biasShape.GetDim(0) == e && biasShape.GetDim(1) == n,
+      ACLNN_ERR_PARAM_INVALID, "GMM Asymmetric Quant: bias shape is invalid, "
+      "must be (e, n), the current shape is (%lu, %lu)", biasShape.GetDim(0), biasShape.GetDim(1));
+  CHECK_COND(scaleDim == WEIGHT_DIM_A8W4 && scaleShape.GetDim(0) == e 
+      && scaleShape.GetDim(1) == 1 && scaleShape.GetDim(WEIGHT_DIM_A8W4 - 1) == n, ACLNN_ERR_PARAM_INVALID,
+        "GMM Asymmetric Quant: scale shape is invalid, must be (e, 1, n), the current shape is (%lu, %lu, %lu)",
+        scaleShape.GetDim(0), scaleShape.GetDim(1), scaleShape.GetDim(WEIGHT_DIM_A8W4 - 1));
+  CHECK_COND(perTokenScaleDim == BIAS_DIM_A8W4 && perTokenScaleShape.GetDim(0) == m 
+      && perTokenScaleShape.GetDim(BIAS_DIM_A8W4 - 1) == 1, ACLNN_ERR_PARAM_INVALID,
+      "GMM Asymmetric Quant: perTokenScale shape is invalid, must be (m, 1), the current shape is (%lu, %lu)",
+      perTokenScaleShape.GetDim(0), perTokenScaleShape.GetDim(1));
+  return ACLNN_SUCCESS;
+}
+
+static bool isA8W8AsymmetricQuant(const gmm::GroupedMatmulParams &gmmParams) {
+  if (gmmParams.offsetOptional == nullptr) {
+    return false;
+  }
+  const op::Shape &offsetShape = (*gmmParams.offsetOptional)[0]->GetViewShape();
+  int64_t offsetDim = offsetShape.GetDimNum();
+  if (offsetDim != OFFSET_DIM_A8W4) {
+    return false;
+  }
+  const op::Shape &weightShape = (*gmmParams.weight)[0]->GetViewShape();
+  if (offsetShape.GetDim(0) == weightShape.GetDim(0) && offsetShape.GetDim(1) == 1 
+      && offsetShape.GetDim(OFFSET_DIM_A8W4 - 1) == weightShape.GetDim(OFFSET_DIM_A8W4 - 1)) {
+      return true;
+  }
+  return false;
+}
+static aclnnStatus CheckA8W4QuantParams(const gmm::GroupedMatmulParams &gmmParams) {
+  if (!isA8W8AsymmetricQuant(gmmParams)) {
+      return ACLNN_SUCCESS;
+  }
+  CHECK_COND(CheckA8W4AsymQuantParams(gmmParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID, "CheckA8W4AsymQuantParams failed.");
+  return ACLNN_SUCCESS;
+}
 
 static aclnnStatus CheckFunctionParams(const gmm::GroupedMatmulParams &gmmParams) {
   DataType weightDtype = (*gmmParams.weight)[0]->GetDataType();
   bool isNoActivation = gmmParams.activeType == GMMActType::GMM_ACT_TYPE_NONE;
-  if (GetCurrentPlatformInfo().GetSocVersion() == SocVersion::ASCEND310P) {
-    bool isAllInputFP16 = gmmParams.xDtype == DataType::DT_FLOAT16 && weightDtype == DataType::DT_FLOAT16;
-    if (gmmParams.biasOptional != nullptr) {
-      isAllInputFP16 = isAllInputFP16 && (*gmmParams.biasOptional)[0]->GetDataType() == DataType::DT_FLOAT16;
-    }
-    CHECK_COND(isAllInputFP16, ACLNN_ERR_PARAM_INVALID, "Only float16 is supported on Ascend310P platforms.");
-    CHECK_COND(isNoActivation, ACLNN_ERR_PARAM_INVALID, "Activation is not supported on Ascend310P platforms.");
-  } else if (GetCurrentPlatformInfo().GetSocVersion() == SocVersion::ASCEND910_95) {
+  CHECK_COND(Check310PlatformForFunction(
+    gmmParams, weightDtype, isNoActivation) == ACLNN_SUCCESS,
+    ACLNN_ERR_PARAM_INVALID, "Check310PlatformForFunction failed.");
+  if (GetCurrentPlatformInfo().GetSocVersion() == SocVersion::ASCEND910_95) {
     CHECK_COND(isNoActivation, ACLNN_ERR_PARAM_INVALID, "Activation is not supported on Ascend910_95 platforms.");
     if (IsQuant(gmmParams.xDtype, weightDtype)) {
       return gmm::AclnnGroupedMatmul91095Checker(gmmParams).CheckGroupedMatmul91095();
@@ -829,8 +922,10 @@ static aclnnStatus CheckFunctionParams(const gmm::GroupedMatmulParams &gmmParams
       return gmm::AclnnGroupedMatmulWeightQuant91095Checker(gmmParams).CheckGroupedMatmulWeightQuant91095();
     }
   }
-
-  if (gmmParams.xDtype == DataType::DT_INT8 && weightDtype == DataType::DT_INT4) return ACLNN_SUCCESS;
+  if (gmmParams.xDtype == DataType::DT_INT8 && weightDtype == DataType::DT_INT4) {
+    CHECK_COND(CheckA8W4QuantParams(gmmParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID, "CheckA8W4QuantParams failed.");
+    return ACLNN_SUCCESS;
+  }
   if ((gmmParams.xDtype == DataType::DT_BF16 || gmmParams.xDtype == DataType::DT_FLOAT16 ||
        gmmParams.xDtype == DataType::DT_FLOAT) && gmmParams.xDtype == weightDtype) {
     if (gmmParams.apiVersion == gmm::GMMApiVersion::V1) {
