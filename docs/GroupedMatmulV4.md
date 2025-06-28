@@ -22,13 +22,12 @@
     相较于[GroupedMatmulV3](GroupedMatmulV3.md)接口，**此接口新增：**
     - 支持groupListOptional中数值为分组轴上每组大小。
     - Atlas A2 训练系列产品/Atlas 800I A2 推理产品/A200I A2 Box异构组件、Atlas A3 训练系列产品/Atlas A3 推理系列产品：
-      - 支持静态量化（pertensor+perchannel）BFLOAT16和FLOAT16输出，带激活及不带激活场景
+      - 支持静态量化（pertensor+perchannel）（量化方式请参见[量化介绍](common/量化介绍.md)，下同）BFLOAT16和FLOAT16输出，带激活及不带激活场景
       - 支持动态量化（pertoken+perchannel）BFLOAT16和FLOAT16输出，带激活及不带激活场景。
       - 支持伪量化weight是INT4的输入，不带激活场景，支持perchannel和pergroup两种模式。
     - 昇腾910_95 AI处理器：
       - 支持静态量化（1.pertensor-perchannel；2.pertensor-pertensor）BFLOAT16，FLOAT16和FLOAT32输出，带bias，不带激活场景。
-      - 支持动态量化（1.pertoken-perchannel；2.pertoken-pertensor；3.pertensor-pertensor）BFLOAT16，FLOAT16和FLOAT32输出，带bias，不带激活场景。
-      - 支持mx量化BFLOAT16，FLOAT16和FLOAT32输出，不带bias和激活场景。
+      - 支持动态量化（1.pertoken-perchannel；2.pertoken-pertensor；3.pertensor-pertensor；4.mx量化；5.pergroup-perblock）BFLOAT16，FLOAT16和FLOAT32输出，带bias，不带激活场景。
 
     **说明：**
     - 单tensor指一个tensor list中所有分组的tensor在groupType指定的分组轴上合并为1个；否则为多tensor。
@@ -41,7 +40,7 @@
      y_i=x_i\times weight_i + bias_i
     $$
 
-    - **量化场景（无perTokenScaleOptional）：**
+    - **量化场景（静态量化，无perTokenScaleOptional）：**
     $$
       y_i=(x_i\times weight_i) * scale_i + offset_i
     $$
@@ -53,7 +52,7 @@
       $$
         y_i=(x_i\times weight_i) * scale_i + bias_i
       $$
-    - **量化场景（有perTokenScaleOptional）：**
+    - **量化场景（动态量化，非pergroup量化）：**
     $$
      y_i=(x_i\times weight_i) * scale_i * per\_token\_scale_i
     $$
@@ -65,10 +64,13 @@
       $$
         y_i=(x_i\times weight_i) * scale_i * per\_token\_scale_i  + bias_i
       $$
-
-    - **量化场景 (mx量化，当前无bias无激活层)：**
+    - **量化场景 (动态量化，mx量化)：**
     $$
      y_i=(x_i\times per\_token\_scale_i) * (weight_i \times scale_i)
+    $$
+    - **量化场景 (动态量化，pergroup-perblock，当前仅支持K/N轴的groupSize(简称gs)为128)：**
+    $$
+    y_i[m,n] = \sum_{k=0}^{\left \lfloor \frac{K_i}{gs} \right \rfloor} (x_i[m,k] \times weight_i[k,n] * (per\_token\_scale_i[m, k/gs] * scale_i[k/gs, n/gs]))
     $$
 
     - **反量化场景：**
@@ -264,7 +266,7 @@
         |groupType| 使用场景 | shape限制 |
         |:---------:|:---------:| :------ |
         |0/2|weight单tensor|每个tensor 2维或1维，perchannel场景shape为（g, N）；pertensor场景shape为（g, 1）或（g,）|
-    - 动态量化场景支持的输入类型为：
+    - 动态量化(非pergroup)场景支持的输入类型为：
       - 以下入参为空：offsetOptional、antiquantScaleOptional、antiquantOffsetOptional、activationInputOptional
       - 不为空的参数支持的数据类型组合要满足下表：
         |groupType| x       | weight  | biasOptional | scaleOptional | perTokenScaleOptional |out     |
@@ -282,22 +284,39 @@
         |:---------:|:---------:| :------ |
         |0|x单tensor|pertoken场景下shape为（M,）；pertensor场景shape为（g, 1）或（g,）|
         |2|x单tensor|pertoken场景下shape为（g, M）；pertensor场景shape为（g, 1）或（g,）|
-    - mx量化场景支持的数据类型为：
+    - 动态量化(mx量化)场景支持的数据类型为：
       - 以下入参为空：biasOptional、offsetOptional、antiquantScaleOptional、antiquantOffsetOptional、activationInputOptional
       - 不为空的参数支持的数据类型组合要满足下表：
         |groupType| x       | weight  |  scaleOptional | perTokenScaleOptional |out     |
         |:-------:|:-------:|:-------:| :-------    | :------   | :------ |
         |0/2|FLOAT8_E5M2/FLOAT8_E4M3FN  |FLOAT8_E5M2/FLOAT8_E4M3FN| FLOAT8_E8M0    | FLOAT8_E8M0    | BFLOAT16/FLOAT16/FLOAT32 |
-      - scaleOptional要满足下表：
+      - scaleOptional要满足下表（其中g为matmul组数即分组数，gi为第i个分组（下标从0开始））：
         |groupType| 使用场景 | shape限制 |
         |:---------:|:---------:| :------ |
-        |0|weight单tensor|每个tensor 3维，非最低轴与weight相同，最低轴为Ceil(K / 32)且只支持为偶数|
-        |2|weight单tensor|每个tensor 2维，内轴与weight相同。若每个分组值为Ki，scaleKi = Ceil(Ki / 32)只支持为偶数，高轴为所有scaleKi之和，需要用户自己保证|
+        |0|weight单tensor|每个tensor 3维，非最低轴与weight相同，最低轴为Ceil(K / 64) * 2，即shape为（g, N, Ceil(K / 64) * 2）|
+        |2|weight单tensor|每个tensor 3维。shape为((K / 64) + g, N, 2)，scale\_i起始地址偏移为（(K0 + K1 + ...+ K\_{i-1}）/ 64 + g\_i）* N * 2，即scale_0的起始地址偏移为0，scale_1的起始地址偏移为（K0 / 64 + 1）* N * 2， scale_2的起始地址偏移为((K0 + K1) / 64 + 2) * N * 2, 依此类推|
       - perTokenScaleOptional要满足下表：
         |groupType| 使用场景 | shape限制 |
         |:---------:|:---------:| :------ |
-        |0|x单tensor|每个tensor 2维，高轴与x相同，内轴为Ceil(K / 32)且只支持为偶数|
-        |2|x单tensor|每个tensor 2维，内轴与x相同，高轴与scaleOptional相同|
+        |0|x单tensor|每个tensor 2维，高轴与x相同，内轴为Ceil(K / 64) * 2，即shape为（M, Ceil(K / 64) * 2）|
+        |2|x单tensor|每个tensor 3维，shape为((K / 64) + g, M, 2), 起始地址偏移同scale|
+    - 动态量化(pergroup-perblock）场景支持的数据类型为：
+      - 以下入参为空：biasOptional、offsetOptional、antiquantScaleOptional、antiquantOffsetOptional、activationInputOptional
+      - 不为空的参数支持的数据类型组合要满足下表：
+        |groupType| x       | weight  |  scaleOptional | perTokenScaleOptional |out     |
+        |:-------:|:-------:|:-------:| :-------    | :------   | :------ |
+        |0/2|HIFLOAT8  |HIFLOAT8| FLOAT32    | FLOAT32    | BFLOAT16/FLOAT16/FLOAT32 |
+        |0/2|FLOAT8_E5M2/FLOAT8_E4M3FN  |FLOAT8_E5M2/FLOAT8_E4M3FN| FLOAT32    | FLOAT32    | BFLOAT16/FLOAT16/FLOAT32 |
+      - scaleOptional要满足下表（其中g为matmul组数即分组数，gi为第i个分组（下标从0开始），gs为量化groupSize，当前仅支持gs = 128）：
+        |groupType| 使用场景 | shape限制 |
+        |:---------:|:---------:| :------ |
+        |0|weight单tensor|每个tensor 3维，weight转置时shape为（g, Ceil(N / gs), Ceil(K / gs)），weight非转置时shape为（g, Ceil(K / gs), Ceil(N / gs)）|
+        |2|weight单tensor|每个tensor 2维，shape为（K / gs + g, ceil(N / gs)），scale\_i地址偏移为（(K0 + K1 + ...+ K\_{i-1}）/ gs + g\_i） * ceil(N / gs)，即scale_0的起始地址偏移为0，scale_1的起始地址偏移为（K0 / gs + 1）* Ceil(N / gs)， scale_2的起始地址偏移为((K0 + K1) / gs + 2) * Ceil(N / gs), 依此类推|
+      - perTokenScaleOptional要满足下表：
+        |groupType| 使用场景 | shape限制 |
+        |:---------:|:---------:| :------ |
+        |0|x单tensor|每个tensor 2维，shape为（M, Ceil(K / gs)）|
+        |2|x单tensor|每个tensor 2维，shape为（K / gs + g, M），per\_token\_scale\_i地址偏移为（(K0 + K1 + ...+ K\_{i-1}）/ gs + g\_i, M），即per\_token\_scale\_0的起始地址偏移为0，per\_token\_scale\_1的起始地址偏移为（K0 / gs + 1）* M， per\_token\_scale\_2的起始地址偏移为((K0 + K1) / gs + 2) * M, 依此类推|
     - 非量化场景支持的数据类型为：
       - 以下入参为空：scaleOptional、offsetOptional、antiquantScaleOptional、antiquantOffsetOptional、perTokenScaleOptional、activationInputOptional、activationQuantScaleOptional、activationQuantOffsetOptional、actType、activationFeatureOutOptional
       - 不为空的参数支持的数据类型组合要满足下表
