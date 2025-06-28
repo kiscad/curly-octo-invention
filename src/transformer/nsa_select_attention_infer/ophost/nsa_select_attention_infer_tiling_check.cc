@@ -114,14 +114,17 @@ ge::graphStatus NsaSelectTiling::CheckInputFormatAndLimits()
 
     OPS_ERR_IF((blockSize_ != 64) && (blockSize_ != 128), OPS_LOG_E(context_->opName, "blockSize is not 64 or 128"), return ge::GRAPH_FAILED);
     OPS_ERR_IF(selectedBlockSize_ % 16 != 0, OPS_LOG_E(context_->opName, "selectedBlockSize %ld is not 16 aligned", selectedBlockSize_), return ge::GRAPH_FAILED);
-    OPS_ERR_IF((headDim_ > 192),
-        OPS_LOG_E(context_->opName, "headDim:%u cannot be greater than 192.", headDim_),
+    OPS_ERR_IF((headDim_ != 192),
+        OPS_LOG_E(context_->opName, "QK Head dim must == 192, but got: %u.", headDim_),
         return ge::GRAPH_FAILED);
     OPS_ERR_IF((headDim_ <= headDimV_),
         OPS_LOG_E(context_->opName, "headDim:%u cannot be smaller than headDimV:%u.", headDim_, headDimV_),
         return ge::GRAPH_FAILED);
     OPS_ERR_IF((numKvHeads_ > 256),
         OPS_LOG_E(context_->opName, "numHead of key and value:%ld cannot be greater than 256.", numKvHeads_),
+        return ge::GRAPH_FAILED);
+    OPS_ERR_IF((headDimV_ != 128),
+        OPS_LOG_E(context_->opName, "V Head dim must == 128, but got: %u.", headDimV_),
         return ge::GRAPH_FAILED);
     return ge::GRAPH_SUCCESS;
 }

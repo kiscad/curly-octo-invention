@@ -90,7 +90,6 @@
   第一段接口完成入参校验，出现以下场景时报错：
   - 返回161001（ACLNN_ERR_PARAM_NULLPTR）：如果传入参数是必选输入，输出或者必选属性，且是空指针，则返回161001。
   - 返回161002（ACLNN_ERR_PARAM_INVALID）：query、key、value、topkIndices、attenMask、blockTableOptional、actualQSeqLenOptional、actualSelKvSeqLenOptional、output的数据类型和数据格式不在支持的范围内。
-  - 返回361001（ACLNN_ERR_RUNTIME_ERROR）：API内存调用npu runtime的接口异常。
   ```
 
 ### aclnnNsaSelectAttentionInfer
@@ -113,9 +112,8 @@
   -   支持B轴小于等于3072；
   -   支持key/value的N轴小于等于256；
   -   支持query的N轴与key/value的N轴（H/D）的比值（即GQA中的group大小）小于等于16；
-  -   支持query与Key的D轴小于等于192；
-  -   支持value的D轴小于等于128；
-  -   支持query与Key的D轴大于等于value的D轴；
+  -   支持query与Key的D轴等于192；
+  -   支持value的D轴等于128；
   -   支持Key与Value的blockSize等于64或128；
   -   仅支持query的S轴等于1。
   -   仅支持paged attention。

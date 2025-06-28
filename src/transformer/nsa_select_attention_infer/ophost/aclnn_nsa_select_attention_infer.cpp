@@ -38,6 +38,7 @@ static const uint64_t DIM_NUM_2 = 2;
 static const uint64_t DIM_NUM_1 = 1;
 static const uint64_t DIM_NUM_0 = 0;
 static const int64_t HEAD_DIM_MAX = 192;
+static const int64_t HEAD_DIM_V_MAX = 128;
 static const int64_t GROUP_LIMITS = 16;
 
 struct AxesInfo {
@@ -148,8 +149,12 @@ aclnnStatus AnalysisInputNsa(const aclTensor *query, const aclTensor *key, const
     CHECK_RET(
         AnalysisAxisShape(query, key, value, topkIndices, inputLayout, shapeInfo) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
 
-    if (shapeInfo.axes.d > HEAD_DIM_MAX) {
-        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Head dim must <= 192, but got %ld", shapeInfo.axes.d);
+    if (shapeInfo.axes.d != HEAD_DIM_MAX) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "QK Head dim must == 192, but got %ld", shapeInfo.axes.d);
+        return ACLNN_ERR_PARAM_INVALID;
+    }
+    if (shapeInfo.axes.dv != HEAD_DIM_V_MAX) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "V Head dim must == 128, but got %ld", shapeInfo.axes.dv);
         return ACLNN_ERR_PARAM_INVALID;
     }
 
@@ -175,18 +180,18 @@ aclnnStatus ContiguousTensors(const aclTensor *&query, const aclTensor *&key, co
                     const aclTensor *&attenMaskOptional, aclOpExecutor *executor)
 {
     query = l0op::Contiguous(query, executor);
-    CHECK_RET(query != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(query != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     key = l0op::Contiguous(key, executor);
-    CHECK_RET(key != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(key != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     value = l0op::Contiguous(value, executor);
-    CHECK_RET(value != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(value != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     topkIndices = l0op::Contiguous(topkIndices, executor);
-    CHECK_RET(topkIndices != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(topkIndices != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     blockTable = l0op::Contiguous(blockTable, executor);
-    CHECK_RET(blockTable != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(blockTable != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     if (attenMaskOptional) {
         attenMaskOptional = l0op::Contiguous(attenMaskOptional, executor);
-        CHECK_RET(attenMaskOptional != nullptr, ACLNN_ERR_INNER_NULLPTR);
+        CHECK_RET(attenMaskOptional != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     }
     return ACLNN_SUCCESS;
 }
@@ -197,17 +202,17 @@ aclnnStatus CheckNsaSelectParam(const aclTensor *query, const aclTensor *key, co
     const uint64_t *workspaceSize, aclOpExecutor **executor)
 {
     // 必须的参数指针判空
-    CHECK_RET(query != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(key != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(value != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(topkIndices != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(blockTableOptional != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(actualQSeqLenOptional != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(actualKvSeqLenOptional != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(layoutOptional != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(executor != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(workspaceSize != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(attentionOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(query != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(key != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(value != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(topkIndices != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(blockTableOptional != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(actualQSeqLenOptional != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(actualKvSeqLenOptional != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(layoutOptional != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(executor != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(workspaceSize != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(attentionOut != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     return ACLNN_SUCCESS;
 }
 
@@ -233,7 +238,7 @@ aclnnStatus aclnnNsaSelectAttentionInferGetWorkspaceSize(
     aclOpExecutor **executor)
 {
     CHECK_RET(CheckNsaSelectParam(query, key, value, topkIndices, blockTableOptional, actualQSeqLenOptional, actualKvSeqLenOptional, 
-    layoutOptional, output, workspaceSize, executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
+    layoutOptional, output, workspaceSize, executor) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_NULLPTR);
     L2_DFX_PHASE_1(aclnnNsaSelectAttentionInfer,
                 DFX_IN(query, key, value, topkIndices, attenMaskOptional, blockTableOptional, 
                         actualQSeqLenOptional, actualKvSeqLenOptional, layoutOptional, numHeads, numKeyValueHeads,
@@ -259,14 +264,14 @@ aclnnStatus aclnnNsaSelectAttentionInferGetWorkspaceSize(
     NSAShapeInfo shapeInfo;
     shapeInfo.axes.n1 = numHeads;
     shapeInfo.axes.n2 = numKeyValueHeads;
-    CHECK_RET(!(numHeads == 0 || numKeyValueHeads == 0 || numHeads % numKeyValueHeads != 0), ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(shapeInfo.axes.n1 / shapeInfo.axes.n2 <= GROUP_LIMITS, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(!(numHeads == 0 || numKeyValueHeads == 0 || numHeads % numKeyValueHeads != 0), ACLNN_ERR_PARAM_INVALID);
+    CHECK_RET(shapeInfo.axes.n1 / shapeInfo.axes.n2 <= GROUP_LIMITS, ACLNN_ERR_PARAM_INVALID);
     CHECK_RET(AnalysisInputNsa(query, key, value, topkIndices, layoutOptional, 
         shapeInfo, actualQSeqLenOptional, actualKvSeqLenOptional) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
 
     aclOpExecutor *l0Executor = uniqueExecutor.get();
     CHECK_RET(ContiguousTensors(query, key, value, topkIndices, blockTableOptional, attenMaskOptional, l0Executor) == ACLNN_SUCCESS,
-            ACLNN_ERR_INNER_NULLPTR);
+            ACLNN_ERR_PARAM_NULLPTR);
 
     auto l0attentionOut = l0op::NsaSelectAttentionInfer(
         query, key, value, topkIndices, attenMaskOptional, blockTableOptional, actualQSeqLenOptional, 
@@ -274,14 +279,14 @@ aclnnStatus aclnnNsaSelectAttentionInferGetWorkspaceSize(
         selectBlockCount, pageBlockSize, scaleValue, sparseMode, l0Executor);
 
     if (l0attentionOut == nullptr) {
-        OP_LOGE(ACLNN_ERR_INNER_NULLPTR, "l0attentionOut is null");
+        OP_LOGE(ACLNN_ERR_PARAM_NULLPTR, "l0attentionOut is null");
         *workspaceSize = 0;
         uniqueExecutor.ReleaseTo(executor);
-        return ACLNN_ERR_INNER_NULLPTR;
+        return ACLNN_ERR_PARAM_NULLPTR;
     }
 
     auto viewCopyResult = l0op::ViewCopy(l0attentionOut, output, l0Executor);
-    CHECK_RET(viewCopyResult != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(viewCopyResult != nullptr, ACLNN_ERR_PARAM_NULLPTR);
 
     *workspaceSize = uniqueExecutor->GetWorkspaceSize();
     uniqueExecutor.ReleaseTo(executor);
