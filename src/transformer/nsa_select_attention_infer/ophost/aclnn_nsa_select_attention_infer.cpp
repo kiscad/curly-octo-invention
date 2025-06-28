@@ -293,12 +293,96 @@ aclnnStatus aclnnNsaSelectAttentionInferGetWorkspaceSize(
     return ACLNN_SUCCESS;
 }
 
+aclnnStatus aclnnNsaSelectedAttentionInferGetWorkspaceSize(
+    const aclTensor *query, 
+    const aclTensor *key, 
+    const aclTensor *value, 
+    const aclTensor *topkIndices, 
+    const aclTensor *attenMaskOptional,
+    const aclTensor *blockTableOptional,
+    const aclIntArray *actualQSeqLenOptional,
+    const aclIntArray *actualKvSeqLenOptional,
+    char *layoutOptional,
+    int64_t numHeads,
+    int64_t numKeyValueHeads,
+    int64_t selectBlockSize,
+    int64_t selectBlockCount,
+    int64_t pageBlockSize,
+    double scaleValue,
+    int64_t sparseMode,
+    aclTensor *output,
+    uint64_t *workspaceSize,
+    aclOpExecutor **executor)
+{
+    CHECK_RET(CheckNsaSelectParam(query, key, value, topkIndices, blockTableOptional, actualQSeqLenOptional, actualKvSeqLenOptional, 
+    layoutOptional, output, workspaceSize, executor) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
+    L2_DFX_PHASE_1(aclnnNsaSelectedAttentionInfer,
+                DFX_IN(query, key, value, topkIndices, attenMaskOptional, blockTableOptional, 
+                        actualQSeqLenOptional, actualKvSeqLenOptional, layoutOptional, numHeads, numKeyValueHeads,
+                        selectBlockSize, selectBlockCount, pageBlockSize, scaleValue, sparseMode),
+                DFX_OUT(output));
+
+    auto uniqueExecutor = CREATE_EXECUTOR();
+    CHECK_RET(uniqueExecutor.get() != nullptr, ACLNN_ERR_INNER_CREATE_EXECUTOR);
+    // b, n1, s1 为0时，不进行任何处理
+    // n2, s2, d 为0时，直接调用l0接口处理
+    if (output->IsEmpty()) {
+        *workspaceSize = 0;
+        uniqueExecutor.ReleaseTo(executor);
+        return ACLNN_SUCCESS;
+    }
+    std::string layoutStr = op::ToString(layoutOptional).GetString();
+    if ((layoutStr !="BSND") && (layoutStr != "BSH")) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Layout %s is not BSND or BSH, invalid shape, please check", layoutOptional);
+        *workspaceSize = 0;
+        uniqueExecutor.ReleaseTo(executor);
+        return ACLNN_ERR_PARAM_INVALID;
+    }
+    NSAShapeInfo shapeInfo;
+    shapeInfo.axes.n1 = numHeads;
+    shapeInfo.axes.n2 = numKeyValueHeads;
+    CHECK_RET(!(numHeads == 0 || numKeyValueHeads == 0 || numHeads % numKeyValueHeads != 0), ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(shapeInfo.axes.n1 / shapeInfo.axes.n2 <= GROUP_LIMITS, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(AnalysisInputNsa(query, key, value, topkIndices, layoutOptional, 
+        shapeInfo, actualQSeqLenOptional, actualKvSeqLenOptional) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
+
+    aclOpExecutor *l0Executor = uniqueExecutor.get();
+    CHECK_RET(ContiguousTensors(query, key, value, topkIndices, blockTableOptional, attenMaskOptional, l0Executor) == ACLNN_SUCCESS,
+            ACLNN_ERR_INNER_NULLPTR);
+
+    auto l0attentionOut = l0op::NsaSelectAttentionInfer(
+        query, key, value, topkIndices, attenMaskOptional, blockTableOptional, actualQSeqLenOptional, 
+        actualKvSeqLenOptional, layoutOptional, numHeads, numKeyValueHeads, selectBlockSize,
+        selectBlockCount, pageBlockSize, scaleValue, sparseMode, l0Executor);
+    if (l0attentionOut == nullptr) {
+        OP_LOGE(ACLNN_ERR_INNER_NULLPTR, "l0attentionOut is null");
+        *workspaceSize = 0;
+        uniqueExecutor.ReleaseTo(executor);
+        return ACLNN_ERR_INNER_NULLPTR;
+    }
+
+    auto viewCopyResult = l0op::ViewCopy(l0attentionOut, output, l0Executor);
+    CHECK_RET(viewCopyResult != nullptr, ACLNN_ERR_INNER_NULLPTR);
+
+    *workspaceSize = uniqueExecutor->GetWorkspaceSize();
+    uniqueExecutor.ReleaseTo(executor);
+    return ACLNN_SUCCESS;
+}
+
 aclnnStatus aclnnNsaSelectAttentionInfer(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor,
                                         const aclrtStream stream)
 {
     L2_DFX_PHASE_2(aclnnNsaSelectAttentionInfer);
     // 固定写法，调用框架能力，完成计算
     return CommonOpExecutorRun(workspace, workspaceSize, executor, stream);
+}
+
+aclnnStatus aclnnNsaSelectedAttentionInfer(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor,
+    const aclrtStream stream)
+{
+L2_DFX_PHASE_2(aclnnNsaSelectedAttentionInfer);
+// 固定写法，调用框架能力，完成计算
+return CommonOpExecutorRun(workspace, workspaceSize, executor, stream);
 }
 
 }  // namespace

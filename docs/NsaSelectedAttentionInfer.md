@@ -1,6 +1,6 @@
 声明：本文使用[Creative Commons License version 4.0](https://creativecommons.org/licenses/by/4.0/legalcode)许可协议，转载、引用或修改等操作请遵循此许可协议。
 
-# NsaSelectAttentionInfer
+# NsaSelectedAttentionInfer
 
 ## 支持的产品型号
 
@@ -28,17 +28,17 @@
 
 ## 算子执行接口
 
-每个算子分为[两段式接口](common/两段式接口.md)，必须先调用“aclnnNsaSelectAttentionInferGetWorkspaceSize”接口获取计算所需workspace大小以及包含了算子计算流程的执行器，再调用“aclnnNsaSelectAttentionInfer”接口执行计算。
+每个算子分为[两段式接口](common/两段式接口.md)，必须先调用“aclnnNsaSelectedAttentionInferGetWorkspaceSize”接口获取计算所需workspace大小以及包含了算子计算流程的执行器，再调用“aclnnNsaSelectAttentionInfer”接口执行计算。
 
-* `aclnnStatus aclnnNsaSelectAttentionInferGetWorkspaceSize(const aclTensor *query, const aclTensor *key, const aclTensor *value, const aclTensor *topkIndices, const aclTensor *attenMaskOptional, const aclTensor *blockTableOptional, const aclIntArray *actualQSeqLenOptional, const aclIntArray *actualKvSeqLenOptional, char *layoutOptional, int64_t numHeads, int64_t numKeyValueHeads, int64_t selectBlockSize, int64_t selectBlockCount, int64_t pageBlockSize, double scaleValue, int64_t sparseMode, aclTensor *output, uint64_t *workspaceSize,aclOpExecutor **executor)`
-* `aclnnStatus aclnnNsaSelectAttentionInfer(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor, aclrtStream stream)`
+* `aclnnStatus aclnnNsaSelectedAttentionInferGetWorkspaceSize(const aclTensor *query, const aclTensor *key, const aclTensor *value, const aclTensor *topkIndices, const aclTensor *attenMaskOptional, const aclTensor *blockTableOptional, const aclIntArray *actualQSeqLenOptional, const aclIntArray *actualKvSeqLenOptional, char *layoutOptional, int64_t numHeads, int64_t numKeyValueHeads, int64_t selectBlockSize, int64_t selectBlockCount, int64_t pageBlockSize, double scaleValue, int64_t sparseMode, aclTensor *output, uint64_t *workspaceSize,aclOpExecutor **executor)`
+* `aclnnStatus aclnnNsaSelectedAttentionInfer(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor, aclrtStream stream)`
 
 **说明**：
 
 - 算子执行接口对外屏蔽了算子内部实现逻辑以及不同代际NPU的差异，且开发者无需编译算子，实现了算子的精简调用。
 - 若开发者不使用算子执行接口的调用算子，也可以定义基于Ascend IR的算子描述文件，通过ATC工具编译获得算子om文件，然后加载模型文件执行算子，详细调用方法可参见《应用开发指南》的[单算子调用 > 单算子模型执行](https://hiascend.com/document/redirect/CannCommunityCppOpcall)章节。
 
-### aclnnNsaSelectAttentionInferGetWorkspaceSize
+### aclnnNsaSelectedAttentionInferGetWorkspaceSize
 
 - **参数说明：**
   - query（aclTensor \*，计算输入）：Device侧的aclTensor，attention结构的Query输入，数据类型保持与key、value的数据类型一致。[数据格式](common/数据格式.md)支持ND，数据类型支持FLOAT16、BFLOAT16，支持输入的维度是3/4维，不支持[非连续的Tensor](common/非连续的Tensor.md)。  
@@ -92,11 +92,11 @@
   - 返回161002（ACLNN_ERR_PARAM_INVALID）：query、key、value、topkIndices、attenMask、blockTableOptional、actualQSeqLenOptional、actualSelKvSeqLenOptional、output的数据类型和数据格式不在支持的范围内。
   ```
 
-### aclnnNsaSelectAttentionInfer
+### aclnnNsaSelectedAttentionInfer
 
 -   **参数说明：**
     -   workspace（void\*，入参）：在Device侧申请的workspace内存地址。
-    -   workspaceSize（uint64\_t，入参）：在Device侧申请的workspace大小，由第一段接口aclnnNsaSelectAttentionInferGetWorkspaceSize获取。
+    -   workspaceSize（uint64\_t，入参）：在Device侧申请的workspace大小，由第一段接口aclnnNsaSelectedAttentionInferGetWorkspaceSize获取。
     -   executor（aclOpExecutor\*，入参）：op执行器，包含了算子计算流程。
     -   stream（aclrtStream，入参）：指定执行任务的AscendCL stream流。
 
@@ -123,7 +123,7 @@
 ## 算子原型
 
 ```c++
-REG_OP(NsaSelectAttentionInfer)
+REG_OP(NsaSelectedAttentionInfer)
     .INPUT(query, TensorType({DT_FLOAT16, DT_BF16}))
     .INPUT(key, TensorType({DT_FLOAT16, DT_BF16}))
     .INPUT(value, TensorType({DT_FLOAT16, DT_BF16}))
@@ -141,7 +141,7 @@ REG_OP(NsaSelectAttentionInfer)
     .ATTR(pageBlockSize, Int, 0) 
     .ATTR(scaleValue, Float, 1.0)   
     .ATTR(sparseMode, Int, 0)  
-    .OP_END_FACTORY_REG(NsaSelectAttentionInfer)
+    .OP_END_FACTORY_REG(NsaSelectedAttentionInfer)
 ```
 参数解释请参见**算子执行接口**。
 
@@ -247,7 +247,7 @@ int main(int argc, char **argv)
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("Init acl failed. ERROR: %d\n", ret); return ret);
 
     // 2. 构造输入与输出，需要根据API的接口自定义构造
-    // 如果需要修改shape值，需要同步修改../scripts/fa_generate_data.py中 test_nsa_select_attention_infer 分支下生成
+    // 如果需要修改shape值，需要同步修改../scripts/fa_generate_data.py中 test_nsa_selected_attention_infer 分支下生成
     // query、key、value对应的shape值，并重新gen data，再执行
 
     int64_t batch = 21;
@@ -354,7 +354,7 @@ int main(int argc, char **argv)
     aclOpExecutor *executor;
 
     // 调用aclnnNsaSelectedAttention第一段接口
-    ret = aclnnNsaSelectAttentionInferGetWorkspaceSize(queryTensor, keyTensor, valueTensor, topkIndicesTensor, nullptr,
+    ret = aclnnNsaSelectedAttentionInferGetWorkspaceSize(queryTensor, keyTensor, valueTensor, topkIndicesTensor, nullptr,
                 blockTableOptionalTensor, actualCmpQSeqLen, actualCmpKvSeqLen, layOut,
                 numHeads, n2, selectBlockSize, selectBlockCount, blockSize,
                 scaleValue, sparseMod, outputTensor,
@@ -364,16 +364,16 @@ int main(int argc, char **argv)
     // 根据第一段接口计算出的workspaceSize申请device内存
     if (workspaceSize > 0) {
         ret = aclrtMalloc(&workspaceAddr, workspaceSize, ACL_MEM_MALLOC_HUGE_FIRST);
-        CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnNsaSelectAttentionInfer allocate workspace failed. ERROR: %d\n", ret); return ret);
+        CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnNsaSelectedAttentionInfer allocate workspace failed. ERROR: %d\n", ret); return ret);
     }
 
     // 调用aclnnNsaSelectedAttention第二段接口
-    ret = aclnnNsaSelectAttentionInfer(workspaceAddr, workspaceSize, executor, stream);
-    CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnNsaSelectAttentionInfer failed. ERROR: %d\n", ret); return ret);
+    ret = aclnnNsaSelectedAttentionInfer(workspaceAddr, workspaceSize, executor, stream);
+    CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnNsaSelectedAttentionInfer failed. ERROR: %d\n", ret); return ret);
 
     // 4. （固定写法）同步等待任务执行结束
     ret = aclrtSynchronizeStream(stream);
-    CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnNsaSelectAttentionInfer aclrtSynchronizeStream failed. ERROR: %d\n", ret); return ret);
+    CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnNsaSelectedAttentionInfer aclrtSynchronizeStream failed. ERROR: %d\n", ret); return ret);
     LOG_PRINT("aclnn execute success : %d\n", ret);
     
     // 5. 获取输出的值，将device侧内存上的结果拷贝至host侧，需要根据具体API的接口定义修改
