@@ -25,7 +25,8 @@
 
 namespace QuantUtils {
 
-constexpr int32_t MXFP_GROUP_SIZE = 32;
+constexpr uint32_t MXFP_GROUP_SIZE = 32;
+constexpr uint32_t PER_BLOCK_SIZE = 128;
 constexpr uint32_t MAX_REPEAT_TIMES = 255;
 constexpr uint32_t UB_ALIGN_SIZE = 32;
 const uint32_t FP32_OUTPUT_TIMES = 4;
@@ -48,7 +49,8 @@ enum class QuantMode : uint32_t {
     PERCHANNEL_MODE = 0x1U << 1,
     PERTOKEN_MODE = 0x1U << 2,
     MX_PERGROUP_MODE = 0x1U << 3,
-    PERTILE_MODE = 0x1U << 4,
+    PERGROUP_MODE = 0x1U << 4,
+    PERBLOCK_MODE = 0x1U << 5,
 };
 
 template <typename T>

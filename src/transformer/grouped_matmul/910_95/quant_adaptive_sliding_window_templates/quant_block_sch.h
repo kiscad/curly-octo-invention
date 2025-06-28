@@ -46,6 +46,9 @@ struct ASWTilingParam {
     uint64_t mainRow;
     uint64_t round;
     uint64_t index;
+    uint64_t groupSizeM = 1U;
+    uint64_t groupSizeK = 128U;
+    uint64_t groupSizeN = 128U;
 };
 
 // 对于每一个GlobalTensor的偏移
@@ -58,13 +61,39 @@ struct ASWOffsetParam {
     uint64_t offsetPerTokenScale;
 };
 
+struct PerBlockUBParam {
+    bool fixpipeSplitN = false;
+    uint64_t offsetM;
+    uint64_t offsetN;
+    uint64_t singleM;
+    uint64_t singleN;
+    uint64_t validM;
+    uint64_t validN;
+    uint64_t ubCountM;
+    uint64_t ubCountN;
+    uint64_t mainPartM;
+    uint64_t mainPartN;
+    uint64_t offsetC;
+    uint64_t offsetScaleM;
+    uint64_t offsetScaleN;
+};
+
+struct PerBlockMmParam {
+    bool fixpipeSplitN = false;
+    uint64_t fixpipeM;
+    uint64_t fixpipeN;
+    uint64_t fixpipeD;
+    uint64_t fixSrcStride;
+};
+
 class QuantASWBlockSch {
 public:
     __aicore__ inline QuantASWBlockSch() {}
     template <bool isGmm>
     __aicore__ inline void Init(const TCubeTiling* __restrict &tilingData, uint32_t blockIdx);
-    template <class scaleType>
-    __aicore__ inline void UpdateGroupOffset(int32_t m, int32_t n, int32_t k); // 每一个group需要更新mm的group偏移和MNK
+    // 每一个group需要更新mm的group偏移和MNK
+    template <bool aTrans, bool bTrans, class scaleType, bool isGBQuantMode = false>
+    __aicore__ inline void UpdateGroupOffset(int32_t m, int32_t n, int32_t k, uint32_t groupIdx);
     template <bool isGmm>
     __aicore__ inline void UpdateGroupParams(); // 每一个group需要更新mm的参数
     __aicore__ inline void UpdateTailTile();
@@ -72,17 +101,23 @@ public:
     __aicore__ inline void UpdateBasicIndex(uint64_t roundIdx, bool isLastGroupRound);
     template <bool aTrans, bool bTrans>
     __aicore__ inline void UpdateBlockParams(uint64_t roundIdx, bool isLastGroupRound = true);
-    template <bool aTrans, bool bTrans, class scaleType = AscendC::float8_e8m0_t>
+    template <bool aTrans, bool bTrans, class scaleType = AscendC::float8_e8m0_t, bool isGBQuantMode = false>
     __aicore__ inline void CalcGMOffset();
     template <bool aTrans, bool bTrans>
     __aicore__ inline void CalcGMOffsetForK(uint64_t kOffset);
     __aicore__ inline void ResetAddressOffsets();
     __aicore__ inline uint32_t GetStartBlockIdx() const;
     __aicore__ inline uint32_t GetEndBlockIdx() const;
+    __aicore__ inline void UpdatePerBlockUBValidMN();
+    __aicore__ inline void UpdatePerBlockUBParam();
+    template <bool aTrans, bool bTrans>
+    __aicore__ inline void UpdatePerBlockMmParam();
 
 public:
     ASWTilingParam params_;
     ASWOffsetParam offset_;
+    PerBlockUBParam ubParams_;
+    PerBlockMmParam mmParams_;
     const TCubeTiling* __restrict tilingData_;
     uint32_t groupIdx_;
 
@@ -125,21 +160,36 @@ __aicore__ inline void QuantASWBlockSch::Init(const TCubeTiling* __restrict &til
     }
 }
 
-template <class scaleType>
-__aicore__ inline void QuantASWBlockSch::UpdateGroupOffset(int32_t m, int32_t n, int32_t k)
+template <bool aTrans, bool bTrans, class scaleType, bool isGBQuantMode>
+__aicore__ inline void QuantASWBlockSch::UpdateGroupOffset(int32_t m, int32_t n, int32_t k, uint32_t groupIdx)
 {
     // 用初始化或上个group的mm的m,k,n值更新group矩阵的偏移量。group内2维mm。
-    params_.aGroupAddrOffset += params_.m * params_.k;
-    params_.bGroupAddrOffset += params_.n * params_.k;
-    params_.cGroupAddrOffset += params_.m * params_.n;
-    if constexpr (QuantUtils::IsMxType<scaleType>()) {
-        uint64_t kScale = QuantUtils::CeilDiv(params_.k, QuantUtils::MXFP_GROUP_SIZE); // 兼容不对齐shape
-        params_.xScaleGroupAddrOffset += params_.m * kScale;
-        params_.wScaleGroupAddrOffset += params_.n * kScale;
-    } else { // 当perChannel/perToken（重点场景）计算offset，kernel侧在perTensor场景下直接使用groupIdx偏移，减少分支判断
-        params_.xScaleGroupAddrOffset += params_.m;
-        params_.wScaleGroupAddrOffset += params_.n;
-        params_.biasGroupAddrOffset += params_.n;
+    if (groupIdx > 0) { // groupIdx==0时，起始点均为0，无需计算，减少scalar
+        params_.aGroupAddrOffset += params_.m * params_.k;
+        params_.bGroupAddrOffset += params_.n * params_.k;
+        params_.cGroupAddrOffset += params_.m * params_.n;
+        if constexpr (QuantUtils::IsMxType<scaleType>()) {
+            uint64_t kScale = QuantUtils::CeilDiv(params_.k, QuantUtils::MXFP_GROUP_SIZE); // 兼容不对齐shape
+            params_.xScaleGroupAddrOffset += params_.m * kScale;
+            params_.wScaleGroupAddrOffset += params_.n * kScale;
+        } else if constexpr (isGBQuantMode) {
+            if constexpr (!aTrans) { // M分组 (false, false/true) (m, ceil(k/gs)), (G, ceil(n/gs), ceil(k/gs))
+                uint64_t scaleK = QuantUtils::CeilDiv(params_.k, QuantUtils::PER_BLOCK_SIZE);
+                params_.xScaleGroupAddrOffset += params_.m * scaleK;
+                params_.wScaleGroupAddrOffset +=
+                    QuantUtils::CeilDiv(params_.n, QuantUtils::PER_BLOCK_SIZE) * scaleK;
+            } else { // K分组 (true, false) (k / gs + G, m), (k/gs + G, ceil(n/gs))
+                // scaleK from (k0 + k1 + k2 + ... + k_{i - 1}) / 64 + Gi, cumsum
+                // n在host侧已保证不会为0
+                uint64_t scaleK = (params_.bGroupAddrOffset / params_.n / QuantUtils::PER_BLOCK_SIZE + groupIdx);
+                params_.xScaleGroupAddrOffset = params_.m * scaleK;
+                params_.wScaleGroupAddrOffset = QuantUtils::CeilDiv(params_.n, QuantUtils::PER_BLOCK_SIZE) * scaleK;
+            }
+        } else { // 当perChannel/perToken（重点场景）计算offset，kernel侧在perTensor场景下直接使用groupIdx偏移，减少分支判断
+            params_.xScaleGroupAddrOffset += params_.m;
+            params_.wScaleGroupAddrOffset += params_.n;
+            params_.biasGroupAddrOffset += params_.n;
+        }
     }
 
     // 需要kernel传参m,n,k, 兼容group_type=0,2和多tensor情况
@@ -279,7 +329,7 @@ __aicore__ inline void QuantASWBlockSch::ResetAddressOffsets()
     params_.nSplitAddrOffset = 0;
 }
 
-template <bool aTrans, bool bTrans, class scaleType>
+template <bool aTrans, bool bTrans, class scaleType, bool isGBQuantMode>
 __aicore__ inline void QuantASWBlockSch::CalcGMOffset()
 {
     uint64_t mOffset = params_.mIndex * tilingData_->baseM + params_.mSplitAddrOffset;
@@ -297,6 +347,9 @@ __aicore__ inline void QuantASWBlockSch::CalcGMOffset()
     }
 
     offset_.offsetC = mOffset * params_.n + nOffset;
+    if constexpr (isGBQuantMode) {
+        return;
+    }
 
     if (QuantUtils::IsMxType<scaleType>() && !aTrans) { // mx (m, k)
         offset_.offsetPerTokenScale = mOffset * QuantUtils::CeilDiv(params_.k, QuantUtils::MXFP_GROUP_SIZE);
@@ -326,6 +379,85 @@ __aicore__ inline void QuantASWBlockSch::CalcGMOffsetForK(uint64_t kOffset)
     if constexpr (!bTrans) {
         offset_.offsetB += kOffset * params_.n;
         offset_.offsetScale += kScaleOffset * params_.n;
+    }
+}
+
+
+__aicore__ inline void QuantASWBlockSch::UpdatePerBlockUBValidMN()
+{
+    if (ubParams_.fixpipeSplitN) {
+        ubParams_.validM = ubParams_.singleM;
+        uint64_t dirtyN = mmParams_.fixpipeN - params_.singleCoreN;
+        if (ubParams_.singleN > dirtyN) {
+            if (AscendC::GetSubBlockIdx() == 0) {
+                ubParams_.validN = ubParams_.singleN;
+            } else {
+                ubParams_.validN = ubParams_.singleN - dirtyN;
+            }
+        } else {
+            if (AscendC::GetSubBlockIdx() == 0) {
+                ubParams_.validN = params_.singleCoreN;
+            } else {
+                ubParams_.validN = 0;
+            }
+        }
+    } else {
+        if (AscendC::GetSubBlockIdx() == 0) {
+            ubParams_.validM = ubParams_.singleM;
+        } else {
+            ubParams_.validM = params_.singleCoreM - ubParams_.singleM;
+        }
+        ubParams_.validN = params_.singleCoreN;
+    }
+}
+
+__aicore__ inline void QuantASWBlockSch::UpdatePerBlockUBParam()
+{
+    ubParams_.fixpipeSplitN = params_.singleCoreN > QuantUtils::PER_BLOCK_SIZE || params_.singleCoreM == 1;
+    ubParams_.offsetM = params_.mIndex * tilingData_->baseM + params_.mSplitAddrOffset;
+    ubParams_.offsetN = params_.nIndex * tilingData_->baseN + params_.nSplitAddrOffset;
+    ubParams_.singleM = ubParams_.fixpipeSplitN
+                            ? params_.singleCoreM
+                            : QuantUtils::CeilDiv(params_.singleCoreM, static_cast<uint64_t>(AscendC::GetTaskRation()));
+    ubParams_.singleN = mmParams_.fixpipeD;
+    if (AscendC::GetSubBlockIdx() == 1) {
+        ubParams_.offsetM = ubParams_.offsetM + (ubParams_.fixpipeSplitN ? 0 : ubParams_.singleM);
+        if (ubParams_.fixpipeSplitN) {
+            uint64_t dirtyN = mmParams_.fixpipeN - params_.singleCoreN;
+            if (ubParams_.singleN > dirtyN) {
+                ubParams_.offsetN = ubParams_.offsetN + ubParams_.singleN;
+            }
+        }
+    }
+    UpdatePerBlockUBValidMN();
+    ubParams_.offsetScaleM = ubParams_.offsetM;
+    ubParams_.offsetScaleN = ubParams_.offsetN / QuantUtils::PER_BLOCK_SIZE;
+    ubParams_.offsetC = ubParams_.offsetM * params_.n + ubParams_.offsetN;
+}
+
+template <bool aTrans, bool bTrans>
+__aicore__ inline void QuantASWBlockSch::UpdatePerBlockMmParam()
+{
+    mmParams_.fixpipeSplitN = params_.singleCoreN > QuantUtils::PER_BLOCK_SIZE || params_.singleCoreM == 1;
+    if ASCEND_IS_AIC {
+        if constexpr (aTrans) {
+            mmParams_.fixSrcStride =
+                QuantUtils::Align(params_.singleCoreM, static_cast<uint64_t>(AscendC::ONE_BLK_SIZE));
+        } else {
+            mmParams_.fixSrcStride =
+                QuantUtils::Align(params_.singleCoreM, static_cast<uint64_t>(QuantUtils::CUBE_BLOCK));
+        }
+        mmParams_.fixpipeM =
+            mmParams_.fixpipeSplitN ?
+                params_.singleCoreM :
+                QuantUtils::Align(params_.singleCoreM, static_cast<uint64_t>(AscendC::GetTaskRation()));
+    }
+    if (mmParams_.fixpipeSplitN) {
+        mmParams_.fixpipeN = QuantUtils::Align(params_.singleCoreN, static_cast<uint64_t>(QuantUtils::PER_BLOCK_SIZE));
+        mmParams_.fixpipeD = mmParams_.fixpipeN / static_cast<uint64_t>(AscendC::GetTaskRation());
+    } else {
+        mmParams_.fixpipeN = QuantUtils::Align(params_.singleCoreN, static_cast<uint64_t>(QuantUtils::CUBE_BLOCK));
+        mmParams_.fixpipeD = mmParams_.fixpipeN;
     }
 }
 }  // namespace GroupedMatmul

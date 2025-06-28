@@ -25,7 +25,8 @@ enum class QuantMode : uint32_t {
     PERCHANNEL_MODE = 0x1U << 1,
     PERTOKEN_MODE = 0x1U << 2,
     MX_PERGROUP_MODE = 0x1U << 3,
-    PERTILE_MODE = 0x1U << 4,
+    PERGROUP_MODE = 0x1U << 4,
+    PERBLOCK_MODE = 0x1U << 5,
 };
 
 struct GQmmBasicTiling {
@@ -123,7 +124,10 @@ private:
     uint64_t GetSizeWithDataType(uint64_t shapeSize, ge::DataType dtype) const;
     uint64_t GetShapeWithDataType(uint64_t shapeSize, ge::DataType dtype) const;
     bool IsMicroScaling() const;
-    bool SetQuantMode(const gert::Shape &scaleShape, const gert::StorageShape *perTokenShape);
+    bool SetQuantMode(const gert::Shape &wScaleShape, const gert::StorageShape *xScaleStorageShape,
+                      const gert::Shape &wShape);
+    void SetPerGroupQuantMode(const gert::Shape &xScaleShape, const gert::Shape &wScaleShape,
+                              const gert::Shape &wShape);
     bool SetGroupNum();
     bool SetMKN(const gert::Shape &xShape, const gert::Shape &wShape);
     bool SetMKNList();
@@ -132,6 +136,7 @@ private:
     bool AnalyzeInputs();
     void SetKernelType();
     void PrintQuantParams();
+    bool IsBiasInL1() const;
 
     GMMQuantTilingData tilingData_;
     GQmmBasicTiling basicTiling_;

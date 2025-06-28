@@ -318,7 +318,7 @@ __aicore__ inline void GmmMixMxScaleTransASWKernel<LOCAL_TEMPLATE_FUNC_PARAMS>::
         int32_t kSize;
         // 更新group内的输入参数M,N,K
         SetMNK(groupIdx, mSize, nSize, kSize);
-        block_.template UpdateGroupOffset<scaleType>(mSize, nSize, kSize);
+        block_.template UpdateGroupOffset<aTrans, bTrans, scaleType>(mSize, nSize, kSize, groupIdx);
         if (mSize <= 0 || nSize <= 0) {
             continue;
         }

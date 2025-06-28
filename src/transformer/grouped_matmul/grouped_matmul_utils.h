@@ -37,6 +37,9 @@
         (ORIG_DTYPE_SCALE != DT_UINT64 && ORIG_DTYPE_SCALE != DT_INT64)
       #define V310_GMM_QUANT_MIX
       #define V310_GMM_QUANT_PERTENSOR_CUBE
+      #if (ORIG_DTYPE_X != DT_INT8 && ORIG_DTYPE_SCALE == DT_FLOAT)
+        #define V310_GMM_QUANT_PERTILE
+      #endif
     #else
       #define V310_GMM_QUANT_CUBE
     #endif

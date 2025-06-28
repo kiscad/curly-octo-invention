@@ -27,6 +27,9 @@
 #if defined(V310_GMM_QUANT_MIX)
 #include "910_95/quant_adaptive_sliding_window_templates/gqmm_mix_online_dynamic.h"
 #endif
+#if defined(V310_GMM_QUANT_PERTILE)
+#include "910_95/quant_adaptive_sliding_window_templates/gqmm_act_pertile_kernel.h"
+#endif
 #elif defined(V310_GMM_ANTI_QUANT)
 #include "910_95/weight_quant_basic_block/basic_block_config.h"
 #include "910_95/weight_quant_basic_block/grouped_matmul_weight_quant_basic_controller.h"
@@ -76,7 +79,7 @@ constexpr MatmulConfig matmulCFG = CFG_MDL;
 
 #if defined(GMM_ANTI_QUANT_A8W4_MSD)
 constexpr MatmulConfig A8W4_GMM_CFG_MDL = GetNormalConfig();
-constexpr auto GetMmCFG() { 
+constexpr auto GetMmCFG() {
     auto CFG = CFG_MDL;
     CFG.isPartialOutput = true;
     return CFG;
@@ -276,6 +279,16 @@ using biasType = MatmulType<AscendC::TPosition::GM, CubeFormat::ND, DTYPE_BIAS>;
         }                                                                                                              \
     } while (0)
 
+#define GMM_QUANT_GB_IMPL_CLASS(xLayout, wLayout, yLayout)                                                             \
+    do {                                                                                                               \
+        GET_TILING_DATA_MEMBER(GMMQuantTilingData, gmmQuantParams, gmmQuantParams_, tiling);                           \
+        GET_TILING_DATA_MEMBER(GMMQuantTilingData, mmTilingData, mmTilingData_, tiling);                               \
+        GET_TILING_DATA_MEMBER_ADDR(GMMQuantTilingData, gmmArray, gmmArrayAddr_, tiling);                              \
+        GmmActPerTileKernel<DTYPE_X, DTYPE_WEIGHT, DTYPE_BIAS, DTYPE_SCALE, float, DTYPE_Y, xLayout, wLayout, yLayout, \
+                            DTYPE_L0C_LOCAL>(x, weight, bias, scale, groupList, perTokenScale, y, user1,               \
+                                             &gmmQuantParams_, &mmTilingData_, gmmArrayAddr_, &tPipe);                 \
+    } while (0)
+
 extern "C" __global__ __aicore__ void grouped_matmul(GM_ADDR x, GM_ADDR weight, GM_ADDR bias, GM_ADDR scale,
                                                      GM_ADDR offset, GM_ADDR antiquantScale, GM_ADDR antiquantOffset,
                                                      GM_ADDR groupList, GM_ADDR perTokenScale, GM_ADDR y,
@@ -322,6 +335,21 @@ extern "C" __global__ __aicore__ void grouped_matmul(GM_ADDR x, GM_ADDR weight, 
     } else if (TILING_KEY_IS(20000000110)) { // transX = true, transW = false, groupType = 2
         KERNEL_TASK_TYPE(20000000110, KERNEL_TYPE_MIX_AIC_1_2);
         GMM_QUANT_MIX_IMPL_CLASS(true, false, GQmmMixRegbaseKernel);
+    }
+#endif
+#if defined(V310_GMM_QUANT_PERTILE)
+    if (TILING_KEY_IS(20000000200)) { // transX = false, transW = false, groupType = 0
+        KERNEL_TASK_TYPE(20000000200, KERNEL_TYPE_MIX_AIC_1_2);
+        GMM_QUANT_GB_IMPL_CLASS(Act::Gemm::layout::RowMajor, Act::Gemm::layout::RowMajor,
+                                Act::Gemm::layout::RowMajorAlign);
+    } else if (TILING_KEY_IS(20000000201)) { // transX = false, transW = true, groupType = 0
+        KERNEL_TASK_TYPE(20000000201, KERNEL_TYPE_MIX_AIC_1_2);
+        GMM_QUANT_GB_IMPL_CLASS(Act::Gemm::layout::RowMajor, Act::Gemm::layout::ColumnMajor,
+                                Act::Gemm::layout::RowMajorAlign);
+    } else if (TILING_KEY_IS(20000000210)) { // transX = true, transW = false, groupType = 2
+        KERNEL_TASK_TYPE(20000000210, KERNEL_TYPE_MIX_AIC_1_2);
+        GMM_QUANT_GB_IMPL_CLASS(Act::Gemm::layout::ColumnMajor, Act::Gemm::layout::RowMajor,
+                                Act::Gemm::layout::RowMajorAlign);
     }
 #endif
 #elif defined(V310_GMM_ANTI_QUANT)

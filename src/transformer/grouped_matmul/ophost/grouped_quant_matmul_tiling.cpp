@@ -35,6 +35,10 @@ constexpr uint64_t MTE2_MIN_LOAD_SIZE_V120 = 64 * 1024;
 constexpr uint64_t MAX_REPEAT_TIMES = 255;  // InitOutput接口取值
 constexpr size_t LAST_FIRST_DIM_INDEX = 1;
 constexpr size_t LAST_SECOND_DIM_INDEX = 2;
+constexpr uint64_t PER_BLOCK_GROUP_SIZE = 128;
+constexpr uint64_t SPLIT_M_W_DIMS = 3;
+constexpr uint64_t SPLIT_K_W_DIMS = 2;
+constexpr uint64_t X_DIMS = 2;
 }  // namespace
 
 namespace optiling {
@@ -188,51 +192,101 @@ bool GroupedQbmmTiling::AnalyzeInputs()
     // 全量化scale必须有值，目前无输出int32等不需要scale的场景
     auto scaleTensor = context_->GetDynamicInputTensor(SCALE_INDEX, 0);
     OPS_LOG_E_IF_NULL(context_, scaleTensor, return false);
-    const gert::Shape &scaleShape = scaleTensor->GetOriginShape();
-    auto scaleDimNum = scaleShape.GetDimNum();
+    const gert::Shape &wScaleShape = scaleTensor->GetOriginShape();
+    auto scaleDimNum = wScaleShape.GetDimNum();
     OPS_ERR_IF(scaleDimNum < 1,
                OPS_REPORT_CUBE_INNER_ERR(inputParams_.opName,
                                          "The dimension of scale should be positive integer, actual is %zu",
                                          scaleDimNum),
                return false);
-    auto perTokenScaleShape = context_->GetOptionalInputShape(PER_TOKEN_SCALE_INDEX);
+    auto xScaleStorageShape = context_->GetOptionalInputShape(PER_TOKEN_SCALE_INDEX);
     OPS_ERR_IF(!SetGroupNum(), OPS_REPORT_CUBE_INNER_ERR(inputParams_.opName, "SetGroupNum failed."), return false);
     OPS_ERR_IF(!SetMKN(xShape, wShape), OPS_REPORT_CUBE_INNER_ERR(inputParams_.opName, "SetMKN failed."), return false);
     OPS_ERR_IF(!SetMKNList(), OPS_REPORT_CUBE_INNER_ERR(inputParams_.opName, "SetMKNList failed."), return false);
-    OPS_ERR_IF(!SetQuantMode(scaleShape, perTokenScaleShape),
+    OPS_ERR_IF(!SetQuantMode(wScaleShape, xScaleStorageShape, wShape),
                OPS_REPORT_CUBE_INNER_ERR(inputParams_.opName, "SetQuantMode failed."), return false);
     SetKernelType();
     return true;
 }
 
-bool GroupedQbmmTiling::SetQuantMode(const gert::Shape &scaleShape, const gert::StorageShape *perTokenShape)
+bool GroupedQbmmTiling::SetQuantMode(const gert::Shape &wScaleShape, const gert::StorageShape *xScaleStorageShape,
+                                     const gert::Shape &wShape)
 {
-    auto scaleShapeLen = scaleShape.GetDimNum();
+    auto wScaleDims = wScaleShape.GetDimNum();
     if (IsMicroScaling()) {
         inputParams_.bQuantMode = optiling::QuantMode::MX_PERGROUP_MODE;
         inputParams_.aQuantMode = optiling::QuantMode::MX_PERGROUP_MODE;
+        return true;
+    }
+    // scale pertensor: (g,1) 2维或（g,）1维, perchannel:（g, N), 2维
+    if (wScaleDims == 2 && static_cast<uint64_t>(wScaleShape.GetDim(wScaleDims - 1)) == inputParams_.nSize) {
+        inputParams_.bQuantMode = optiling::QuantMode::PERCHANNEL_MODE;
     } else {
-        // scale pertensor: (g,1) 2维或（g,）1维, perchannel:（g, N), 2维
-        if (scaleShapeLen == 2 && static_cast<uint64_t>(scaleShape.GetDim(scaleShapeLen - 1)) == inputParams_.nSize) {
-            inputParams_.bQuantMode = optiling::QuantMode::PERCHANNEL_MODE;
+        inputParams_.bQuantMode = optiling::QuantMode::PERTENSOR_MODE;
+    }
+    if (xScaleStorageShape != nullptr) {
+        // split_m: pertoken (M,), pertensor（g,1) 2维或（g,）1维;
+        // split_k: pertoken (g, M), pertensor（g,1) 2维或（g,) 1维
+        auto &xScaleShape = xScaleStorageShape->GetStorageShape();
+        auto xScaleDims = xScaleShape.GetDimNum();
+        if (inputParams_.aDtype != ge::DT_INT8 &&
+            ((xScaleDims == 2 && xScaleShape[xScaleDims - 1] == 1) || // 2:（g,1) 2维
+             (xScaleDims == 1 && static_cast<uint64_t>(xScaleShape[0]) == inputParams_.groupNum))) {
+            inputParams_.aQuantMode = optiling::QuantMode::PERTENSOR_MODE;
         } else {
-            inputParams_.bQuantMode = optiling::QuantMode::PERTENSOR_MODE;
+            inputParams_.aQuantMode = optiling::QuantMode::PERTOKEN_MODE;
         }
-        if (perTokenShape != nullptr) {
-            // split_m: pertoken (M,), pertensor（g,1) 2维或（g,）1维;
-            // split_k: pertoken (g, M), pertensor（g,1) 2维或（g,) 1维
-            auto &perToken = perTokenShape->GetStorageShape();
-            auto perTokenShapeLen = perToken.GetDimNum();
-            if (inputParams_.aDtype != ge::DT_INT8 &&
-                ((perTokenShapeLen == 2 && perToken[perTokenShapeLen - 1] == 1) || // 2:（g,1) 2维
-                 (perTokenShapeLen == 1 && static_cast<uint64_t>(perToken[0]) == inputParams_.groupNum))) {
-                inputParams_.aQuantMode = optiling::QuantMode::PERTENSOR_MODE;
-            } else {
-                inputParams_.aQuantMode = optiling::QuantMode::PERTOKEN_MODE;
-            }
-        }
+        SetPerGroupQuantMode(xScaleShape, wScaleShape, wShape);
     }
     return true;
+}
+
+void GroupedQbmmTiling::SetPerGroupQuantMode(const gert::Shape &xScaleShape, const gert::Shape &wScaleShape,
+                                             const gert::Shape &wShape)
+{
+    if (inputParams_.aDtype == ge::DT_INT8) {
+        return;
+    }
+    auto xScaleDims = xScaleShape.GetDimNum();
+    if (xScaleDims < X_DIMS) {
+        return;
+    }
+    auto wScaleDims = wScaleShape.GetDimNum();
+    uint32_t wDimNum = static_cast<uint32_t>(wShape.GetDimNum());
+    if (wDimNum != wScaleDims || (inputParams_.groupType == SPLIT_M && wScaleDims < SPLIT_M_W_DIMS)) {
+        return;
+    }
+    optiling::QuantMode aQuantMode = optiling::QuantMode::DEFAULT;
+    optiling::QuantMode bQuantMode = optiling::QuantMode::DEFAULT;
+    if (inputParams_.groupType == SPLIT_M) {
+        uint64_t scaleKPerBlock = CeilDiv(inputParams_.kSize, PER_BLOCK_GROUP_SIZE);
+        if (static_cast<uint64_t>(xScaleShape.GetDim(xScaleDims - LAST_FIRST_DIM_INDEX)) == scaleKPerBlock &&
+            static_cast<uint64_t>(xScaleShape.GetDim(xScaleDims - LAST_SECOND_DIM_INDEX)) == inputParams_.mSize) {
+            aQuantMode = optiling::QuantMode::PERGROUP_MODE;
+        }
+        for (uint64_t i = 1; i < wScaleDims; ++i) {
+            if (wScaleShape.GetDim(i) != CeilDiv(wShape.GetDim(i) , PER_BLOCK_GROUP_SIZE)) {
+                return;
+            }
+        }
+        bQuantMode = optiling::QuantMode::PERBLOCK_MODE;
+    }
+    if (inputParams_.groupType == SPLIT_K) {
+        uint64_t scaleKPerBlock = inputParams_.kSize / PER_BLOCK_GROUP_SIZE + inputParams_.groupNum;
+        uint64_t scaleNPerBlock = CeilDiv(inputParams_.nSize, PER_BLOCK_GROUP_SIZE);
+        if (static_cast<uint64_t>(xScaleShape.GetDim(xScaleDims - LAST_SECOND_DIM_INDEX)) == scaleKPerBlock &&
+            static_cast<uint64_t>(xScaleShape.GetDim(xScaleDims - LAST_FIRST_DIM_INDEX)) == inputParams_.mSize) {
+            aQuantMode = optiling::QuantMode::PERGROUP_MODE;
+        }
+        if (static_cast<uint64_t>(wScaleShape.GetDim(wScaleDims - LAST_SECOND_DIM_INDEX)) == scaleKPerBlock &&
+            static_cast<uint64_t>(wScaleShape.GetDim(wScaleDims - LAST_FIRST_DIM_INDEX)) == scaleNPerBlock) {
+            bQuantMode = optiling::QuantMode::PERBLOCK_MODE;
+        }
+    }
+    if (aQuantMode == optiling::QuantMode::PERGROUP_MODE && bQuantMode == optiling::QuantMode::PERBLOCK_MODE) {
+        inputParams_.aQuantMode = optiling::QuantMode::PERGROUP_MODE;
+        inputParams_.bQuantMode = optiling::QuantMode::PERBLOCK_MODE;
+    }
 }
 
 bool GroupedQbmmTiling::SetGroupNum()
@@ -365,12 +419,18 @@ ge::graphStatus GroupedQbmmTiling::DoLibApiTiling()
 
 void GroupedQbmmTiling::SetKernelType()
 {
-    // 以选择主模板设置kernelType, 0: dequant fixp随路（包含K轴分组）； 1：dequant vector计算；2：pertile
+    // 以选择主模板设置kernelType, 0: dequant fixp随路（包含K轴分组）；1：dequant vector计算；2：perGroup-perBlock
     inputParams_.kernelType = 0UL;
     // mx K轴分组当前是独立的模板，后续归一
     if (inputParams_.bQuantMode == optiling::QuantMode::MX_PERGROUP_MODE) {
         return;
     }
+    // perGroup-perBlock(GB)有独立pertile模板
+    if (inputParams_.bQuantMode == optiling::QuantMode::PERBLOCK_MODE) {
+        inputParams_.kernelType = 2UL;
+        return;
+    }
+    // pertensor-pertensor且没有后处理的bias，都可以走dequant fixp随路
     bool isPertensorCube = inputParams_.aQuantMode <= optiling::QuantMode::PERTENSOR_MODE &&
                            inputParams_.bQuantMode == optiling::QuantMode::PERTENSOR_MODE;
     bool isBiasEpilogue =
@@ -381,7 +441,8 @@ void GroupedQbmmTiling::SetKernelType()
     }
     bool isScaleEpilogue =
         (inputParams_.scaleDtype != ge::DT_UINT64 && inputParams_.scaleDtype != ge::DT_INT64);
-    if (isBiasEpilogue || isScaleEpilogue || inputParams_.groupType == SPLIT_K) {
+    // 后处理的bias和（scale非64bits && ！isPertensorCube）需要走dequant vec模板
+    if (isBiasEpilogue || isScaleEpilogue) {
         inputParams_.kernelType = 1UL;
     }
 }
@@ -435,10 +496,22 @@ void GroupedQbmmTiling::PrintQuantParams()
 
 void GroupedQbmmTiling::CalBasicBlock()
 {
+    bool isGBQuantMode = inputParams_.aQuantMode == optiling::QuantMode::PERGROUP_MODE &&
+                         inputParams_.bQuantMode == optiling::QuantMode::PERBLOCK_MODE;
     basicTiling_.baseM = std::min(inputParams_.mSize, static_cast<uint64_t>(BASIC_BLOCK_SIZE_256));
     basicTiling_.baseM = !inputParams_.transA
                              ? CeilAlign(basicTiling_.baseM, CUBE_BLOCK)
                              : CeilAlign(basicTiling_.baseM, GetShapeWithDataType(L1_ALIGN_SIZE, inputParams_.aDtype));
+    if (isGBQuantMode) {
+        // 不管M/K轴分组，单单单场景下，N不变，可以确定baseN
+        if (inputParams_.nSize <= PER_BLOCK_GROUP_SIZE || basicTiling_.baseM > PER_BLOCK_GROUP_SIZE) {
+            basicTiling_.baseN = PER_BLOCK_GROUP_SIZE;
+        } else {
+            basicTiling_.baseN = BASIC_BLOCK_SIZE_256;
+        }
+        basicTiling_.baseK = PER_BLOCK_GROUP_SIZE;
+        return;
+    }
     basicTiling_.baseN = std::min(inputParams_.nSize, static_cast<uint64_t>(BASIC_BLOCK_SIZE_256));
     basicTiling_.baseN = inputParams_.transB
                              ? CeilAlign(basicTiling_.baseN, CUBE_BLOCK)
@@ -446,6 +519,12 @@ void GroupedQbmmTiling::CalBasicBlock()
     basicTiling_.baseK =
         CeilAlign(std::min(GetShapeWithDataType(BASIC_BLOCK_SIZE_128, inputParams_.aDtype), inputParams_.kSize),
                   GetShapeWithDataType(CUBE_REDUCE_BLOCK, inputParams_.aDtype));
+}
+
+bool GroupedQbmmTiling::IsBiasInL1() const
+{
+    // 目前仅int8进bias int32需要进L1
+    return inputParams_.hasBias && inputParams_.biasDtype == ge::DT_INT32;
 }
 
 ge::graphStatus GroupedQbmmTiling::CalL1Tiling()
@@ -463,7 +542,7 @@ ge::graphStatus GroupedQbmmTiling::CalL1Tiling()
     basicTiling_.iterateOrder = 0;
     basicTiling_.dbL0c =
         (basicTiling_.baseM * basicTiling_.baseN * DATA_SIZE_L0C * DB_SIZE <= aicoreParams_.l0cSize) ? DB_SIZE : 1;
-    uint64_t singleCoreBiasSize = inputParams_.hasBias ? basicTiling_.baseN * biasDtypeSize : 0;
+    uint64_t singleCoreBiasSize = IsBiasInL1() ? basicTiling_.baseN * biasDtypeSize : 0;
     uint64_t singleCoreScaleSize =
         inputParams_.bQuantMode == optiling::QuantMode::PERCHANNEL_MODE && inputParams_.kernelType == 0 ?
         basicTiling_.baseN * scaleDtypeSize : 0;
@@ -552,7 +631,12 @@ void GroupedQbmmTiling::CalStepKs()
     if (basicTiling_.stepKb * basicTiling_.baseK >= inputParams_.kSize) {
         basicTiling_.stepKb = CeilDiv(inputParams_.kSize, basicTiling_.baseK);
     }
-
+    // G-B量化场景下，限制stepK最大为4, 防止issue queue阻塞
+    if (inputParams_.aQuantMode == optiling::QuantMode::PERGROUP_MODE &&
+        inputParams_.bQuantMode == optiling::QuantMode::PERBLOCK_MODE) {
+        basicTiling_.stepKa = std::min(basicTiling_.stepKa, static_cast<uint64_t>(4)); // 4: G-B最大stepk值
+        basicTiling_.stepKb = std::min(basicTiling_.stepKb, static_cast<uint64_t>(4)); // 4: G-B最大stepk值
+    }
     if (basicTiling_.stepKa >= basicTiling_.stepKb && basicTiling_.stepKa * basicTiling_.baseK < inputParams_.kSize) {
         basicTiling_.stepKa = basicTiling_.stepKa / basicTiling_.stepKb * basicTiling_.stepKb;
     }
