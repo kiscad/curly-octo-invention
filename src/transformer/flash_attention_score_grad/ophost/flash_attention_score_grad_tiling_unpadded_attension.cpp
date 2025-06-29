@@ -20,6 +20,7 @@ namespace optiling {
 
 constexpr uint32_t ACTUAL_SEQ_QLEN_INDEX = 13;
 constexpr uint32_t SPARSEMODE = 7;
+constexpr uint32_t SPARSEMODE_3 = 3;
 constexpr int64_t S_MAX = 8192;
 
 class FlashAttentionScoreGradTilingUnpaddedAttension : public FlashAttentionScoreGradTilingS1s2Bn2gs1s2 {
@@ -59,12 +60,10 @@ public:
                 float keep_prob = *context_->GetAttrs()->GetAttrPointer<float>(KEEP_PROB);
                 float epsilon = 1e-10f;
                 uint32_t sparseMode = *(context_->GetAttrs()->GetAttrPointer<int>(SPARSEMODE));
-                int64_t pre_tokens = *context_->GetAttrs()->GetAttrPointer<int64_t>(PRE_TOKENS);
-                int64_t next_tokens = *context_->GetAttrs()->GetAttrPointer<int64_t>(NEXT_TOKENS);
                 auto pseShape = context_->GetOptionalInputShape(PSE_SHIFT);
                 if (d == 128 && (b >= 1) && (b <= 6) && (g >= 4) && (t1 == t2)
-                    && (sparseMode == 3) && (1.0f - keep_prob < epsilon) && 
-                    (pre_tokens > S_MAX) && (next_tokens == 0) && (pseShape == nullptr)) {
+                    && (sparseMode == SPARSEMODE_3 || sparseMode == 0) && (1.0f - keep_prob < epsilon) && 
+                    (pseShape == nullptr)) {
                     auto &actualSeqQLenShape = actualSeqQlenTensor->GetShape().GetStorageShape();
                     const int64_t *actQValue = actualSeqQlenTensor->GetData<int64_t>();
                     auto actualSeqKvlenTensor = context_->GetOptionalInputTensor(ACTUAL_SEQ_KV_LEN);
@@ -77,7 +76,7 @@ public:
                         if (actQValue[i] != actKvValue[i]) {
                             return true;
                         }
-                        if (actQValue[i] > S_MAX) {
+                        if (i > 0 && actQValue[i] - actQValue[i - 1] > S_MAX) {
                             return true;
                         }
                     }

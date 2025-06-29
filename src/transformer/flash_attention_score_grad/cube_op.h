@@ -32,6 +32,8 @@ constexpr int32_t SIZE_256 = 256;
 constexpr int32_t SIZE_384 = 384;
 constexpr int32_t SIZE_ONE_K = 1024;
 constexpr int32_t SIZE_LONG_BLOCK = 16384;
+constexpr int32_t NUM_2 = 2;
+constexpr uint32_t NUM_0 = 0;
 
 using WORKSPACE_DTYPE = float;
 using WORKSPACE_DTYPE_DP = float;
@@ -41,7 +43,8 @@ class CubeOp {
 public:
     __aicore__ inline CubeOp() {}
 
-    __aicore__ inline void Init(TPipe* pipeIn, uint64_t qHeadNumIn, uint64_t kvHeadNumIn, uint64_t headDimIn);
+    __aicore__ inline void Init(TPipe* pipeIn, uint64_t qHeadNumIn, uint64_t kvHeadNumIn, uint64_t headDimIn,
+            uint32_t sparseModeIn);
     
     __aicore__ __inline__ void clear_flag();
 
@@ -177,6 +180,7 @@ public:
     uint64_t qHeadNum;
     uint64_t kvHeadNum;
     uint64_t headDim;
+    uint32_t sparseMode;
 
     TPipe* pipe;
     TBuf<AscendC::TPosition::A1> L1Buffer;
@@ -228,7 +232,7 @@ __aicore__ inline __attribute__((always_inline)) void CubeOp<TYPE>::cube3_matmul
     for (uint32_t i = 0; i < addrs.blockLength; ++i) {
         ping_pong_flag_l0_b_ = 0;
         ping_pong_flag_l0_b_last = 0;
-        int32_t skip_num = 0;    
+        int32_t skip_num = 0;
         auto &shapeInfo = addrs.addrInfo[i];
 
         // left matrix is (kx, ky)
@@ -370,11 +374,13 @@ __aicore__ inline __attribute__((always_inline)) void CubeOp<TYPE>::cube3_matmul
                     if (out_c) {
                         unit_flag = 0b11;
                     }
-                    commonMadParams.m = real_n;
+                    uint16_t m_modify = (real_n == 1) ? 2 : real_n;
+                    commonMadParams.m = m_modify;
                     commonMadParams.n = headDim;
                     commonMadParams.k = real_m;
                     commonMadParams.unitFlag = unit_flag;
                     commonMadParams.cmatrixInitVal = init_c;
+                    pipe_barrier(PIPE_M);
                     AscendC::Mmad(
                         *l0_c_buf_tensor,
                         *l0_a_buf_tensor,
@@ -808,7 +814,8 @@ void CubeOp<TYPE>::cube1_matmul_op(const CubeAddrInfo &addrs, __gm__ TYPE* left,
 }
 
 template <typename TYPE>
-__aicore__ inline void CubeOp<TYPE>::Init(TPipe* pipeIn, uint64_t qHeadNumIn, uint64_t kvHeadNumIn, uint64_t headDimIn)
+__aicore__ inline void CubeOp<TYPE>::Init(TPipe* pipeIn, uint64_t qHeadNumIn, uint64_t kvHeadNumIn, uint64_t headDimIn,
+        uint32_t sparseModeIn)
 {
     pipe = pipeIn;
     pipe->InitBuffer(L1Buffer, HardwareInfo<ArchType::ASCEND_V220>::l1Size);
@@ -817,6 +824,7 @@ __aicore__ inline void CubeOp<TYPE>::Init(TPipe* pipeIn, uint64_t qHeadNumIn, ui
     qHeadNum = qHeadNumIn;
     kvHeadNum = kvHeadNumIn;
     headDim = headDimIn;
+    sparseMode = sparseModeIn;
     globalBlockOffset = GetBlockIdx() * 16 * 128 * 128;
 
     temp_tensor_bf16.SetGlobalBuffer(reinterpret_cast<__gm__ TYPE *>(0));

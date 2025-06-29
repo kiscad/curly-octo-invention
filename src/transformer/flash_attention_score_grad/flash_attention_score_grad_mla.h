@@ -87,6 +87,7 @@ protected:
     uint32_t blockIdx;
     uint32_t cubeBlockIdx;
     uint32_t subIdx;
+    uint32_t sparseMode;
         
     int32_t taskId = 0;
     int32_t pingpongIdx = 0;
@@ -188,9 +189,9 @@ __aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::Process
     if ASCEND_IS_AIC {
         AscendC::TPipe pipeCube;
         CUBE_OP::CubeOp<IN_TYPE> cubeOp;
-        cubeOp.Init(&pipeCube, headNum, tilingData->mlaTensorTilingData.n2, headDim);
+        cubeOp.Init(&pipeCube, headNum, tilingData->mlaTensorTilingData.n2, headDim, tilingData->mlaTensorTilingData.sparseMode);
         CubeAddrNew cubeaddr;
-        cubeaddr.init(batch, headNum, tilingData->mlaTensorTilingData.g, headDim, GetBlockIdx(), actual_seq_qlen_addr, actual_seq_kvlen_addr, mixCoreNum);
+        cubeaddr.init(batch, headNum, tilingData->mlaTensorTilingData.g, headDim, GetBlockIdx(), actual_seq_qlen_addr, actual_seq_kvlen_addr, mixCoreNum, tilingData->mlaTensorTilingData.sparseMode);
         int32_t taskId = 0;
         bool running = true;
         while (running) {
@@ -221,9 +222,9 @@ __aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::Process
         AscendC::CrossCoreSetFlag<2, PIPE_FIX>(CUBE2POST);
     } // end ASCEND_IS_AIC
     if ASCEND_IS_AIV {
+        sparseMode = tilingData->mlaTensorTilingData.sparseMode;
         // vec clearOutPutGM
         AscendC::TPipe pipePre;
-        // FlashAttentionScoreGradPre<IN_TYPE, float, TILING_TYPE, false> opPre;
         VectorInitOuput<TILING_TYPE> opPre;
         opPre.Init(&pipePre, dq, dk, dv, user, tilingData);
         opPre.Process();
@@ -246,7 +247,8 @@ __aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::Process
             GetBlockIdx() / 2,
             actual_seq_qlen_addr,
             actual_seq_kvlen_addr,
-            mixCoreNum);
+            mixCoreNum,
+            sparseMode);
         int32_t taskId = 0;
         bool running = true;
         while (running) {
@@ -398,10 +400,12 @@ __aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::SubGrap
     Muls(vecClc2Buffer, vecClc2Buffer, scaleValue, s1Extend * s2ExtendAlign);
         
     pipe_barrier(PIPE_V);
-    LocalTensor<uint8_t> attenMaskUbuint8 =
-        unifiedBuffer.GetWithOffset<uint8_t>(16 * 1024 / sizeof(uint8_t), ubBufferOffset + BoolBegin);
-    if (blockInfo.S1Idx == blockInfo.S2Idx) {
-        CalcAttenMaskBool(vecClc2Buffer, attenMaskUbuint8[curS1Idx * s1VecSize * BASE_BLOCK_LENGTH], s1Extend, s2ExtendAlign, S2_CUBESIZE, 0);
+    if (sparseMode != 0) {
+        LocalTensor<uint8_t> attenMaskUbuint8 =
+            unifiedBuffer.GetWithOffset<uint8_t>(16 * 1024 / sizeof(uint8_t), ubBufferOffset + BoolBegin);
+        if (blockInfo.S1Idx == blockInfo.S2Idx) {
+            CalcAttenMaskBool(vecClc2Buffer, attenMaskUbuint8[curS1Idx * s1VecSize * BASE_BLOCK_LENGTH], s1Extend, s2ExtendAlign, S2_CUBESIZE, 0);
+        }
     }
     ///////////////////////////////////////////////////////////////
     // simpleSoftMax
@@ -483,7 +487,7 @@ __aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::vec_op(
     event_t mte2WaitMte3 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_MTE2));
     set_flag(PIPE_MTE3, PIPE_MTE2, mte2WaitMte3);
     wait_flag(PIPE_MTE3, PIPE_MTE2, mte2WaitMte3);
-    if (taskId == 0) {
+    if (taskId == 0 && sparseMode != 0) {
         LocalTensor<uint8_t> attenMaskUbuint8 =
                 unifiedBuffer.GetWithOffset<uint8_t>(16 * 1024 / sizeof(uint8_t), BoolBegin);
         CopyInAttenMaskBool(attenMaskUbuint8, 0, BASE_BLOCK_LENGTH, BASE_BLOCK_LENGTH);

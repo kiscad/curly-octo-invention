@@ -22,12 +22,15 @@ using namespace AscendC;
 class CubeAddrNew {
 
 public:
+    constexpr static uint32_t SPARSEMODE_3 = 3;
+
     int32_t batch;
     int32_t headNum;
     int32_t headDim;
     int32_t g;
     int32_t n2;
     int32_t coreId = 0;
+    uint32_t sparseMode;
 
     int32_t coreSegmentBlockNum = 0;
     int32_t SegmentBlockNum = 0;
@@ -44,6 +47,8 @@ public:
     int32_t s2BlockNum;
     int32_t s2TailLength;
     int32_t s1GuardInterval;
+    int32_t guardLen;
+    int32_t realLenAlign;
 
     int32_t limit;
     int32_t coreNum;
@@ -93,10 +98,15 @@ public:
 
         int32_t loopCnt = 0;
         while (overFlag) {
-            int32_t guardLen = s1Idx + s1GuardInterval - s2Idx;
             int32_t reserve = limit - blockNum;
+            if (sparseMode == 0) {
+                guardLen = s2BlockNum - s2Idx;
+                realLenAlign = reserve / s1GuardInterval;
+            } else if (sparseMode == SPARSEMODE_3) {
+                guardLen = s1Idx + s1GuardInterval - s2Idx;
+                realLenAlign = (reserve + s1GuardInterval - 1) / s1GuardInterval;
+            }
 
-            int32_t realLenAlign = (reserve + s1GuardInterval - 1) / s1GuardInterval;
             if (realLenAlign >= guardLen) {
                 if (coreSegmentBlockNum % coreNum == coreId) {
                     int32_t index = globalCubeAddr->blockLength;
@@ -106,10 +116,18 @@ public:
                     globalCubeAddr->addrInfo[index].ky = getSeqRealLength(s1Idx, s1GuardInterval, s1BlockNum, s1TailLength);
                     globalCubeAddr->addrInfo[index].kx = getSeqRealLength(s2Idx, guardLen, s2BlockNum, s2TailLength);
                     globalCubeAddr->addrInfo[index].lowerLeft = 1;
-                    globalCubeAddr->addrInfo[index].upperRight = (s1GuardInterval % 2);
+                    if (sparseMode == 0) {
+                        globalCubeAddr->addrInfo[index].upperRight = 1;
+                    } else if (sparseMode == SPARSEMODE_3) {
+                        globalCubeAddr->addrInfo[index].upperRight = (s1GuardInterval % 2);
+                    }
                     globalCubeAddr->blockLength ++;
                 }
-                blockNum += s1GuardInterval * guardLen - (s1GuardInterval + 1) % 2;
+                if (sparseMode == 0) {
+                    blockNum += s1GuardInterval * guardLen;
+                } else if (sparseMode == SPARSEMODE_3) {
+                    blockNum += s1GuardInterval * guardLen - (s1GuardInterval + 1) % 2;
+                }
                 s1Idx += s1GuardInterval;
                 s2Idx = 0;
                 if (s1Idx == s1BlockNum - 1) {
@@ -180,8 +198,8 @@ public:
     }
 
     __aicore__ void init(int32_t batchIn, int32_t headNumIn, int32_t gIn, int32_t headDimIn, uint32_t coreIdx, 
-        __gm__ uint8_t *actual_seq_qlen, __gm__ uint8_t *actual_seq_kvlen, uint32_t totalCoreNum) {
-        
+        __gm__ uint8_t *actual_seq_qlen, __gm__ uint8_t *actual_seq_kvlen, uint32_t totalCoreNum,
+        uint32_t sparseModeIn) {
         batch = batchIn;
         headNum = headNumIn;
         g = gIn;
@@ -194,6 +212,7 @@ public:
         coreSegmentBlockNum = 0;
         SegmentBlockNum = 0;
         blockNum = 0;
+        sparseMode = sparseModeIn;
 
         batchIdx = 0;
         headNumIdx = 0;

@@ -21,11 +21,14 @@ using namespace AscendC;
 
 class VectorAddrNew {
 public:
+    constexpr static uint32_t SPARSEMODE_3 = 3;
+
     int32_t batch;
     int32_t headNum;
     int32_t headDim;
     int32_t g;
     int32_t coreId = 0;
+    uint32_t sparseMode;
 
     int32_t coreSegmentBlockNum = 0;
     int32_t SegmentBlockNum = 0;
@@ -42,6 +45,8 @@ public:
     int32_t s2BlockNum;
     int32_t s2TailLength;
     int32_t s1GuardInterval;
+    int32_t guardLen;
+    int32_t realLenAlign;
 
     int32_t limit;
     int32_t coreNum;
@@ -130,24 +135,42 @@ public:
 
         int32_t loopCnt = 0;
         while (overFlag) {
-            int32_t guardLen = s1Idx + s1GuardInterval - s2Idx;
             int32_t reserve = limit - blockNum;
+            if (sparseMode == 0) {
+                guardLen = (s2Idx == 0) ? s2BlockNum : s2BlockNum - s2Idx;
+                realLenAlign = reserve / s1GuardInterval;
+            } else if (sparseMode == SPARSEMODE_3) {
+                guardLen = s1Idx + s1GuardInterval - s2Idx;
+                realLenAlign = (reserve + s1GuardInterval - 1) / s1GuardInterval;
+            }
 
-            int32_t realLenAlign = (reserve + s1GuardInterval - 1) / s1GuardInterval;
             if (realLenAlign >= guardLen) {
                 if (coreSegmentBlockNum % coreNum == coreId) {
                     int32_t blockId = blockNum;
                     for (int x = 0; x < guardLen; x++) {
                         for (int y = 0; y < s1GuardInterval; y++) {
-                            if (s1Idx + y >= s2Idx + x) {
+                            if (sparseMode == 0) {
                                 getOffset(globalVecAddr->VecBlkInfo[blockId], blockId, y, x);
                                 blockId++;
+                            } else if (sparseMode == SPARSEMODE_3) {
+                                if (s1Idx + y >= s2Idx + x) {
+                                    getOffset(globalVecAddr->VecBlkInfo[blockId], blockId, y, x);
+                                    blockId++;
+                                }
                             }
                         }
                     }
-                    globalVecAddr->blockLength = blockNum + s1GuardInterval * guardLen - (s1GuardInterval + 1) % 2;
+                    if (sparseMode == 0) {
+                        globalVecAddr->blockLength = blockNum + s1GuardInterval * guardLen;
+                    } else if (sparseMode == SPARSEMODE_3) {
+                        globalVecAddr->blockLength = blockNum + s1GuardInterval * guardLen - (s1GuardInterval + 1) % 2;
+                    }
                 }
-                blockNum += s1GuardInterval * guardLen - (s1GuardInterval + 1) % 2;
+                if (sparseMode == 0) {
+                    blockNum += s1GuardInterval * guardLen;
+                } else if (sparseMode == SPARSEMODE_3) {
+                    blockNum += s1GuardInterval * guardLen - (s1GuardInterval + 1) % 2;
+                }
                 s1Idx += s1GuardInterval;
                 s2Idx = 0;
                 if (s1Idx == s1BlockNum - 1) {
@@ -159,9 +182,14 @@ public:
                     int32_t blockId = blockNum;
                     for (int x = 0; x < realLen; x++) {
                         for (int y = 0; y < s1GuardInterval; y++) {
-                            if (s1Idx + y >= s2Idx + x) {
+                            if (sparseMode == 0) {
                                 getOffset(globalVecAddr->VecBlkInfo[blockId], blockId, y, x);
                                 blockId++;
+                            } else if (sparseMode == SPARSEMODE_3) {
+                                if (s1Idx + y >= s2Idx + x) {
+                                    getOffset(globalVecAddr->VecBlkInfo[blockId], blockId, y, x);
+                                    blockId++;
+                                }
                             }
                         }
                     }
@@ -221,12 +249,14 @@ public:
     }
 
     __aicore__ void init(int32_t batchIn, int32_t headNumIn, int32_t gIn, int32_t headDimIn, uint32_t coreIdx,
-                         __gm__ uint8_t *actual_seq_qlen, __gm__ uint8_t *actual_seq_kvlen, uint32_t totalCoreNum)
+                         __gm__ uint8_t *actual_seq_qlen, __gm__ uint8_t *actual_seq_kvlen, uint32_t totalCoreNum,
+                         uint32_t sparseModeIn)
     {
         batch = batchIn;
         headNum = headNumIn;
         g = gIn;
         headDim = headDimIn;
+        sparseMode = sparseModeIn;
 
         actual_seq_qlen_addr = actual_seq_qlen;
         actual_seq_kvlen_addr = actual_seq_kvlen;

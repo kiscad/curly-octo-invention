@@ -116,8 +116,7 @@ bool FlashAttentionScoreGradTilingS1s2Bn2gs1s2SameAb::IsCapable()
             auto dropMask = context_->GetOptionalInputDesc(DROP_MASK);
             if ((fBaseParams.d == D_128) && (fBaseParams.b >= B_1) && (fBaseParams.b <= B_16) &&
                 (fBaseParams.g >= G_4) && (fBaseParams.t1 == fBaseParams.t2) &&
-                (fBaseParams.sparseMode == SPARSE_MODE_3) && (1.0f - keep_prob < epsilon) &&
-                (fBaseParams.s1Token > S_MAX) && (fBaseParams.s2Token == 0) &&
+                (fBaseParams.sparseMode == SPARSE_MODE_3 || fBaseParams.sparseMode == 0) && (1.0f - keep_prob < epsilon) &&
                 (fBaseParams.pseOptional == EMPTY_TENSOR) && (dropMask == nullptr)) {
                 auto actualSeqQlenTensor = context_->GetOptionalInputTensor(ACTUAL_SEQ_Q_LEN);
                 auto &actualSeqQLenShape = actualSeqQlenTensor->GetShape().GetStorageShape();

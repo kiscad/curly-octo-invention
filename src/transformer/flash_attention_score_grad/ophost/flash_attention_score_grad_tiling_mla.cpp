@@ -32,10 +32,9 @@ constexpr uint32_t PSE_SHIFT = 4;
 constexpr uint32_t SCALEVALUE = 0;
 constexpr uint32_t INPUT_LAYOUT = 5;
 constexpr uint32_t KEEP_PROB = 1;
-constexpr uint32_t PRE_TOKENS = 2;
-constexpr uint32_t NEXT_TOKENS = 3;
-constexpr uint32_t SPARSEMODE = 7;
+constexpr uint32_t SPARSEMODE_INDEX = 7;
 constexpr uint32_t SPARSEMODE_3 = 3;
+constexpr uint32_t SPARSEMODE_0 = 0;
 constexpr uint32_t ACTUAL_SEQ_QLEN_INDEX = 13;
 constexpr uint32_t ACTUAL_SEQ_KVLEN_INDEX = 14;
 
@@ -57,6 +56,7 @@ int64_t g;
 int64_t qSize;
 int64_t kvSize;
 int64_t sfmgSize;
+uint32_t sparseMode;
 
 struct MultiHeadLatentAttentionGradCompileInfo {
     uint32_t aivNum;
@@ -117,6 +117,7 @@ ge::graphStatus FlashAttentionScoreGraTilingMla::GetShapeAttrsInfo()
     // calcu tiling params
     vectorCoreNum = compileInfoPtr->aivNum;
     scaleValue = *(context_->GetAttrs()->GetAttrPointer<float>(SCALEVALUE));
+    sparseMode = *(context_->GetAttrs()->GetAttrPointer<int>(SPARSEMODE_INDEX));
 
     // base shape
     t1 = queryShape->GetStorageShape().GetDim(0);
@@ -159,9 +160,31 @@ bool FlashAttentionScoreGraTilingMla::IsCapable()
         return false;
     }
 
-    uint32_t sparseMode = *(context_->GetAttrs()->GetAttrPointer<int>(SPARSEMODE));
-    if (sparseMode != SPARSEMODE_3) {
-        OPS_LOG_I(context_, "FlashAttentionScoreGradMla sparseMode should be 3.");
+    sparseMode = *(context_->GetAttrs()->GetAttrPointer<uint32_t>(SPARSEMODE_INDEX));
+    if (sparseMode != SPARSEMODE_3 && sparseMode != SPARSEMODE_0) {
+        OPS_LOG_I(context_, "FlashAttentionScoreGradMla sparseMode should be 3 or 0.");
+        return false;
+    }
+
+    auto attenMaskShape = context_->GetOptionalInputShape(ATTEN_MASK);
+    if (sparseMode == SPARSEMODE_3) {
+        if (attenMaskShape != nullptr && attenMaskShape->GetStorageShape().GetDimNum() != 0) {
+            auto storageShape = attenMaskShape->GetStorageShape();
+            auto maskShapeDims = storageShape.GetDimNum();
+            auto dim0 = storageShape.GetDim(0);
+            auto dim1 = storageShape.GetDim(1);
+            if (maskShapeDims != ATTEN_MASK_DIM_NUM) {
+                return false;
+            }
+            if ((dim0 != ATTEN_MASK_NUM) && (dim1 != ATTEN_MASK_NUM)) {
+                OPS_LOG_I(context_, "FlashAttentionScoreGradMla attenMaskShape should be 2048 * 2048.");
+                return false;
+            }
+        }
+    }
+
+    if (sparseMode == SPARSEMODE_0 && attenMaskShape != nullptr) {
+        OPS_LOG_I(context_, "FlashAttentionScoreGradMla attenMaskShape should be None when sparsemode is 0.");
         return false;
     }
 
@@ -169,21 +192,6 @@ bool FlashAttentionScoreGraTilingMla::IsCapable()
     if (pseShape != nullptr) {
         OPS_LOG_I(context_, "FlashAttentionScoreGradMla pseShape should be None.");
         return false;
-    }
-
-    auto attenMaskShape = context_->GetOptionalInputShape(ATTEN_MASK);
-    if (attenMaskShape != nullptr && attenMaskShape->GetStorageShape().GetDimNum() != 0) {
-        auto storageShape = attenMaskShape->GetStorageShape();
-        auto maskShapeDims = storageShape.GetDimNum();
-        auto dim0 = storageShape.GetDim(0);
-        auto dim1 = storageShape.GetDim(1);
-        if (maskShapeDims != ATTEN_MASK_DIM_NUM) {
-            return false;
-        }
-        if ((dim0 != ATTEN_MASK_NUM) && (dim1 != ATTEN_MASK_NUM)) {
-            OPS_LOG_I(context_, "FlashAttentionScoreGradMla attenMaskShape should be 2048 * 2048.");
-            return false;
-        }
     }
 
     auto dropMask = context_->GetOptionalInputDesc(DROP_MASK);
@@ -195,18 +203,6 @@ bool FlashAttentionScoreGraTilingMla::IsCapable()
     float epsilon = 1e-10f;
     if (1.0f - keep_prob > epsilon) {
         OPS_LOG_I(context_, "FlashAttentionScoreGradMla keep_prob should be 1.0.");
-        return false;
-    }
-
-    int64_t pre_tokens = *context_->GetAttrs()->GetAttrPointer<int64_t>(PRE_TOKENS);
-    if (pre_tokens < S_MAX) {
-        OPS_LOG_I(context_, "FlashAttentionScoreGradMla pre_tokens should be greater than %ld.", S_MAX);
-        return false;
-    }
-
-    int64_t next_tokens = *context_->GetAttrs()->GetAttrPointer<int64_t>(NEXT_TOKENS);
-    if (next_tokens != 0) {
-        OPS_LOG_I(context_, "FlashAttentionScoreGradMla next_tokens should be 0.");
         return false;
     }
 
@@ -245,7 +241,7 @@ bool FlashAttentionScoreGraTilingMla::IsCapable()
             return false;
         }
     }
-    std::cout << "FlashAttentionScoreGradMla tilingkey is " << GetTilingKey() << std::endl;
+
     return true;
 }
 
@@ -269,6 +265,7 @@ ge::graphStatus FlashAttentionScoreGraTilingMla::DoOpTiling()
     tilingData.mlaTensorTilingData.set_qSize(qSize);
     tilingData.mlaTensorTilingData.set_kvSize(kvSize);
     tilingData.mlaTensorTilingData.set_sfmgSize(sfmgSize);
+    tilingData.mlaTensorTilingData.set_sparseMode(sparseMode);
     return ge::GRAPH_SUCCESS;
 }
 
