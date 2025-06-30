@@ -24,8 +24,8 @@ static const std::unordered_set<DataType> WEIGHT_TYPE_SUPPORT_SET = {ge::DT_INT8
 static const std::unordered_set<DataType> BIAS_TYPE_SUPPORT_SET = {ge::DT_FLOAT16, ge::DT_BF16, ge::DT_FLOAT,
                                                                    ge::DT_INT32};
 static const std::unordered_set<DataType> SCALE_TYPE_SUPPORT_SET = {ge::DT_UINT64, ge::DT_INT64, ge::DT_FLOAT,
-                                                                    ge::DT_BF16};
-static const std::unordered_set<DataType> PERTOEKN_SCALE_TYPE_SUPPORT_SET = {ge::DT_FLOAT};
+                                                                    ge::DT_BF16, ge::DT_FLOAT8_E8M0};
+static const std::unordered_set<DataType> PERTOEKN_SCALE_TYPE_SUPPORT_SET = {ge::DT_FLOAT, ge::DT_FLOAT8_E8M0};
 
 static bool inline IsNonEmpty(const gert::Shape *shape)
 {
@@ -349,11 +349,68 @@ graphStatus GroupedMatmulQuantChecker::CheckShapeForPerGroupQuantParam(const ger
     return GRAPH_SUCCESS;
 }
 
+bool GroupedMatmulQuantChecker::IsMxQuantMode(const gert::InferShapeContext *context,
+                                              const GMMAttrs &gmmAttrs) const
+{
+    auto perTokenScaleShape = context->GetDynamicInputShape(GMM_INDEX_IN_PERTOKEN_SCALE, 0);
+    auto scaleShape = context->GetDynamicInputShape(GMM_INDEX_IN_SCALE, 0);
+    if (!IsNonEmpty(perTokenScaleShape)) {
+        return false;
+    }
+    auto scaleDimNum = scaleShape->GetDimNum();
+    auto pertokenScaleDimNum = perTokenScaleShape->GetDimNum();
+    if (scaleDimNum != 3) { // 3 is dim num of scale in mx quant mode
+        return false;
+    }
+    auto scaleThirdDim = context->GetDynamicInputShape(GMM_INDEX_IN_SCALE, 0)->GetDim(scaleDimNum - 1);
+    auto scaleSecondDim = context->GetDynamicInputShape(GMM_INDEX_IN_SCALE, 0)->GetDim(scaleDimNum - PENULTIMATE_DIM);
+    auto scaleFirstDim = context->GetDynamicInputShape(GMM_INDEX_IN_SCALE, 0)->GetDim(0);
+    if (gmmAttrs.groupType == GMM_SPLIT_K) {
+        if (pertokenScaleDimNum != 3) { // 3 is dim num of pertokenScale in mx quant typeK mode
+            return false;
+        }
+        // k/64 + g, N, 2
+        if (scaleFirstDim != (weightKDim_ / MXFP_DIVISOR_SIZE) + groupNum_ || scaleSecondDim != weightNDim_ ||
+            scaleThirdDim != 2) { // 2 is dim value of last axis
+            return false;
+        }
+        auto pertokenScaleThirdDim = context->GetDynamicInputShape(GMM_INDEX_IN_SCALE, 0)->GetDim(scaleDimNum - 1);
+        auto pertokenScaleSecondDim =
+            context->GetDynamicInputShape(GMM_INDEX_IN_SCALE, 0)->GetDim(scaleDimNum - PENULTIMATE_DIM);
+        auto pertokenScaleFirstDim = context->GetDynamicInputShape(GMM_INDEX_IN_SCALE, 0)->GetDim(0);
+        // k/64 + g, M, 2
+        if (pertokenScaleFirstDim != (weightKDim_ / MXFP_DIVISOR_SIZE) + groupNum_ ||
+            pertokenScaleSecondDim != weightNDim_ || pertokenScaleThirdDim != 2) { // 2 is dim value of last axis
+            return false;
+        }
+    } else {
+        if (pertokenScaleDimNum != 2) { // 2 is dim num of pertoken scale in mx quant typem mode
+            return false;
+        }
+        // g, n, ceil(k/64) * 2
+        if (scaleFirstDim != groupNum_ || scaleSecondDim != weightNDim_ ||
+            scaleThirdDim != (weightKDim_ + MXFP_DIVISOR_SIZE - 1) / MXFP_DIVISOR_SIZE * MXFP_MULTI_BASE_SIZE) {
+            return false;
+        }
+        auto pertokenScaleSecondDim =
+            context->GetDynamicInputShape(GMM_INDEX_IN_PERTOKEN_SCALE, 0)->GetDim(pertokenScaleDimNum - 1);
+        auto pertokenScaleFirstDim = context->GetDynamicInputShape(GMM_INDEX_IN_PERTOKEN_SCALE, 0)->GetDim(0);
+        if (pertokenScaleFirstDim != xMDim_ || pertokenScaleSecondDim != (weightKDim_ + MXFP_DIVISOR_SIZE - 1) /
+                                                                             MXFP_DIVISOR_SIZE * MXFP_MULTI_BASE_SIZE) {
+            return false;
+        }
+    }
+    return true;
+}
+
 graphStatus GroupedMatmulQuantChecker::CheckShapeForQuantParam(const gert::InferShapeContext *context,
                                                                const GMMAttrs &gmmAttrs) const
 {
     auto scaleShape = context->GetDynamicInputShape(GMM_INDEX_IN_SCALE, 0);
     auto perTokenScaleShape = context->GetDynamicInputShape(GMM_INDEX_IN_PERTOKEN_SCALE, 0);
+    if (IsMxQuantMode(context, gmmAttrs)) {
+        return GRAPH_SUCCESS;
+    }
     if (IsPerTileQuantMode(context, gmmAttrs)) {
         return CheckShapeForPerGroupQuantParam(context, gmmAttrs);
     }

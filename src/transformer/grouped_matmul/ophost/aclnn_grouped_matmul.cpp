@@ -873,11 +873,11 @@ static aclnnStatus CheckA8W4AsymQuantParams(const gmm::GroupedMatmulParams &gmmP
   CHECK_COND(biasDim == BIAS_DIM_A8W4 && biasShape.GetDim(0) == e && biasShape.GetDim(1) == n,
       ACLNN_ERR_PARAM_INVALID, "GMM Asymmetric Quant: bias shape is invalid, "
       "must be (e, n), the current shape is (%lu, %lu)", biasShape.GetDim(0), biasShape.GetDim(1));
-  CHECK_COND(scaleDim == WEIGHT_DIM_A8W4 && scaleShape.GetDim(0) == e 
+  CHECK_COND(scaleDim == WEIGHT_DIM_A8W4 && scaleShape.GetDim(0) == e
       && scaleShape.GetDim(1) == 1 && scaleShape.GetDim(WEIGHT_DIM_A8W4 - 1) == n, ACLNN_ERR_PARAM_INVALID,
         "GMM Asymmetric Quant: scale shape is invalid, must be (e, 1, n), the current shape is (%lu, %lu, %lu)",
         scaleShape.GetDim(0), scaleShape.GetDim(1), scaleShape.GetDim(WEIGHT_DIM_A8W4 - 1));
-  CHECK_COND(perTokenScaleDim == BIAS_DIM_A8W4 && perTokenScaleShape.GetDim(0) == m 
+  CHECK_COND(perTokenScaleDim == BIAS_DIM_A8W4 && perTokenScaleShape.GetDim(0) == m
       && perTokenScaleShape.GetDim(BIAS_DIM_A8W4 - 1) == 1, ACLNN_ERR_PARAM_INVALID,
       "GMM Asymmetric Quant: perTokenScale shape is invalid, must be (m, 1), the current shape is (%lu, %lu)",
       perTokenScaleShape.GetDim(0), perTokenScaleShape.GetDim(1));
@@ -894,7 +894,7 @@ static bool isA8W8AsymmetricQuant(const gmm::GroupedMatmulParams &gmmParams) {
     return false;
   }
   const op::Shape &weightShape = (*gmmParams.weight)[0]->GetViewShape();
-  if (offsetShape.GetDim(0) == weightShape.GetDim(0) && offsetShape.GetDim(1) == 1 
+  if (offsetShape.GetDim(0) == weightShape.GetDim(0) && offsetShape.GetDim(1) == 1
       && offsetShape.GetDim(OFFSET_DIM_A8W4 - 1) == weightShape.GetDim(OFFSET_DIM_A8W4 - 1)) {
       return true;
   }
@@ -1348,6 +1348,27 @@ static aclnnStatus CheckParam(const gmm::GroupedMatmulParams &gmmParams) {
   return ACLNN_SUCCESS;
 }
 
+static void CreateContiguousTensorListForPertoken(const aclTensorList *tensorList,
+                                                  std::vector<aclTensor*> &newTensorList,
+                                                  aclOpExecutor *executor) {
+  op::Shape shape;
+  for (uint64_t idx = 0; idx < (*tensorList).Size(); idx++) {
+    const aclTensor *inputTensor = (*tensorList)[idx];
+    op::Shape viewShape = inputTensor->GetViewShape();
+    shape.SetScalar();
+    if (viewShape.GetDimNum() < 3) { // only pertoken in mx typek quant mode have to trans, which dim num is 3
+      continue;
+    }
+    // swap first two dim
+    shape.AppendDim(viewShape.GetDim(1));
+    shape.AppendDim(viewShape.GetDim(0));
+    shape.AppendDim(viewShape.GetDim(2)); // 2 is last dim contiguous in k axis in mx typek quant mode
+    aclTensor *tensor = executor->CreateView(inputTensor, shape, inputTensor->GetViewOffset());  // use executor to create tensor
+    tensor->SetStorageFormat(inputTensor->GetStorageFormat());
+    newTensorList.emplace_back(tensor);
+  }
+}
+
 static void CreateContiguousTensorList(const aclTensorList *tensorList,
                                        std::vector<aclTensor*> &newTensorList,
                                        aclOpExecutor *executor) {
@@ -1602,7 +1623,11 @@ static void SetTransposedTensorListContiguous(gmm::GroupedMatmulParams &params, 
     if (params.perTokenScaleOptional != nullptr &&
         ((*params.perTokenScaleOptional)[0]->GetDataType() == DataType::DT_FLOAT8_E8M0 || isPerTileQuantMode)) {
       std::vector<aclTensor*> perTokenScaleTensorList;
-      CreateContiguousTensorList(params.perTokenScaleOptional, perTokenScaleTensorList, executorPtr);
+      if (isPerTileQuantMode) {
+        CreateContiguousTensorList(params.perTokenScaleOptional, perTokenScaleTensorList, executorPtr);
+      } else {
+        CreateContiguousTensorListForPertoken(params.perTokenScaleOptional, perTokenScaleTensorList, executorPtr);
+      }
       params.perTokenScaleOptional = executorPtr->AllocTensorList(perTokenScaleTensorList.data(), perTokenScaleTensorList.size());
     }
   }

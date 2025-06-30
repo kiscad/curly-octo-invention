@@ -1620,6 +1620,19 @@ const auto Tc_Gmm_Aclnn_David_Case = ::testing::Values(
                                    GenTensorList("pertoken_scale", {{128, 4, }}, ge::DataType::DT_FLOAT),
                                    GenTensorList("y", {{2, 128, 384}}, ge::DataType::DT_FLOAT16)},
                                    GenTensor("grouped_list", {2}, ge::DataType::DT_INT64), {128, 256}, 3, -1, false, true,
-                                   2, 0, 0, FunctionType::PERTILE, AclnnGroupedMatmulVersion::V4)));
+                                   2, 0, 0, FunctionType::PERTILE, AclnnGroupedMatmulVersion::V4)),
+    AclnnGroupedMatmulCase(
+        "Test_GMMV4_9591_mx_odd_k_0", true, "",                          /* CaseName,Enable,DebugInfo */
+        OpInfo(ControlInfo(true, false),                        /* RunTiling,RunKernel */
+               ExpectInfo(false,                                 /* ExpectSuccess */
+                          ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                          ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+        AclnnGroupedMatmulParam({GenTensorList("x", {{512, 576}}, ge::DataType::DT_FLOAT8_E4M3FN),
+                                 GenTensorList("weight", {{512, 7168}}, ge::DataType::DT_FLOAT8_E4M3FN),
+                                 GenTensorList("scale", {{12, 576, 2}}, ge::DataType::DT_FLOAT8_E8M0),
+                                 GenTensorList("pertoken_scale", {{12, 7168 ,2}}, ge::DataType::DT_FLOAT8_E8M0),
+                                 GenTensorList("y", {{4, 576, 7168}}, ge::DataType::DT_BF16)},
+                                 GenTensor("grouped_list", {4}, ge::DataType::DT_INT64), {8, 181, 475, 576}, 3, -1, false,
+                                true, 2, 1, 0, FunctionType::MXFP, AclnnGroupedMatmulVersion::V4)));
 INSTANTIATE_TEST_SUITE_P(GroupedMatmulDavid, Ts_Aclnn_GroupedMatmul_WithParam_Ascend910_9591, Tc_Gmm_Aclnn_David_Case);
 }  // namespace

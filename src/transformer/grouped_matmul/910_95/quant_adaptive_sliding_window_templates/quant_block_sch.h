@@ -103,8 +103,6 @@ public:
     __aicore__ inline void UpdateBlockParams(uint64_t roundIdx, bool isLastGroupRound = true);
     template <bool aTrans, bool bTrans, class scaleType = AscendC::float8_e8m0_t, bool isGBQuantMode = false>
     __aicore__ inline void CalcGMOffset();
-    template <bool aTrans, bool bTrans>
-    __aicore__ inline void CalcGMOffsetForK(uint64_t kOffset);
     __aicore__ inline void ResetAddressOffsets();
     __aicore__ inline uint32_t GetStartBlockIdx() const;
     __aicore__ inline uint32_t GetEndBlockIdx() const;
@@ -119,7 +117,6 @@ public:
     PerBlockUBParam ubParams_;
     PerBlockMmParam mmParams_;
     const TCubeTiling* __restrict tilingData_;
-    uint32_t groupIdx_;
 
 private:
     const uint64_t WINDOW_LEN = 4;
@@ -169,9 +166,18 @@ __aicore__ inline void QuantASWBlockSch::UpdateGroupOffset(int32_t m, int32_t n,
         params_.bGroupAddrOffset += params_.n * params_.k;
         params_.cGroupAddrOffset += params_.m * params_.n;
         if constexpr (QuantUtils::IsMxType<scaleType>()) {
-            uint64_t kScale = QuantUtils::CeilDiv(params_.k, QuantUtils::MXFP_GROUP_SIZE); // 兼容不对齐shape
-            params_.xScaleGroupAddrOffset += params_.m * kScale;
-            params_.wScaleGroupAddrOffset += params_.n * kScale;
+            uint64_t scaleK = QuantUtils::MXFP_MULTI_BASE_SIZE;
+            if constexpr (!aTrans && bTrans) { // mx (m, ceil(k / 64) * 2)
+                scaleK *= QuantUtils::CeilDiv(params_.k, QuantUtils::MXFP_DIVISOR_SIZE);
+                params_.xScaleGroupAddrOffset += params_.m * scaleK;
+                params_.wScaleGroupAddrOffset += params_.n * scaleK;
+            } else if constexpr (aTrans && !bTrans) { // mx (k / 64 + G, m, 2)
+                // scaleK from (k0 + k1 + k2 + ... + k_{i - 1}) / 64 + Gi, cumsum
+                // n在host侧已保证不会为0
+                scaleK *= (params_.bGroupAddrOffset / params_.n / QuantUtils::MXFP_DIVISOR_SIZE + groupIdx);
+                params_.xScaleGroupAddrOffset = params_.m * scaleK;
+                params_.wScaleGroupAddrOffset = params_.n * scaleK;
+            }
         } else if constexpr (isGBQuantMode) {
             if constexpr (!aTrans) { // M分组 (false, false/true) (m, ceil(k/gs)), (G, ceil(n/gs), ceil(k/gs))
                 uint64_t scaleK = QuantUtils::CeilDiv(params_.k, QuantUtils::PER_BLOCK_SIZE);
@@ -351,37 +357,21 @@ __aicore__ inline void QuantASWBlockSch::CalcGMOffset()
         return;
     }
 
-    if (QuantUtils::IsMxType<scaleType>() && !aTrans) { // mx (m, k)
-        offset_.offsetPerTokenScale = mOffset * QuantUtils::CeilDiv(params_.k, QuantUtils::MXFP_GROUP_SIZE);
-    } else { // mx (k, m) or pertoken
+    if constexpr (QuantUtils::IsMxType<scaleType>()) {
+        uint64_t scaleK = QuantUtils::MXFP_MULTI_BASE_SIZE; // groupType k (k / 64, m, 2)
+        if constexpr (!aTrans && bTrans) { // mx (m, ceil(k / 64) * 2)
+            scaleK *= QuantUtils::CeilDiv(params_.k, QuantUtils::MXFP_DIVISOR_SIZE);
+        }
+        offset_.offsetPerTokenScale = mOffset * scaleK;
+        offset_.offsetScale = nOffset * scaleK;
+    } else {
         offset_.offsetPerTokenScale = mOffset;
+        offset_.offsetScale = nOffset;
     }
     // pertoken是optional，不是dynamic，要累加分组的偏移量
     offset_.offsetPerTokenScale += params_.xScaleGroupAddrOffset;
-
-    if constexpr (QuantUtils::IsMxType<scaleType>() && bTrans) { // mx (n, k)
-        offset_.offsetScale = nOffset * QuantUtils::CeilDiv(params_.k, QuantUtils::MXFP_GROUP_SIZE);
-    } else { // mx (k, n) or perchannel
-        offset_.offsetScale = nOffset;
-    }
     offset_.offsetBias = nOffset;
 }
-
-// 只有mx MIX需要遍历K
-template <bool aTrans, bool bTrans>
-__aicore__ inline void QuantASWBlockSch::CalcGMOffsetForK(uint64_t kOffset)
-{
-    uint64_t kScaleOffset = QuantUtils::CeilDiv(kOffset, QuantUtils::MXFP_GROUP_SIZE);
-    if constexpr (aTrans) {  // (k, m)
-        offset_.offsetA += kOffset * params_.m;
-        offset_.offsetPerTokenScale += kScaleOffset * params_.m;
-    }
-    if constexpr (!bTrans) {
-        offset_.offsetB += kOffset * params_.n;
-        offset_.offsetScale += kScaleOffset * params_.n;
-    }
-}
-
 
 __aicore__ inline void QuantASWBlockSch::UpdatePerBlockUBValidMN()
 {

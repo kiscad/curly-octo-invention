@@ -31,4 +31,20 @@ bool IsTransposeLastTwoDims(const aclTensor *tensor)
     }
     return false;
 }
+
+bool IsTransposeForPertoken(const aclTensor *tensor)
+{
+    auto shape = tensor->GetViewShape();
+    if (shape.GetDimNum() < 3) { // in mx quant mode, typek need to transpose pertokenScale, which dim is 3
+        return false;
+    }
+    int64_t dim2 = shape.GetDimNum() - 1;
+    int64_t dim1 = shape.GetDimNum() - 2; // minus by 2 to get first dim
+    int64_t dim0 = shape.GetDimNum() - 3; // minus by 3 to get first dim
+    auto strides = tensor->GetViewStrides();
+    if (strides[dim2] == 1 && strides[dim0] == 2 && strides[dim1] == shape.GetDim(dim0) * 2) { // 2 is for last k dim
+        return true;
+    }
+    return false;
 }
+} // namespace gmm

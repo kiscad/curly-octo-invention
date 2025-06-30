@@ -1400,11 +1400,6 @@ static bool isDavidQuantGMMByShape(T context) {
     OPS_LOG_E_IF_NULL("scaleDesc", scaleDesc, return false);
     DataType xDtype = xDesc->GetDataType();
     DataType weightDtype = weightDesc->GetDataType();
-    DataType scaleDtype = scaleDesc->GetDataType();
-    // davider checker is not support for mxfp8 for now
-    if (scaleDtype == ge::DT_FLOAT8_E8M0) {
-        return false;
-    }
     if (xDtype == ge::DT_FLOAT4_E1M2 || xDtype == ge::DT_FLOAT4_E2M1 || xDtype == ge::DT_INT4) {
         return true;
     }

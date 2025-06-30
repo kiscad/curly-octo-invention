@@ -25,9 +25,14 @@ constexpr size_t MAX_FM_DIM = 6;
 constexpr size_t MIN_FM_DIM = 2;
 constexpr size_t SPLIT_M_SINGLE_WEIGHT_DIM = 3;
 constexpr size_t SPLIT_K_SINGLE_WEIGHT_DIM = 2;
+constexpr size_t SPLIT_M_SCALE_DIM = 3;
+constexpr size_t SPLIT_M_PER_TOKEN_SCALE_DIM = 2;
+constexpr size_t SPLIT_K_SCALE_DIM = 3;
+constexpr size_t SPLIT_K_PER_TOKEN_SCALE_DIM = 3;
 
-constexpr int64_t MX_GROUP_SIZE = 32;
 constexpr int64_t PERTILE_GROUP_SIZE = 128;
+constexpr int64_t MXFP_DIVISOR_SIZE = 64;
+constexpr int64_t MXFP_MULTI_BASE_SIZE = 2;
 constexpr int64_t EVEN_FACTOR = 2;
 constexpr int64_t LAST_TOW_DIM_INDEX = 2;
 
@@ -97,5 +102,6 @@ const std::initializer_list<op::DataType> DTYPE_SUPPORT_LIST = {DataType::DT_FLO
                                                                 DataType::DT_BF16};
 
 bool IsTransposeLastTwoDims(const aclTensor *tensor);
+bool IsTransposeForPertoken(const aclTensor *tensor);
 }
 #endif

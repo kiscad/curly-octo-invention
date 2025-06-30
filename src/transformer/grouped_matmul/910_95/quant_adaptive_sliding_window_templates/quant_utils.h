@@ -25,8 +25,9 @@
 
 namespace QuantUtils {
 
-constexpr uint32_t MXFP_GROUP_SIZE = 32;
 constexpr uint32_t PER_BLOCK_SIZE = 128;
+constexpr int32_t MXFP_DIVISOR_SIZE = 64;
+constexpr int32_t MXFP_MULTI_BASE_SIZE = 2;
 constexpr uint32_t MAX_REPEAT_TIMES = 255;
 constexpr uint32_t UB_ALIGN_SIZE = 32;
 const uint32_t FP32_OUTPUT_TIMES = 4;
@@ -35,7 +36,6 @@ constexpr uint8_t SPLIT_M = 0;
 constexpr uint8_t SPLIT_K = 2;
 constexpr uint64_t CUBE_BLOCK = 16;
 constexpr uint64_t INNER_AXIS_MIN_SPLIT_VAL = 128; // ND2NZ cacheline 128
-constexpr uint64_t MASK_SCALE_A_FACTOR = 0x7f;     // 低7bits
 
 constexpr uint8_t SYNC_AIC_AIV_MODE = 4;
 constexpr uint16_t FLAG_ID_MAX = 16;

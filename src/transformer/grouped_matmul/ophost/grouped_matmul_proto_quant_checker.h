@@ -46,6 +46,8 @@ private:
     graphStatus CheckGroupedMatmulPerTileShape(const gert::InferShapeContext *context, const GMMAttrs &gmmAttrs) const;
     bool IsDoubleScaleScenario(const gert::Shape *scaleShape, const gert::Shape *perTokenScaleShape) const;
     bool IsPerTileQuantMode(const gert::InferShapeContext *context, const GMMAttrs &gmmAttrs) const;
+    bool IsDoubleScaleScenario(const gert::Shape *scaleShape, const gert::Shape *perTokenScaleShape);
+    bool IsMxQuantMode(const gert::InferShapeContext *context, const GMMAttrs &gmmAttrs) const;
 
 private:
     int64_t groupNum_;

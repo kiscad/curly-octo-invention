@@ -32,14 +32,15 @@ constexpr uint32_t SCALER_FACTOR_MIN = 1;
 constexpr uint32_t SCALER_FACTOR_DEFAULT = 1;
 constexpr uint32_t SCALER_FACTOR_B_BIT = 8;
 constexpr uint64_t MTE2_MIN_LOAD_SIZE_V120 = 64 * 1024;
-constexpr uint64_t MAX_REPEAT_TIMES = 255;  // InitOutput接口取值
+constexpr uint64_t MAX_REPEAT_TIMES = 255; // InitOutput接口取值
 constexpr size_t LAST_FIRST_DIM_INDEX = 1;
 constexpr size_t LAST_SECOND_DIM_INDEX = 2;
 constexpr uint64_t PER_BLOCK_GROUP_SIZE = 128;
 constexpr uint64_t SPLIT_M_W_DIMS = 3;
 constexpr uint64_t SPLIT_K_W_DIMS = 2;
 constexpr uint64_t X_DIMS = 2;
-}  // namespace
+constexpr uint64_t MXFP_MULTI_BASE_SIZE = 2;
+} // namespace
 
 namespace optiling {
 bool GroupedQbmmTiling::IsCapable()
@@ -118,15 +119,15 @@ bool GroupedQbmmTiling::AnalyzeAttrs()
                return false);
     if (inputParams_.groupType == SPLIT_M) {
         OPS_ERR_IF(inputParams_.transA,
-                   OPS_REPORT_CUBE_INNER_ERR(
-                   inputParams_.opName, "When group type is 0, transA can only be false."), return false);
+                   OPS_REPORT_CUBE_INNER_ERR(inputParams_.opName, "When group type is 0, transA can only be false."),
+                   return false);
     } else {
         OPS_ERR_IF(!inputParams_.transA,
-                   OPS_REPORT_CUBE_INNER_ERR(
-                   inputParams_.opName, "When group type is 2, transA can only be true."), return false);
+                   OPS_REPORT_CUBE_INNER_ERR(inputParams_.opName, "When group type is 2, transA can only be true."),
+                   return false);
         OPS_ERR_IF(inputParams_.transB,
-                   OPS_REPORT_CUBE_INNER_ERR(
-                   inputParams_.opName, "When group type is 2, transB can only be false."), return false);
+                   OPS_REPORT_CUBE_INNER_ERR(inputParams_.opName, "When group type is 2, transB can only be false."),
+                   return false);
     }
 
     inputParams_.isSingleX = (context_->GetDynamicInputTensor(X_INDEX, 1) == nullptr);
@@ -265,7 +266,7 @@ void GroupedQbmmTiling::SetPerGroupQuantMode(const gert::Shape &xScaleShape, con
             aQuantMode = optiling::QuantMode::PERGROUP_MODE;
         }
         for (uint64_t i = 1; i < wScaleDims; ++i) {
-            if (wScaleShape.GetDim(i) != CeilDiv(wShape.GetDim(i) , PER_BLOCK_GROUP_SIZE)) {
+            if (wScaleShape.GetDim(i) != CeilDiv(wShape.GetDim(i), PER_BLOCK_GROUP_SIZE)) {
                 return;
             }
         }
@@ -397,13 +398,10 @@ ge::graphStatus GroupedQbmmTiling::DoLibApiTiling()
     tilingData_.mmTilingData.set_stepKb(basicTiling_.stepKb);
     tilingData_.mmTilingData.set_isBias(inputParams_.hasBias ? 1 : 0);
     tilingData_.mmTilingData.set_iterateOrder(basicTiling_.iterateOrder);
-    tilingData_.mmTilingData.set_dbL0A(2);  // db switch, 1: off, 2: on
-    tilingData_.mmTilingData.set_dbL0B(2);  // db switch, 1: off, 2: on
+    tilingData_.mmTilingData.set_dbL0A(2); // db switch, 1: off, 2: on
+    tilingData_.mmTilingData.set_dbL0B(2); // db switch, 1: off, 2: on
     tilingData_.mmTilingData.set_dbL0C(basicTiling_.dbL0c);
     if (inputParams_.bQuantMode == optiling::QuantMode::MX_PERGROUP_MODE) {
-        if (inputParams_.groupType == SPLIT_K) {
-            tilingData_.mmTilingData.set_dbL0C(1); // mx K轴分组目前不支持L0C开DB，后续新需求
-        }
         if (basicTiling_.scaleFactorA >= SCALER_FACTOR_MIN && basicTiling_.scaleFactorA <= SCALER_FACTOR_MAX &&
             basicTiling_.scaleFactorB >= SCALER_FACTOR_MIN && basicTiling_.scaleFactorB <= SCALER_FACTOR_MAX) {
             tilingData_.mmTilingData.set_mxTypePara((basicTiling_.scaleFactorB << SCALER_FACTOR_B_BIT) +
@@ -439,8 +437,7 @@ void GroupedQbmmTiling::SetKernelType()
     if (isPertensorCube && !isBiasEpilogue) {
         return;
     }
-    bool isScaleEpilogue =
-        (inputParams_.scaleDtype != ge::DT_UINT64 && inputParams_.scaleDtype != ge::DT_INT64);
+    bool isScaleEpilogue = (inputParams_.scaleDtype != ge::DT_UINT64 && inputParams_.scaleDtype != ge::DT_INT64);
     // 后处理的bias和（scale非64bits && ！isPertensorCube）需要走dequant vec模板
     if (isBiasEpilogue || isScaleEpilogue) {
         inputParams_.kernelType = 1UL;
@@ -499,9 +496,9 @@ void GroupedQbmmTiling::CalBasicBlock()
     bool isGBQuantMode = inputParams_.aQuantMode == optiling::QuantMode::PERGROUP_MODE &&
                          inputParams_.bQuantMode == optiling::QuantMode::PERBLOCK_MODE;
     basicTiling_.baseM = std::min(inputParams_.mSize, static_cast<uint64_t>(BASIC_BLOCK_SIZE_256));
-    basicTiling_.baseM = !inputParams_.transA
-                             ? CeilAlign(basicTiling_.baseM, CUBE_BLOCK)
-                             : CeilAlign(basicTiling_.baseM, GetShapeWithDataType(L1_ALIGN_SIZE, inputParams_.aDtype));
+    basicTiling_.baseM = !inputParams_.transA ?
+                             CeilAlign(basicTiling_.baseM, CUBE_BLOCK) :
+                             CeilAlign(basicTiling_.baseM, GetShapeWithDataType(L1_ALIGN_SIZE, inputParams_.aDtype));
     if (isGBQuantMode) {
         // 不管M/K轴分组，单单单场景下，N不变，可以确定baseN
         if (inputParams_.nSize <= PER_BLOCK_GROUP_SIZE || basicTiling_.baseM > PER_BLOCK_GROUP_SIZE) {
@@ -513,9 +510,9 @@ void GroupedQbmmTiling::CalBasicBlock()
         return;
     }
     basicTiling_.baseN = std::min(inputParams_.nSize, static_cast<uint64_t>(BASIC_BLOCK_SIZE_256));
-    basicTiling_.baseN = inputParams_.transB
-                             ? CeilAlign(basicTiling_.baseN, CUBE_BLOCK)
-                             : CeilAlign(basicTiling_.baseN, GetShapeWithDataType(L1_ALIGN_SIZE, inputParams_.bDtype));
+    basicTiling_.baseN = inputParams_.transB ?
+                             CeilAlign(basicTiling_.baseN, CUBE_BLOCK) :
+                             CeilAlign(basicTiling_.baseN, GetShapeWithDataType(L1_ALIGN_SIZE, inputParams_.bDtype));
     basicTiling_.baseK =
         CeilAlign(std::min(GetShapeWithDataType(BASIC_BLOCK_SIZE_128, inputParams_.aDtype), inputParams_.kSize),
                   GetShapeWithDataType(CUBE_REDUCE_BLOCK, inputParams_.aDtype));
@@ -545,7 +542,8 @@ ge::graphStatus GroupedQbmmTiling::CalL1Tiling()
     uint64_t singleCoreBiasSize = IsBiasInL1() ? basicTiling_.baseN * biasDtypeSize : 0;
     uint64_t singleCoreScaleSize =
         inputParams_.bQuantMode == optiling::QuantMode::PERCHANNEL_MODE && inputParams_.kernelType == 0 ?
-        basicTiling_.baseN * scaleDtypeSize : 0;
+            basicTiling_.baseN * scaleDtypeSize :
+            0;
     uint64_t usedSize = singleCoreBiasSize + singleCoreScaleSize;
     OPS_ERR_IF(totalL1Size <= usedSize,
                OPS_REPORT_CUBE_INNER_ERR(context_->GetNodeName(), "L1 space overflow. L1Size: %lu, used space: %lu",
@@ -563,10 +561,23 @@ ge::graphStatus GroupedQbmmTiling::CalL1Depth(uint64_t leftL1Size)
     uint64_t baseScaleASize = 0;
     uint64_t baseScaleBSize = 0;
     if (inputParams_.bQuantMode == optiling::QuantMode::MX_PERGROUP_MODE) {
-        baseScaleASize = GetSizeWithDataType(CeilDiv(basicTiling_.baseK, MX_GROUP_SIZE) * basicTiling_.baseM,
-                                             inputParams_.perTokenScaleDtype);
-        baseScaleBSize = GetSizeWithDataType(CeilDiv(basicTiling_.baseK, MX_GROUP_SIZE) * basicTiling_.baseN,
-                                             inputParams_.scaleDtype);
+        if (inputParams_.groupType == SPLIT_M) {
+            baseScaleASize =
+                GetSizeWithDataType(CeilAlign(CeilDiv(basicTiling_.baseK, MX_GROUP_SIZE), 2UL) * basicTiling_.baseM,
+                                    inputParams_.perTokenScaleDtype);
+            baseScaleBSize =
+                GetSizeWithDataType(CeilAlign(CeilDiv(basicTiling_.baseK, MX_GROUP_SIZE), 2UL) * basicTiling_.baseN,
+                                    inputParams_.scaleDtype);
+        } else {
+            baseScaleASize = GetSizeWithDataType(
+                (basicTiling_.baseK / (MX_GROUP_SIZE * MXFP_MULTI_BASE_SIZE) + inputParams_.groupNum) *
+                    MXFP_MULTI_BASE_SIZE * basicTiling_.baseM, // 2 is dim value of last scale dim
+                inputParams_.perTokenScaleDtype);
+            baseScaleBSize = GetSizeWithDataType(
+                (basicTiling_.baseK / (MX_GROUP_SIZE * MXFP_MULTI_BASE_SIZE) + inputParams_.groupNum) *
+                    MXFP_MULTI_BASE_SIZE * basicTiling_.baseN, // 2 is dim value of last pertokenScale dim
+                inputParams_.scaleDtype);
+        }
     }
     uint64_t baseL1Size = baseASize + baseBSize + baseScaleASize + baseScaleBSize;
     OPS_ERR_IF(leftL1Size < baseL1Size,
@@ -608,7 +619,7 @@ uint64_t GroupedQbmmTiling::GetDepthA1B1(uint64_t leftSize, uint64_t perDepthSiz
         }
         depthScale = std::max(depthScale, static_cast<uint64_t>(1));
     } else {
-        constexpr uint64_t index = 2;  // 2: depth的值是2的幂
+        constexpr uint64_t index = 2; // 2: depth的值是2的幂
         depthScale = 1;
         while (depthScale * (perDepthSize) < leftSize) {
             depthScale *= index;
@@ -643,11 +654,6 @@ void GroupedQbmmTiling::CalStepKs()
     if (basicTiling_.stepKb > basicTiling_.stepKa && basicTiling_.stepKb * basicTiling_.baseK < inputParams_.kSize) {
         basicTiling_.stepKb = basicTiling_.stepKb / basicTiling_.stepKa * basicTiling_.stepKa;
     }
-    // MX K轴分组要A/B保持一致
-    if (inputParams_.bQuantMode == optiling::QuantMode::MX_PERGROUP_MODE && inputParams_.groupType== SPLIT_K) {
-        basicTiling_.stepKa = std::min(basicTiling_.stepKa, basicTiling_.stepKb);
-        basicTiling_.stepKb = basicTiling_.stepKa;
-    }
 
     basicTiling_.depthA1 = basicTiling_.stepKa * DB_SIZE;
     basicTiling_.depthB1 = basicTiling_.stepKb * DB_SIZE;
@@ -679,21 +685,6 @@ void GroupedQbmmTiling::CalScaleFactors()
     basicTiling_.scaleFactorB = std::max(SCALER_FACTOR_MIN, scaleFactorB);
     basicTiling_.scaleFactorA = std::min(scaleFactorAMax, basicTiling_.scaleFactorA);
     basicTiling_.scaleFactorB = std::min(scaleFactorBMax, basicTiling_.scaleFactorB);
-
-    // scale ub->L1需要受到L1和UB的buffer限制，并且为了减少硬同步次数和kernel少scalar写法，需要保证scaleKA=scaleKB
-    if (inputParams_.transA && !inputParams_.transB) {
-        // UB大小约束
-        // 2: scale在ub中输入输出2份, 大小相同
-        uint64_t ubInSize = (aicoreParams_.ubSize - MAX_REPEAT_TIMES * UB_ALIGN_SIZE) / 2;
-        uint64_t scaleSize = std::max(baseScaleASize, baseScaleBSize) * basicTiling_.depthA1;  // 包含DB
-        basicTiling_.scaleFactorA = std::min(static_cast<uint32_t>(ubInSize / scaleSize), basicTiling_.scaleFactorA);
-        // L1剩余空间大小约束
-        basicTiling_.scaleFactorA = std::min(scaleInit, basicTiling_.scaleFactorA);
-        // scaleFactorA=scaleFactorB约束
-        basicTiling_.scaleFactorA = std::min(basicTiling_.scaleFactorA, basicTiling_.scaleFactorB);
-        basicTiling_.scaleFactorB = basicTiling_.scaleFactorA;
-        return;
-    }
 
     // 来自L1 size 的约束
     if (basicTiling_.scaleFactorA <= scaleInit && basicTiling_.scaleFactorB > scaleInit) {
@@ -745,4 +736,4 @@ uint64_t GroupedQbmmTiling::GetShapeWithDataType(uint64_t shapeSize, ge::DataTyp
 }
 
 REGISTER_TILING_TEMPLATE("GroupedMatmul", GroupedQbmmTiling, 0);
-}  // namespace optiling
+} // namespace optiling

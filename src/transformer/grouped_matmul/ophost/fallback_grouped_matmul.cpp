@@ -41,7 +41,7 @@ constexpr size_t INDEX_GMM_ATTR_TUNING_CONFIG = 7;
 inline aclDataType ToAclDataTypeForGMM(ge::DataType dtype) {
   static const std::vector<DataType> GMM_CONVERT_TO_ACL_DataType_LIST = {
     ge::DataType::DT_FLOAT8_E4M3FN, ge::DataType::DT_FLOAT8_E5M2,
-    ge::DataType::DT_HIFLOAT8};
+    ge::DataType::DT_HIFLOAT8, ge::DataType::DT_FLOAT8_E8M0};
   auto iter = std::find(GMM_CONVERT_TO_ACL_DataType_LIST.begin(), GMM_CONVERT_TO_ACL_DataType_LIST.end(), dtype);
   if (iter == GMM_CONVERT_TO_ACL_DataType_LIST.end()) {
     return aclDataType::ACL_DT_UNDEFINED;
@@ -53,7 +53,7 @@ inline aclTensorList* ConvertType(aclTensorList* geTensorList) {
   return geTensorList;
 }
 
-inline aclTensor* GeTensor2AclTensor(const gert::Tensor* geTensor, bool enableTranspose, bool enableNZ=false) {
+inline aclTensor* GeTensor2AclTensor(const gert::Tensor* geTensor, bool enableTranspose, size_t index, bool enableNZ=false) {
   if (geTensor == nullptr) {
     return nullptr;
   }
@@ -74,7 +74,7 @@ inline aclTensor* GeTensor2AclTensor(const gert::Tensor* geTensor, bool enableTr
   auto dataType_ge = geTensor->GetDataType();
   aclDataType dataType = ACL_DT_UNDEFINED;
   if (dataType_ge == ge::DataType::DT_FLOAT8_E4M3FN || dataType_ge == ge::DataType::DT_FLOAT8_E5M2 ||
-    dataType_ge == ge::DataType::DT_HIFLOAT8) {
+    dataType_ge == ge::DataType::DT_HIFLOAT8 || dataType_ge == ge::DataType::DT_FLOAT8_E8M0) {
     dataType = ToAclDataTypeForGMM(dataType_ge);
   } else {
     dataType = ToAclDataType(dataType_ge);
@@ -86,11 +86,21 @@ inline aclTensor* GeTensor2AclTensor(const gert::Tensor* geTensor, bool enableTr
   for (size_t i = 0; i < origin_shape.GetDimNum(); ++i) {
     viewShape.push_back(origin_shape.GetDim(i));
   }
-  // Compute the strides of contiguous tensor
   std::vector<int64_t> strides(viewShape.size(), 1);
+  // Compute the strides of contiguous tensor
   for (int64_t i = viewShape.size() - 2; i >= 0; i--) {
     strides[i] = viewShape[i + 1] * strides[i + 1];
   }
+  if (index == INDEX_GMM_INPUT_PER_TOKEN_SCALE && dataType_ge == ge::DataType::DT_FLOAT8_E8M0
+      && enableTranspose == true) {
+    OPS_CHECK(viewShape.size() < 3, OPS_LOG_E("aclnnfallback", "Mx tpyek wrong pertokenscale size"), return nullptr);
+    auto swap = viewShape[0];
+    viewShape[0] = viewShape[1];
+    viewShape[1] = swap;
+    strides[0] = 2; // 2 in shape(k//64 + g, N, 2)
+    strides[1] = viewShape[0] * 2; // since last dim is contiguous 2
+    strides[2] = 1; // last axis of stride with index 2 has velue 1
+  } else {
   // when tensor is transposed, last two dims in strides and viewShape should swap
   if (enableTranspose) {
     // dimM the second-to-last dim， dimN the last dim
@@ -103,6 +113,7 @@ inline aclTensor* GeTensor2AclTensor(const gert::Tensor* geTensor, bool enableTr
     swap = viewShape[dimN];
     viewShape[dimN] = viewShape[dimM];
     viewShape[dimM] = swap;
+  }
   }
   auto aclFormat = aclFormat::ACL_FORMAT_ND;
   if (enableNZ && GetPrimaryFormat(geTensor->GetStorageFormat()) == ge::Format::FORMAT_FRACTAL_NZ) {
@@ -135,7 +146,7 @@ graphStatus PrepareAclTensorVector(OpExecuteContext* host_api_ctx, std::vector<c
     if (inputGe == nullptr) {
       break;
     }
-    auto inputAcl = GeTensor2AclTensor(inputGe, enableTranspose, enableNZ);
+    auto inputAcl = GeTensor2AclTensor(inputGe, enableTranspose, index, enableNZ);
     tensorVector.push_back(inputAcl);
     cnt++;
   }
@@ -200,8 +211,9 @@ static graphStatus GroupedMatmulExecuteFunc(OpExecuteContext* host_api_ctx)
   std::vector<const gert::Tensor*> geTensorVectorBias;
   PrepareGeTensorVector(host_api_ctx, geTensorVectorBias, INDEX_GMM_INPUT_BIAS);
 
-  std::vector<const gert::Tensor*> geTensorVectorScale;
-  PrepareGeTensorVector(host_api_ctx, geTensorVectorScale, INDEX_GMM_INPUT_SCALE);
+  std::vector<const aclTensor*> aclTensorVectorScale;
+  PrepareAclTensorVector(host_api_ctx, aclTensorVectorScale, INDEX_GMM_INPUT_SCALE, *isWeightTransposed, false);
+  auto aclTensorListScale = aclCreateTensorList(aclTensorVectorScale.data(), aclTensorVectorScale.size());
 
   std::vector<const gert::Tensor*> geTensorVectorOffset;
   PrepareGeTensorVector(host_api_ctx, geTensorVectorOffset, INDEX_GMM_INPUT_OFFSET);
@@ -214,16 +226,23 @@ static graphStatus GroupedMatmulExecuteFunc(OpExecuteContext* host_api_ctx)
 
   auto groupListTensor = host_api_ctx->GetOptionalInputTensor(INDEX_GMM_INPUT_GROUP_LIST);
 
-  auto perTokenScale = ConvertType(host_api_ctx->GetOptionalInputTensor(INDEX_GMM_INPUT_PER_TOKEN_SCALE));
-  if (perTokenScale == nullptr) {
-    std::vector<int64_t> shape{0};
-    static const auto aclCreateTensor = GET_OP_API_FUNC(aclCreateTensor);
-    OPS_CHECK(aclCreateTensor == nullptr, OPS_LOG_E("aclnnfallback", "aclCreateTensor nullptr"), return GRAPH_FAILED);
-    perTokenScale = aclCreateTensor(shape.data(), shape.size(), aclDataType::ACL_FLOAT, shape.data(),
-                                    0, aclFormat::ACL_FORMAT_ND, shape.data(), shape.size(), nullptr);
-    OPS_CHECK(perTokenScale == nullptr, OPS_LOG_E("aclnnfallback", "perTokenScale nullptr"), return GRAPH_FAILED);
+  auto perTokenScaleTensor = host_api_ctx->GetOptionalInputTensor(INDEX_GMM_INPUT_PER_TOKEN_SCALE);
+  std::vector<const aclTensor*> geTensorVectorPerTokenScale;
+  if (perTokenScaleTensor->GetDataType() != ge::DataType::DT_FLOAT8_E8M0) {
+    auto perTokenScale = ConvertType(perTokenScaleTensor);
+    if (perTokenScale == nullptr) {
+      std::vector<int64_t> shape{0};
+      static const auto aclCreateTensor = GET_OP_API_FUNC(aclCreateTensor);
+      OPS_CHECK(aclCreateTensor == nullptr, OPS_LOG_E("aclnnfallback", "aclCreateTensor nullptr"), return GRAPH_FAILED);
+      perTokenScale = aclCreateTensor(shape.data(), shape.size(), aclDataType::ACL_FLOAT, shape.data(),
+                                      0, aclFormat::ACL_FORMAT_ND, shape.data(), shape.size(), nullptr);
+      OPS_CHECK(perTokenScale == nullptr, OPS_LOG_E("aclnnfallback", "perTokenScale nullptr"), return GRAPH_FAILED);
+    }
+    geTensorVectorPerTokenScale.push_back(perTokenScale);
+  } else {
+    PrepareAclTensorVector(host_api_ctx, geTensorVectorPerTokenScale, INDEX_GMM_INPUT_PER_TOKEN_SCALE,
+                           *isXTransposed, false);
   }
-  std::vector<const aclTensor*> geTensorVectorPerTokenScale{perTokenScale};
   auto aclTensorListPerTokenScale = aclCreateTensorList(geTensorVectorPerTokenScale.data(),
                                                         geTensorVectorPerTokenScale.size());
 
@@ -241,7 +260,7 @@ static graphStatus GroupedMatmulExecuteFunc(OpExecuteContext* host_api_ctx)
 
   // execute opapi
   auto api_ret = EXEC_OPAPI_CMD(aclnnGroupedMatmulV5, aclTensorListX, aclTensorListWeight, geTensorVectorBias,
-                                geTensorVectorScale, geTensorVectorOffset, geTensorVectorAntiquantScale,
+                                aclTensorListScale, geTensorVectorOffset, geTensorVectorAntiquantScale,
                                 geTensorVectorAntiquantOffset, aclTensorListPerTokenScale, groupListTensor,
                                 activationInputOptional, activationQuantScaleOptional, activationQuantOffsetOptional,
                                 *splitItemGe, *groupTypeGe, *groupListTypeGe, *actTypeGe, tuningConfig,
