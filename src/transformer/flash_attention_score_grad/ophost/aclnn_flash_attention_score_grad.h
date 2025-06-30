@@ -127,31 +127,6 @@ aclnnStatus aclnnFlashAttentionUnpaddingScoreGradV2(void *workspace, uint64_t wo
                                                      const aclrtStream stream);
                                                      
  
- /**
-  * @brief aclnnFlashAttentionUnpaddingScoreGradV4的第一段接口，根据具体的计算流程，计算workspace大小。
-  * @domain aclnn_ops_train
- */
- aclnnStatus aclnnFlashAttentionUnpaddingScoreGradV4GetWorkspaceSize(
-     const aclTensor *query, const aclTensor *queryRope, const aclTensor *keyIn, const aclTensor *keyInRope, 
-     const aclTensor *value, const aclTensor *dy,
-     const aclTensor *pseShiftOptional, const aclTensor *dropMaskOptional, const aclTensor *paddingMaskOptional,
-     const aclTensor *attenMaskOptional, const aclTensor *softmaxMaxOptional, const aclTensor *softmaxSumOptional,
-     const aclTensor *softmaxInOptional, const aclTensor *attentionInOptional, const aclIntArray *prefixOptional,
-     const aclIntArray *actualSeqQLenOptional, const aclIntArray *actualSeqKvLenOptional,
-     const aclIntArray *qStartIdxOptional, const aclIntArray *kvStartIdxOptional, double scaleValue,
-     double keepProb, int64_t preTokens, int64_t nextTokens, int64_t headNum,
-     char *inputLayout, int64_t innerPrecise, int64_t sparseMode, int64_t pseType,
-     const aclTensor *dqOut, const aclTensor *dqRopeOut, const aclTensor *dkOut, const aclTensor *dkRopeOut, 
-     const aclTensor *dvOut, const aclTensor *dpseOut,
-     uint64_t *workspaceSize, aclOpExecutor **executor);
- 
- /**
-  * @brief aclnnFlashAttentionUnpaddingScoreGradV4的第二段接口，用于执行计算。
- */
- aclnnStatus aclnnFlashAttentionUnpaddingScoreGradV4(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor,
-                                                     const aclrtStream stream);
-                                                     
- 
 #ifdef __cplusplus
 }
 #endif
