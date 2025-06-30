@@ -1494,7 +1494,9 @@ static aclnnStatus TransWeightToNz(gmm::GroupedMatmulParams &gmmParams, aclOpExe
         n_align = gmmParams.transposeWeight ? n % ALIGN_NZ_K == 0 : n % ALIGN_NZ_INT4_N == 0;
       }
       CHECK_COND(k_align == true && n_align == true, ACLNN_ERR_PARAM_INVALID,
-                  "weight'shape only meets the shape can be divisible by the fractal.");
+                 "When weight(%s) format is FRACTAL_NZ, weight'shape(k(%ld)*n(%ld)) should be divisible by the "
+                 "following shape: INT8:(16*32),BF16/FP16(16*16),INT4(16*64)). If the weight is transposed,"
+                 "the k/n need to be reversed.", op::ToString(weight->GetDataType()).GetString(), k, n);
       continue;
     }
   }
