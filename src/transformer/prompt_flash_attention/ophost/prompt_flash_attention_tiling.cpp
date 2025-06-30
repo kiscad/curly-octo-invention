@@ -3306,6 +3306,11 @@ ge::graphStatus PromptFlashAttentionTiling::RunBigKernelTilingWithParams(Context
         return ge::GRAPH_FAILED;
     }
 
+    OPS_ERR_IF((CheckDimNums(contextKeyParams) != ge::GRAPH_SUCCESS),
+        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+            "query key value dimNums check failed!"),
+            return ge::GRAPH_FAILED);
+
     OPS_ERR_IF((CheckD(contextKeyParams) != ge::GRAPH_SUCCESS),
         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
             "layout BSH, BSND, BNSD, BNSD_BSND, queryD keyD valueD must be equal!"),
@@ -4720,6 +4725,63 @@ ge::graphStatus PromptFlashAttentionTiling::CheckIOType(ContextParamsForPFATilin
     return ge::GRAPH_SUCCESS;
 }
 
+ge::graphStatus PromptFlashAttentionTiling::CheckDimNums(ContextParamsForPFATiling& contextKeyParams) {
+    std::string layoutStr(contextKeyParams.layout);
+    const gert::StorageShape* queryShape = contextKeyParams.queryInputShape;
+    const gert::StorageShape* keyShape = contextKeyParams.keyInputShape;
+    const gert::StorageShape* valueShape = contextKeyParams.valueInputShape;
+    const gert::StorageShape* outShape = contextKeyParams.outputShape;
+    bool isPageAttention = contextKeyParams.blockTable != nullptr;
+    if (CheckNonEmptyShapeExceptions(contextKeyParams, queryShape, "query")) {
+        return ge::GRAPH_FAILED;
+    }
+    if (CheckNonEmptyShapeExceptions(contextKeyParams, keyShape, "key")) {
+        return ge::GRAPH_FAILED;
+    }
+    if (CheckNonEmptyShapeExceptions(contextKeyParams, valueShape, "value")) {
+        return ge::GRAPH_FAILED;
+    }
+    if (CheckNonEmptyShapeExceptions(contextKeyParams, outShape, "out")) {
+        return ge::GRAPH_FAILED;
+    }
+    // key value dims must be equal!
+    OPS_ERR_IF((keyShape->GetStorageShape().GetDimNum() != valueShape->GetStorageShape().GetDimNum()),
+        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Layout %s keydims(%zu) and valuedims(%zu) must be equal!",
+            layoutStr.c_str(), keyShape->GetStorageShape().GetDimNum(),
+            valueShape->GetStorageShape().GetDimNum()),
+            return ge::GRAPH_FAILED);
+    if (layoutStr == "TND" || layoutStr == "NTD_TND" || layoutStr == "BSH") {
+        OPS_ERR_IF((queryShape->GetStorageShape().GetDimNum() != NUM_3 ||
+            keyShape->GetStorageShape().GetDimNum() != NUM_3 ||
+            valueShape->GetStorageShape().GetDimNum() != NUM_3),
+            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Layout TND/NTD_TND/BSH queryDims(%zu), keydims(%zu), "
+                "valueDims(%zu) must be 3!", queryShape->GetStorageShape().GetDimNum(),
+                keyShape->GetStorageShape().GetDimNum(), valueShape->GetStorageShape().GetDimNum()),
+                return ge::GRAPH_FAILED);
+    }
+    // page attention the dimNum of KV-Cache may be 3 or 4!
+    if (layoutStr == "BNSD" || layoutStr == "BSND" || layoutStr == "BNSD_BSND") {
+        OPS_ERR_IF((queryShape->GetStorageShape().GetDimNum() != NUM_4),
+            OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "Layout BNSD/BSND/BNSD_BSND queryDims(%zu) must be 4!",
+                queryShape->GetStorageShape().GetDimNum()),
+                return ge::GRAPH_FAILED);
+        if (isPageAttention) {
+            OPS_ERR_IF((keyShape->GetStorageShape().GetDimNum() != NUM_3 && keyShape->GetStorageShape().GetDimNum() != NUM_4),
+                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "when Page attention enable, "
+                    "Layout BNSD/BSND/BNSD_BSND keyDims(%zu) valueDims(%zu) must be all 3/4!",
+                    keyShape->GetStorageShape().GetDimNum(), valueShape->GetStorageShape().GetDimNum()),
+                    return ge::GRAPH_FAILED);
+        } else {
+            OPS_ERR_IF((keyShape->GetStorageShape().GetDimNum() != NUM_4),
+                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
+                    "Layout BNSD/BSND/BNSD_BSND keyDims(%zu) valueDims(%zu) must be all 4!",
+                    keyShape->GetStorageShape().GetDimNum(), valueShape->GetStorageShape().GetDimNum()),
+                    return ge::GRAPH_FAILED);
+        }
+    }
+    return ge::GRAPH_SUCCESS;
+}
+
 ge::graphStatus PromptFlashAttentionTiling::CheckD(ContextParamsForPFATiling& contextKeyParams) {
     std::string layoutStr(contextKeyParams.layout);
     if (layoutStr == "TND" || layoutStr == "NTD_TND" || layoutStr == "SH" || layoutStr == "NSD") {
@@ -4728,37 +4790,42 @@ ge::graphStatus PromptFlashAttentionTiling::CheckD(ContextParamsForPFATiling& co
     const gert::StorageShape* queryShape = contextKeyParams.queryInputShape;
     const gert::StorageShape* keyShape = contextKeyParams.keyInputShape;
     const gert::StorageShape* valueShape = contextKeyParams.valueInputShape;
-    OPS_ERR_IF(queryShape == nullptr,
-        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "queryShape can not be nullptr!"),
-        return ge::GRAPH_FAILED);
-    OPS_ERR_IF(keyShape == nullptr,
-        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "keyShape can not be nullptr!"),
-        return ge::GRAPH_FAILED);
-    OPS_ERR_IF(valueShape == nullptr,
-        OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "valueShape can not be nullptr!"),
-        return ge::GRAPH_FAILED);
-    if (layoutStr == "BSH") {
+    int64_t queryD = 0;
+    int64_t keyD = 0;
+    int64_t valueD = 0;
+    int64_t tempQN = 1;
+    int64_t tempKVN = 1; 
+    // KV may be BSH or BBH(page attention)
+    if (keyShape->GetStorageShape().GetDimNum() == NUM_3) {
         OPS_ERR_IF((contextKeyParams.headsNumber == nullptr),
             OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                "layout BSH, attr num_heads can not be nullptr!"),
+                "attr num_heads can not be nullptr!"),
                 return ge::GRAPH_FAILED);
         OPS_ERR_IF((*(contextKeyParams.headsNumber) == 0),
             OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                "layout BSH, attr num_heads can not be 0!"),
+                "attr num_heads can not be 0!"),
                 return ge::GRAPH_FAILED);
-        int64_t tempQN = *(contextKeyParams.headsNumber);
-        int64_t tempKVN = (contextKeyParams.numKeyValueHeads != nullptr && *(contextKeyParams.numKeyValueHeads) != 0) ?
+        tempQN = *(contextKeyParams.headsNumber);
+        tempKVN = (contextKeyParams.numKeyValueHeads != nullptr && *(contextKeyParams.numKeyValueHeads) != 0) ?
             *(contextKeyParams.numKeyValueHeads) : tempQN;
-        int64_t queryD = queryShape->GetStorageShape().GetDim(DIM_2) / tempQN;
-        int64_t keyD = keyShape->GetStorageShape().GetDim(DIM_2) / tempKVN;
-        int64_t valueD = valueShape->GetStorageShape().GetDim(DIM_2) / tempKVN;
+    }
+    if (layoutStr == "BSH") {
+        queryD = queryShape->GetStorageShape().GetDim(DIM_2) / tempQN;
+        keyD = keyShape->GetStorageShape().GetDim(DIM_2) / tempKVN;
+        valueD = valueShape->GetStorageShape().GetDim(DIM_2) / tempKVN;
         if ((queryD != keyD) || (queryD != valueD) || (keyD != valueD)) {
-                return ge::GRAPH_FAILED;
+            return ge::GRAPH_FAILED;
         }
-    } else {
-        if (queryShape->GetStorageShape().GetDim(DIM_3) != keyShape->GetStorageShape().GetDim(DIM_3) ||
-            queryShape->GetStorageShape().GetDim(DIM_3) != valueShape->GetStorageShape().GetDim(DIM_3) ||
-            keyShape->GetStorageShape().GetDim(DIM_3) != valueShape->GetStorageShape().GetDim(DIM_3)) {
+    } else if (layoutStr == "BNSD" || layoutStr == "BNSD_BSND" || layoutStr == "BSND") {
+        queryD = queryShape->GetStorageShape().GetDim(DIM_3);
+        if (keyShape->GetStorageShape().GetDimNum() == NUM_3) {
+            keyD = keyShape->GetStorageShape().GetDim(DIM_2) / tempKVN;
+            valueD = valueShape->GetStorageShape().GetDim(DIM_2) / tempKVN;
+        } else {
+            keyD = keyShape->GetStorageShape().GetDim(DIM_3);
+            valueD = valueShape->GetStorageShape().GetDim(DIM_3);
+        }
+        if ((queryD != keyD) || (queryD != valueD) || (keyD != valueD)) {
             return ge::GRAPH_FAILED;
         }
     }
