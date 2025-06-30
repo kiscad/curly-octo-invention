@@ -228,20 +228,20 @@ static graphStatus GroupedMatmulExecuteFunc(OpExecuteContext* host_api_ctx)
 
   auto perTokenScaleTensor = host_api_ctx->GetOptionalInputTensor(INDEX_GMM_INPUT_PER_TOKEN_SCALE);
   std::vector<const aclTensor*> geTensorVectorPerTokenScale;
-  if (perTokenScaleTensor->GetDataType() != ge::DataType::DT_FLOAT8_E8M0) {
-    auto perTokenScale = ConvertType(perTokenScaleTensor);
-    if (perTokenScale == nullptr) {
-      std::vector<int64_t> shape{0};
-      static const auto aclCreateTensor = GET_OP_API_FUNC(aclCreateTensor);
-      OPS_CHECK(aclCreateTensor == nullptr, OPS_LOG_E("aclnnfallback", "aclCreateTensor nullptr"), return GRAPH_FAILED);
-      perTokenScale = aclCreateTensor(shape.data(), shape.size(), aclDataType::ACL_FLOAT, shape.data(),
-                                      0, aclFormat::ACL_FORMAT_ND, shape.data(), shape.size(), nullptr);
-      OPS_CHECK(perTokenScale == nullptr, OPS_LOG_E("aclnnfallback", "perTokenScale nullptr"), return GRAPH_FAILED);
-    }
-    geTensorVectorPerTokenScale.push_back(perTokenScale);
+  auto perTokenScale = ConvertType(perTokenScaleTensor);
+  if (perTokenScale == nullptr) {
+    std::vector<int64_t> shape{0};
+    static const auto aclCreateTensor = GET_OP_API_FUNC(aclCreateTensor);
+    OPS_CHECK(aclCreateTensor == nullptr, OPS_LOG_E("aclnnfallback", "aclCreateTensor nullptr"), return GRAPH_FAILED);
+    perTokenScale = aclCreateTensor(shape.data(), shape.size(), aclDataType::ACL_FLOAT, shape.data(),
+                                    0, aclFormat::ACL_FORMAT_ND, shape.data(), shape.size(), nullptr);
+    OPS_CHECK(perTokenScale == nullptr, OPS_LOG_E("aclnnfallback", "perTokenScale nullptr"), return GRAPH_FAILED);
+  }
+  if (perTokenScaleTensor != nullptr && perTokenScaleTensor->GetDataType() == ge::DataType::DT_FLOAT8_E8M0) {
+      PrepareAclTensorVector(host_api_ctx, geTensorVectorPerTokenScale, INDEX_GMM_INPUT_PER_TOKEN_SCALE,
+                             *isXTransposed, false);
   } else {
-    PrepareAclTensorVector(host_api_ctx, geTensorVectorPerTokenScale, INDEX_GMM_INPUT_PER_TOKEN_SCALE,
-                           *isXTransposed, false);
+    geTensorVectorPerTokenScale.push_back(perTokenScale);
   }
   auto aclTensorListPerTokenScale = aclCreateTensorList(geTensorVectorPerTokenScale.data(),
                                                         geTensorVectorPerTokenScale.size());

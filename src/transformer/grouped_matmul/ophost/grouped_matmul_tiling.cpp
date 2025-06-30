@@ -1067,11 +1067,11 @@ ASCENDC_EXTERN_C ge::graphStatus TilingGMM(gert::TilingContext* context) {
             withOffset = 1U;
             OPS_LOG_D(context->GetNodeName(), "GMM A8W4: offset is enable .");
         } else {
-            OPS_LOG_W(context->GetNodeName(), "GMM A8W4: offset's shape is invalid, If you want to enable offset, the expected shape is (%ld,1,%ld), and the current shape is (%ld,%ld,%ld).",
+            OPS_LOG_W(context->GetNodeName(), "GMM A8W4: offset's shape is invalid, If you want to enable offset, the expected shape is (%u,1,%u), and the current shape is (%ld,%ld,%ld).",
                 groupNum, n, offsetDim0, offsetDim1, offsetDim2);
         }
       }
-      const int is_in_a8w4_white_list = A8W4_PRETILING_WHITE_LIST.count(mKNList) 
+      const int is_in_a8w4_white_list = A8W4_PRETILING_WHITE_LIST.count(mKNList)
             && quantGroupNum != 0 && k / quantGroupNum == 256 && k % quantGroupNum == 0
             && withOffset == 0; // 256: 新方案只支持256 pergroup
 
