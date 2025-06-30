@@ -9,6 +9,8 @@
  */
 
 #include <iostream>
+#include <algorithm>
+#include <unordered_map>
 #include "nsa_compress_attention_infer.h"
 #include "aclnn_nsa_compress_attention_infer.h"
 #include "aclnn_kernels/contiguous.h"
@@ -35,11 +37,11 @@ aclnnStatus nsaCompressAttentionInferContiguous(const aclTensor *&query, const a
                         aclOpExecutor *executor)
 {
     query = l0op::Contiguous(query, executor);
-    CHECK_RET(query != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(query != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     key = l0op::Contiguous(key, executor);
-    CHECK_RET(key != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(key != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     value = l0op::Contiguous(value, executor);
-    CHECK_RET(value != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(value != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     if (attentionMaskOptional) {
         attentionMaskOptional = l0op::Contiguous(attentionMaskOptional, executor);
         CHECK_RET(attentionMaskOptional != nullptr, ACLNN_ERR_INNER_NULLPTR);
@@ -55,6 +57,51 @@ aclnnStatus nsaCompressAttentionInferContiguous(const aclTensor *&query, const a
     return ACLNN_SUCCESS;
 }
 
+static bool nsaCompressAttentionInferCheckDataType(
+    const aclTensor *query,
+    const aclTensor *key,
+    const aclTensor *value,
+    const aclTensor *blockTableOptional,
+    const aclTensor *output,
+    const aclTensor *topKOutput)
+{
+    auto qDtype = query->GetDataType();
+    auto kDtype = key->GetDataType();
+    auto vDtype = value->GetDataType();
+    auto blockTableDtype = blockTableOptional->GetDataType();
+    auto attnOutDtype = output->GetDataType();
+    auto topKOutDtype = topKOutput->GetDataType();
+
+    static const std::unordered_map<DataType, std::vector<DataType>> dTypeMappingQtoKv = {
+        {DataType::DT_FLOAT16, {DataType::DT_FLOAT16}},
+        {DataType::DT_BF16, {DataType::DT_BF16}},
+    };
+    if (dTypeMappingQtoKv.find(qDtype) == dTypeMappingQtoKv.end()) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Input Q data type is invalid, please check.");
+        return false;
+    } else {
+        auto validKvDtypeList = dTypeMappingQtoKv.at(qDtype);
+        if (std::find(validKvDtypeList.begin(), validKvDtypeList.end(), kDtype) == validKvDtypeList.end() ||
+            std::find(validKvDtypeList.begin(), validKvDtypeList.end(), vDtype) == validKvDtypeList.end()) {
+            OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Input K or V data type is invalid, please check.");
+            return false;
+        }
+        if (attnOutDtype != qDtype) {
+            OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Output attnOut data type is invalid, please check.");
+            return false;
+        }
+    }
+    if (blockTableDtype != DataType::DT_INT32) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "blockTable data type must be int32, please check.");
+        return false;
+    }
+    if (topKOutDtype != DataType::DT_INT32) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Output topkOut data type must be int32, please check.");
+        return false;
+    }
+    return true;
+}
+
 aclnnStatus nsaCompressAttentionInferCheckNsaParam(const aclTensor *query, const aclTensor *key, const aclTensor *value,
     const aclTensor *blockTableOptional,
     const aclIntArray *actualCmpKvSeqLenOptional,
@@ -64,15 +111,17 @@ aclnnStatus nsaCompressAttentionInferCheckNsaParam(const aclTensor *query, const
     const uint64_t *workspaceSize)
 {
     // 必须的参数指针判空
-    CHECK_RET(query != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(key != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(value != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(blockTableOptional != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(actualCmpKvSeqLenOptional != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(layoutOptional != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(output != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(topKOutput != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    CHECK_RET(workspaceSize != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    CHECK_RET(query != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(key != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(value != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(blockTableOptional != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(actualCmpKvSeqLenOptional != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(layoutOptional != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(output != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(topKOutput != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(workspaceSize != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(nsaCompressAttentionInferCheckDataType(query, key, value, blockTableOptional, output, topKOutput),
+        ACLNN_ERR_PARAM_INVALID);
     Shape qShape = query->GetViewShape();
     auto batchSize = qShape[0];
     if (batchSize > 10000U || batchSize < 1U ) {
