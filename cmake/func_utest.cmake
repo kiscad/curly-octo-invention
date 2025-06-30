@@ -276,6 +276,7 @@ function(OpsTest_AddOpProtoShared)
                 ${_OpsTestUt_OpProtoLinkLibrariesExt}
                 $<BUILD_INTERFACE:intf_pub_utest>
                 $<BUILD_INTERFACE:ops_utils_proto_headers>
+                $<$<BOOL:${BUILD_OPEN_PROJECT}>:$<BUILD_INTERFACE:alog_headers>>
                 -Wl,--no-whole-archive
                 ascendalog
     )
@@ -362,6 +363,7 @@ function(OpsTest_AddOpTilingShared)
                 $<BUILD_INTERFACE:intf_pub_utest>
                 $<BUILD_INTERFACE:_OpsTestUt_OpTiling_Wno>
                 $<BUILD_INTERFACE:ops_utils_tiling_headers>
+                $<$<BOOL:${BUILD_OPEN_PROJECT}>:$<BUILD_INTERFACE:alog_headers>>
                 graph
                 graph_base
                 exe_graph
@@ -590,6 +592,7 @@ function(OpsTest_Level1_AddUTestCommonStatic)
                     tiling_api
                     $<BUILD_INTERFACE:intf_pub_utest>
                     $<BUILD_INTERFACE:_OpsTestUt_UTestCaseStatic_Wno>
+                    $<$<BOOL:${BUILD_OPEN_PROJECT}>:$<BUILD_INTERFACE:alog_headers>>
                     tikicpulib::${OPS_ADV_UTEST_OPS_TEST_ASCEND_PRODUCT_TYPE}
                     ${UTest_NamePrefix}_${TMP_TILING_DATA_DEF_BRIEF}_OpTilingDataDef
                     ${UTest_NamePrefix}_Utils
@@ -655,6 +658,7 @@ function(OpsTest_Level1_AddUTestCaseStatic)
                     -Wl,--no-whole-archive
                     $<BUILD_INTERFACE:intf_pub_utest>
                     $<BUILD_INTERFACE:_OpsTestUt_UTestCaseStatic_Wno>
+                    $<$<BOOL:${BUILD_OPEN_PROJECT}>:$<BUILD_INTERFACE:alog_headers>>
                     tikicpulib::${OPS_ADV_UTEST_OPS_TEST_ASCEND_PRODUCT_TYPE}
                     ${UTest_NamePrefix}_${TMP_TILING_DATA_DEF_BRIEF}_OpTilingDataDef
                     ${UTest_NamePrefix}_Utils
@@ -722,6 +726,7 @@ function(OpsTest_Level1_AddUTestAclnnCaseStatic)
                     -Wl,--no-whole-archive
                     $<BUILD_INTERFACE:intf_pub_utest>
                     $<BUILD_INTERFACE:_OpsTestUt_UTestCaseStatic_Wno>
+                    $<$<BOOL:${BUILD_OPEN_PROJECT}>:$<BUILD_INTERFACE:alog_headers>>
                     tikicpulib::${OPS_ADV_UTEST_OPS_TEST_ASCEND_PRODUCT_TYPE}
                     ${UTest_NamePrefix}_${TMP_TILING_DATA_DEF_BRIEF}_OpTilingDataDef
                     ${UTest_NamePrefix}_Utils
@@ -1072,6 +1077,7 @@ function(OpsTest_AddLaunch)
                         $<BUILD_INTERFACE:intf_pub_utest>
                         GTest::gtest
                         $<BUILD_INTERFACE:_OpsTestUt_GTest_Wno>
+                        $<$<BOOL:${BUILD_OPEN_PROJECT}>:$<BUILD_INTERFACE:alog_headers>>
                         ${_OpsTestUt_UTestAclnnCaseLibrary}
                         ${UTest_NamePrefix}_Stubs
                         ${UTest_NamePrefix}_Utils

@@ -20,7 +20,12 @@
 #include "detect_flash_attention_tiling_type.h"
 #include "detect_flash_attention_score_tiling.h"
 #include "detect_flash_attention_score_tiling_common.h"
-
+#ifdef ALOG_NOT_FOUND
+//  找不到alog
+#define AlogCheckDebugLevel(moduleid, level) (1)
+#else
+#include <alog_pub.h>
+#endif
 namespace optiling {
 
 namespace detect {
@@ -2037,7 +2042,7 @@ bool FlashAttentionScoreTilingBase::SetSparseStartIdx(const std::vector<int64_t>
         sparseStartIdx[idx] = lastValidPartitionResult[idx];
     }
 
-    if (CheckLogLevel(OP, DLOG_DEBUG) == 1) {
+    if (AlogCheckDebugLevel(OP, DLOG_DEBUG) == 1) {
         PrintSparseMaxMinLoadPerCore(sparseValidArray, sparseStartIdx, validAivNum,
                                      CeilDivision(loadTotal, validAivNum));
     }

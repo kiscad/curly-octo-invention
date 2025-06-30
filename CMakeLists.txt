@@ -1,4 +1,4 @@
-# Copyright (c) 2024 Huawei Technologies Co., Ltd.
+# Copyright (c) 2024-2025 Huawei Technologies Co., Ltd.
 # This file is a part of the CANN Open Software.
 # Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -22,6 +22,16 @@ include(cmake/func.cmake)
 include(cmake/intf.cmake)
 
 if (BUILD_OPEN_PROJECT)
+    set(CMAKE_MODULE_PATH 
+        ${CMAKE_MODULE_PATH} 
+        ${CMAKE_CURRENT_LIST_DIR}/cmake/modules
+    )
+
+    set(CMAKE_PREFIX_PATH 
+        ${CMAKE_PREFIX_PATH} 
+        ${ASCEND_CANN_PACKAGE_PATH}
+    )
+
     set(_op_host_aclnn_link
             $<BUILD_INTERFACE:intf_pub>
             exe_graph
@@ -29,6 +39,12 @@ if (BUILD_OPEN_PROJECT)
             c_sec
     )
 
+    find_package(alog MODULE)
+
+    if(NOT ${alog_FOUND})
+        add_definitions(-DALOG_NOT_FOUND)
+    endif()
+    
     add_library(op_host_aclnn SHARED EXCLUDE_FROM_ALL)
     target_link_libraries(op_host_aclnn PRIVATE
             ${_op_host_aclnn_link}
@@ -112,6 +128,7 @@ if (BUILD_OPEN_PROJECT)
     target_link_libraries(opsproto PRIVATE
             $<BUILD_INTERFACE:intf_pub>
             $<BUILD_INTERFACE:ops_utils_proto_headers>
+            $<$<BOOL:${alog_FOUND}>:$<BUILD_INTERFACE:alog_headers>>
             -Wl,--whole-archive
             rt2_registry
             -Wl,--no-whole-archive
@@ -149,6 +166,7 @@ if (BUILD_OPEN_PROJECT)
     target_link_libraries(optiling PRIVATE
             $<BUILD_INTERFACE:intf_pub>
             $<BUILD_INTERFACE:ops_utils_tiling_headers>
+            $<$<BOOL:${alog_FOUND}>:$<BUILD_INTERFACE:alog_headers>>
             -Wl,--whole-archive
             rt2_registry
             -Wl,--no-whole-archive

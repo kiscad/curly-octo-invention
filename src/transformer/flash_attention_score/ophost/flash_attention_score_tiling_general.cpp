@@ -14,6 +14,7 @@
  */
 
 #include <numeric>
+#include <alog_pub.h>
 #include "tiling/data_copy_transpose_tiling.h"
 #include "tiling/tiling_base.h"
 #include "tiling/tiling_templates_registry.h"
@@ -2238,7 +2239,7 @@ bool FlashAttentionScoreTilingBase::SetSparseStartIdx(const std::vector<int64_t>
         sparseStartIdx[idx] = lastValidPartitionResult[idx];
     }
 
-    if (CheckLogLevel(OP, DLOG_DEBUG) == 1) {
+    if (AlogCheckDebugLevel(OP, DLOG_DEBUG) == 1) {
         PrintSparseMaxMinLoadPerCore(sparseValidArray, sparseStartIdx, validCoreNum,
                                      CeilDivision(loadTotal, validCoreNum));
     }

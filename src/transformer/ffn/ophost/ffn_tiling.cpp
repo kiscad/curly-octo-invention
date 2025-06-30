@@ -12,7 +12,7 @@
  * \file ffn_tiling.cpp
  * \brief
  */
-
+#include <alog_pub.h>
 #include "ffn_tiling.h"
 
 #include <algorithm>
@@ -716,7 +716,7 @@ void FFNTiling::PrintMatMulTiling(const char *opName, TCubeTiling &matmulTiling,
 
 void FFNTiling::PrintFFNTiling(const gert::TilingContext *context, bool debugLevel)
 {
-    if (debugLevel && CheckLogLevel(OP, DLOG_DEBUG) != 1) {
+    if (debugLevel && AlogCheckDebugLevel(OP, DLOG_DEBUG) != 1) {
         return;
     }
     int32_t logLevel = debugLevel ? DLOG_DEBUG : DLOG_ERROR;

@@ -35,6 +35,7 @@ target_link_libraries(${_Target}
             tikicpulib::${OPS_ADV_UTEST_OPS_TEST_ASCEND_PRODUCT_TYPE}
         PRIVATE
             $<BUILD_INTERFACE:intf_pub_utest>
+            $<$<BOOL:${BUILD_OPEN_PROJECT}>:$<BUILD_INTERFACE:alog_headers>>
 )
 target_compile_options(${_Target}
         PUBLIC
