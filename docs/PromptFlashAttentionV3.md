@@ -77,7 +77,7 @@
       - Atlas 推理系列加速卡产品：仅支持nullptr
       - 昇腾910_95 AI处理器：数据类型支持INT64
 
-  - actualSeqLengthsKv（aclIntArray\*，计算输入）：Host侧的aclIntArray，用于表示不同Batch中query的有效序列长度。如果不指定序列长度，可以传入nullptr，这表示有效序列长度与key/value的shape中的S长度相同。需要注意的是，该参数中每个batch的有效序列长度不应超过key/value中对应batch的序列长度。
+  - actualSeqLengthsKv（aclIntArray\*，计算输入）：Host侧的aclIntArray，用于表示不同Batch中key/value的有效序列长度。如果不指定序列长度，可以传入nullptr，这表示有效序列长度与key/value的shape中的S长度相同。需要注意的是，该参数中每个batch的有效序列长度不应超过key/value中对应batch的序列长度。
       - 关于seqlen的传入长度有以下规则：当传入长度为1时，所有Batch将使用相同的seqlen；当传入长度大于或等于Batch数量时，将取seqlen的前Batch个数值；其他长度的传入将不被支持。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持INT64，支持TND格式。当key/value的inputLayout为TND时，该入参必须传入，且以该入参元素的数量作为Batch值。该入参中每个元素的值表示当前Batch与之前所有Batch的Sequence Length和，因此后一个元素的值必须大于等于前一个元素的值，且不能出现负值
       - Atlas 推理系列加速卡产品：仅支持nullptr
