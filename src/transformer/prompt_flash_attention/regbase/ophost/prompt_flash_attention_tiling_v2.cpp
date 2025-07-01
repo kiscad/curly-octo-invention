@@ -129,6 +129,29 @@ enum class LayoutType : uint8_t {
     LAYOUT_TND = 4,
 };
 
+enum class PfaSparseEnum : uint8_t {
+    PFA_ALL = 0,
+    PFA_NONE = 1,
+    PFA_ANY = 2,
+    PFA_CAUSAL = 3,
+    PFA_BAND = 4,
+    PFA_PREFIX = 5,
+    PFA_BAND_COMPRESS = 6,
+    PFA_RIGHT_DOWN_CAUSAL = 7,
+    PFA_RIGHT_DOWN_CAUSAL_BAND = 8,
+    PFA_BAND_LEFT_UP_CAUSAL = 9
+};
+
+enum PfaAttenMaskCompressMode : uint8_t {
+    PFA_NO_COMPRESS_MODE = 0,
+    PFA_LEFT_UP_CAUSAL_MODE,
+    PFA_RIGHT_DOWN_CAUSAL_MODE,
+    PFA_BAND_MODE,
+    PFA_PREFIX_MODE,
+    PFA_RIGHT_DOWN_CAUSAL_BAND_MODE,
+    PFA_BAND_LEFT_UP_CAUSAL_MODE
+};
+
 bool PromptFlashAttentionTilingV2::CheckNonEmptyShapeExceptions(const ContextParamsForPFATiling& contextKeyParams,
     const gert::StorageShape* shape, const std::string &sName) const {
     OPS_ERR_IF(shape == nullptr,
@@ -1070,6 +1093,7 @@ bool PromptFlashAttentionTilingV2::CheckMaskShapeCrossSparse(ContextParamsForPFA
             return false;
         }
     }
+    attenMaskShapeType = attenMaskBatch > 1 ? 1 : 2; // 1 for multi-batch and 2 for 1 batch, same as fa
     return true;
 }
 
@@ -1608,8 +1632,33 @@ bool PromptFlashAttentionTilingV2::CheckMaskTypeAndShape(ContextParamsForPFATili
     return true;
 }
 
+void PromptFlashAttentionTilingV2::SetSparseType(uint32_t qS)
+{
+    if (sparseModeVal == SPARSE_MODE_NO_MASK) {
+        if (sparsePreTokens >= qS && sparseNextTokens == 0) {
+            sparseType = static_cast<uint8_t>(PfaSparseEnum::PFA_CAUSAL);
+        } else if (sparsePreTokens >= qS && !enablePA && sparseNextTokens >= S2) {
+            sparseType = static_cast<uint8_t>(PfaSparseEnum::PFA_ALL);
+        } else {
+            sparseType = static_cast<uint8_t>(PfaSparseEnum::PFA_BAND);
+        }
+    } else if (sparseModeVal == SPARSE_MODE_ALL_MASK) {
+        sparseType = static_cast<uint8_t>(PfaSparseEnum::PFA_ALL);
+    } else if (sparseModeVal == SPARSE_MODE_LEFT_UP) {
+        sparseType = static_cast<uint8_t>(PfaSparseEnum::PFA_CAUSAL);
+    } else if (sparseModeVal == SPARSE_MODE_RIGHT_DOWN) {
+        if (!enablePA && qS == S2) {
+            sparseType = static_cast<uint8_t>(PfaSparseEnum::PFA_CAUSAL);
+        } else {
+            sparseType = static_cast<uint8_t>(PfaSparseEnum::PFA_BAND);
+        }
+    } else if (sparseModeVal == SPARSE_MODE_BAND) {
+        sparseType = static_cast<uint8_t>(PfaSparseEnum::PFA_BAND);
+    }
+}
+
 bool PromptFlashAttentionTilingV2::CheckSparseMode(ContextParamsForPFATiling& contextKeyParams,
-    uint32_t s, PromptFlashAttentionTilingData& tilingData) {
+    uint32_t qS, PromptFlashAttentionTilingData& tilingData) {
     const int32_t* sparseMode = contextKeyParams.sparseMode;
     const int64_t* nextTokens = contextKeyParams.nextToken;
     const int64_t* preTokens = contextKeyParams.preToken;
@@ -1643,10 +1692,10 @@ bool PromptFlashAttentionTilingV2::CheckSparseMode(ContextParamsForPFATiling& co
         sparsePreTokens, sparseNextTokens),
 		return false);
 
-    OPS_ERR_IF(isDefaultSparseMode && (sparseNextTokens < 0) && (sparseNextTokens * (-1)) >= static_cast<int32_t>(s),
+    OPS_ERR_IF(isDefaultSparseMode && (sparseNextTokens < 0) && (sparseNextTokens * (-1)) >= static_cast<int32_t>(qS),
         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
             "nextTokens absolute value should be smaller than length of q, nextTokens = %ld, length of q = %u.",
-            sparseNextTokens, s),
+            sparseNextTokens, qS),
         return false);
 
     OPS_ERR_IF(isDefaultSparseMode && (sparsePreTokens < 0) && (sparsePreTokens * (-1) >=
@@ -1661,6 +1710,8 @@ bool PromptFlashAttentionTilingV2::CheckSparseMode(ContextParamsForPFATiling& co
             "When output type is int8, sparse mode = 4, preTokens (%ld) or nextTokens (%ld) cannot be negative.",
             sparsePreTokens, sparseNextTokens),
         return false);
+
+    SetSparseType(qS);
 
     return true;
 }
@@ -3110,12 +3161,29 @@ ge::graphStatus PromptFlashAttentionTilingV2::ComputeTilingKey(uint64_t& tilingK
 }
 #endif
 
+void PromptFlashAttentionTilingV2::SetAttenMaskCompressMode()
+{
+    static std::map<uint32_t, uint8_t> sparseToCompressModeMap = {
+        {SPARSE_MODE_NO_MASK, PfaAttenMaskCompressMode::PFA_NO_COMPRESS_MODE},
+        {SPARSE_MODE_ALL_MASK, PfaAttenMaskCompressMode::PFA_NO_COMPRESS_MODE},
+        {SPARSE_MODE_LEFT_UP, PfaAttenMaskCompressMode::PFA_LEFT_UP_CAUSAL_MODE},
+        {SPARSE_MODE_RIGHT_DOWN, PfaAttenMaskCompressMode::PFA_RIGHT_DOWN_CAUSAL_MODE},
+        {SPARSE_MODE_BAND, PfaAttenMaskCompressMode::PFA_BAND_MODE}
+    };
+    auto itr = sparseToCompressModeMap.find(sparseModeVal);
+    if (itr == sparseToCompressModeMap.end()) {
+        faTilingAdapter.inputParamsRegbase.set_attenMaskCompressMode(0);
+    } else {
+        faTilingAdapter.inputParamsRegbase.set_attenMaskCompressMode(itr->second);
+    }
+}
+
 void PromptFlashAttentionTilingV2::PFATilingDataconvert(PromptFlashAttentionTilingData& tilingData) {
 
     auto &inputParams = faTilingAdapter.inputParamsRegbase;
     inputParams.set_bSize(tilingData.promptAttentionBaseParams.get_batchSize());
     inputParams.set_n2Size(tilingData.promptAttentionBaseParams.get_headNumSize());
-    inputParams.set_gSize(tilingData.promptAttentionBaseParams.get_headNumRatio());
+    inputParams.set_gSize(tilingData.promptAttentionBaseParams.get_gOfMla());
     inputParams.set_s1Size(tilingData.promptAttentionBaseParams.get_seqSize());
     inputParams.set_s2Size(tilingData.promptAttentionBaseParams.get_seqInnerSize());
     inputParams.set_alignedS2(0); // 默认值
@@ -3130,11 +3198,11 @@ void PromptFlashAttentionTilingV2::PFATilingDataconvert(PromptFlashAttentionTili
     inputParams.set_pseBSize(tilingData.promptAttentionSingleCoreParams.get_pseShiftBatch());
     inputParams.set_bandIndex(0); // 训练代码中在TND场景生效，用于计算s2方向循环的起始位置
     inputParams.set_pseShapeType(0); // 对应训练 PSE_B_N2_G_S1_S2
-    inputParams.set_attenMaskShapeType(1); // 临时默认值
+    inputParams.set_attenMaskShapeType(attenMaskShapeType);
     inputParams.set_attenMaskDataType(1); // 默认值
-    inputParams.set_attenMaskCompressMode(0); // 临时默认值
+    SetAttenMaskCompressMode();
     inputParams.set_implMode(static_cast<uint8_t>(HIGH_PRECISION));
-    inputParams.set_sparseType(0); // 训练的sparse模式与PFA有差异，临时默认值
+    inputParams.set_sparseType(sparseType); 
     inputParams.set_needDropMaskOp(0); // 默认值
     inputParams.set_dropMaskOuter(0); // 默认值
     inputParams.set_pseEncodeType(0); // 默认值
@@ -3174,7 +3242,8 @@ void PromptFlashAttentionTilingV2::PFATilingDataconvert(PromptFlashAttentionTili
     inputParams.set_isQHasLeftPadding(static_cast<uint8_t>(tilingData.promptAttentionBaseParams.get_isQHasLeftPadding()));
     inputParams.set_isKVHasLeftPadding(static_cast<uint8_t>(tilingData.promptAttentionBaseParams.get_isKVHasLeftPadding()));
     inputParams.set_ropeHeadSize(tilingData.promptAttentionBaseParams.get_ropeHeadSize());
-    inputParams.set_gOfMla(tilingData.promptAttentionBaseParams.get_gOfMla());
+    inputParams.set_isRowInvalid(tilingData.promptAttentionBaseParams.get_isRowInvalid());
+    inputParams.set_headNumRatio(tilingData.promptAttentionBaseParams.get_headNumRatio());
 
     auto &initOutputParams = faTilingAdapter.initOutputParams;
     initOutputParams.set_singleCoreSize(tilingData.promptAttentionInitOutputParams.get_singleCoreSize());
@@ -3273,7 +3342,7 @@ ge::graphStatus PromptFlashAttentionTilingV2::RunBigKernelTilingWithParams(Conte
         return ge::GRAPH_FAILED;
     }
 
-        PFATilingDataconvert(tilingData);
+    PFATilingDataconvert(tilingData);
 #endif
     return ge::GRAPH_SUCCESS;
 }

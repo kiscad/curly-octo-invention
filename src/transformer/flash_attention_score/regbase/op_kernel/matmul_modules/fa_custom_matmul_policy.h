@@ -117,9 +117,7 @@ template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, ty
 class FACustomMatmul2PolicyPa : public MatmulPolicy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE> {
 public:
     using UserDefDataType = FaPaFlagData;
-    using CubeInBufferA = FACubeInBufferGeneral<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T> , MM_CFG>;
     using CubeInBufferB = FACubeInBufferGeneral<IMPL, MatmulInputBType<B_TYPE, typename B_TYPE::T> , MM_CFG>;
-    using CopyCubeInA = FaCopyCubeInLeftPa<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
     using CopyCubeInB = FaCopyCube2InRightPa<IMPL, MatmulInputBType<B_TYPE, typename B_TYPE::T>, MM_CFG>;
 };
 }

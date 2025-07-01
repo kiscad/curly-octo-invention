@@ -116,12 +116,13 @@ public:
     uint8_t isKVHasLeftPadding;
     uint32_t ropeHeadSize;
     uint32_t prefixSeqInnerSize;
-    uint32_t gOfMla;
+    uint32_t headNumRatio;
     int32_t blockSize;
     int32_t blockTableDim2;
     int32_t paBlockNumSum;
     uint32_t paLayoutType;
     int32_t attenMaskS1Size;
+    uint32_t isRowInvalid;
 
     int64_t get_bSize() const {return bSize;}
 
@@ -343,9 +344,9 @@ public:
 
     void set_prefixSeqInnerSize(uint32_t prefixSeqInnerSize) {this->prefixSeqInnerSize = prefixSeqInnerSize;}
 
-    uint32_t get_gOfMla() const {return gOfMla;}
+    uint32_t get_headNumRatio() const {return headNumRatio;}
 
-    void set_gOfMla(uint32_t gOfMla) {this->gOfMla = gOfMla;}
+    void set_headNumRatio(uint32_t headNumRatio) {this->headNumRatio = headNumRatio;}
 
     int32_t get_blockSize() const {return blockSize;}
 
@@ -366,6 +367,10 @@ public:
     uint32_t get_attenMaskS1Size() const {return attenMaskS1Size;}
 
     void set_attenMaskS1Size(uint32_t attenMaskS1Size) {this->attenMaskS1Size = attenMaskS1Size;}
+
+    uint32_t get_isRowInvalid() const {return isRowInvalid;}
+
+    void set_isRowInvalid(uint32_t isRowInvalid) {this->isRowInvalid = isRowInvalid;}
 };
 
 class MultiCoreParamsRegbase {
@@ -375,6 +380,7 @@ public:
     int64_t s1OuterSize;
     int64_t splitFactorSize;
     int64_t splitFactorTailSize;
+    uint32_t bnStartIdx[48];
     int64_t sparseStartIdx[48];
 
     int32_t get_coreNum() const {return coreNum;}
@@ -396,6 +402,8 @@ public:
     int64_t get_splitFactorTailSize() const {return splitFactorTailSize;}
 
     void set_splitFactorTailSize(int64_t splitFactorTailSize) {this->splitFactorTailSize = splitFactorTailSize;}
+
+    uint32_t *get_bnStartIdxPtr() {return bnStartIdx;}
 
     int64_t *get_sparseStartIdxPtr() {return sparseStartIdx;}
 };

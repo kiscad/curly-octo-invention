@@ -47,7 +47,7 @@ struct DropMaskInfo {
 };
 #ifndef __CCE_KT_TEST__
 template <bool hasDrop>
-__aicore__ inline uint64_t ComputeDropOffset(RunInfo &runInfo, ConstInfo &constInfo, DropMaskInfo &dropMaskInfo)
+__aicore__ inline uint64_t ComputeDropOffset(RunInfo<false> &runInfo, ConstInfo<false> &constInfo, DropMaskInfo &dropMaskInfo)
 {
     int64_t s2SizeAligned = CeilDiv(runInfo.s2SizeThisBatch, philoxRandomNumAlignSize) * philoxRandomNumAlignSize;
     // boidx * n2 * g* s1 * s2
@@ -207,7 +207,7 @@ __aicore__ inline void GenMaskByIndexVec(const LocalTensor<uint8_t> &dstLocal, c
 }
 
 __aicore__ inline void GenDropMask(TBuf<> &dropMaskBuf, TBuf<> &maskIndexBuf, uint64_t maskOffset,
-                                   RunInfo &runInfo, ConstInfo &constInfo, DropMaskInfo &dropMaskInfo)
+                                   RunInfo<false> &runInfo, ConstInfo<false> &constInfo, DropMaskInfo &dropMaskInfo)
 {
     // 一次philox算法可以生成16个uint8的随机数
     uint64_t dropMaskOffset = CeilDiv(maskOffset, philoxRandomNumAlignSize);
@@ -242,8 +242,8 @@ __aicore__ inline void GenDropMask(TBuf<> &dropMaskBuf, TBuf<> &maskIndexBuf, ui
 }
 
 template <bool hasDrop>
-__aicore__ inline void GenDropMask(TBuf<> &dropMaskBuf, TBuf<> &maskIndexBuf, RunInfo &runInfo,
-                                   ConstInfo &constInfo, DropMaskInfo &dropMaskInfo)
+__aicore__ inline void GenDropMask(TBuf<> &dropMaskBuf, TBuf<> &maskIndexBuf, RunInfo<false> &runInfo,
+                                   ConstInfo<false> &constInfo, DropMaskInfo &dropMaskInfo)
 {
     if constexpr (hasDrop == true) {
         int64_t dropMaskOffset = ComputeDropOffset<hasDrop>(runInfo, constInfo, dropMaskInfo);
@@ -300,7 +300,7 @@ __aicore__ inline void Bit2Int8CopyIn(LocalTensor<uint8_t> &dstTensor, GlobalTen
 }
 
 template <bool hasDrop>
-__aicore__ inline int64_t ComputeOuterDropOffset(RunInfo &runInfo, ConstInfo &constInfo, DropMaskInfo &dropMaskInfo)
+__aicore__ inline int64_t ComputeOuterDropOffset(RunInfo<false> &runInfo, ConstInfo<false> &constInfo, DropMaskInfo &dropMaskInfo)
 {
     if constexpr (hasDrop == true) {
         // boidx * n2 * g* s1 * s2
@@ -376,7 +376,7 @@ __aicore__ inline void DropMaskPadDel(LocalTensor<uint8_t> &dstTensor, LocalTens
 
 template <bool hasDrop>
 __aicore__ inline void CopyInDropOuter(TBuf<> &dropMaskBuf, TQue<QuePosition::VECIN, 1> &dropMaskInQue,
-    GlobalTensor<uint8_t>& srcTensor, RunInfo &runInfo, ConstInfo &constInfo, DropMaskInfo &dropMaskInfo)
+    GlobalTensor<uint8_t>& srcTensor, RunInfo<false> &runInfo, ConstInfo<false> &constInfo, DropMaskInfo &dropMaskInfo)
 {
     if constexpr (hasDrop == true) {
         int64_t dropMaskOffset = ComputeOuterDropOffset<hasDrop>(runInfo, constInfo, dropMaskInfo);
@@ -402,8 +402,8 @@ __aicore__ inline void CopyInDropOuter(TBuf<> &dropMaskBuf, TQue<QuePosition::VE
 }
 #else
 template <bool hasDrop>
-__aicore__ inline void GenDropMask(TBuf<> &dropMaskBuf, TBuf<> &maskIndexBuf, RunInfo &runInfo,
-                                   ConstInfo &constInfo, DropMaskInfo &dropMaskInfo)
+__aicore__ inline void GenDropMask(TBuf<> &dropMaskBuf, TBuf<> &maskIndexBuf, RunInfo<false> &runInfo,
+                                   ConstInfo<false> &constInfo, DropMaskInfo &dropMaskInfo)
 {
 }
 #endif

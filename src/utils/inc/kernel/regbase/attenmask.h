@@ -72,9 +72,9 @@ __aicore__ inline void BoolCopyInRegbase(LocalTensor<uint8_t> &dstTensor, Global
     }
 }
 
-template <bool hasAtten>
+template <bool hasAtten, bool isInfer = false>
 __aicore__ inline void GetAttenMaskComputeMode(int64_t deltaCausalOrNext, int64_t deltaPre,
-                                               int64_t s1Offset, RunInfo &runInfo, ConstInfo &constInfo,
+                                               int64_t s1Offset, RunInfo<isInfer> &runInfo, ConstInfo<isInfer> &constInfo,
                                                AttenMaskInfo &attenMaskInfo)
 {
     if constexpr (hasAtten == true) {
@@ -123,8 +123,8 @@ __aicore__ inline void GetAttenMaskComputeMode(int64_t deltaCausalOrNext, int64_
     }
 }
 
-template <bool hasAtten>
-__aicore__ inline int64_t ComputeOffsetForNoCompress(RunInfo &runInfo, ConstInfo &constInfo,
+template <bool hasAtten, bool isInfer = false>
+__aicore__ inline int64_t ComputeOffsetForNoCompress(RunInfo<isInfer> &runInfo, ConstInfo<isInfer> &constInfo,
                                                      AttenMaskInfo &attenMaskInfo)
 {
     if constexpr (hasAtten == true) {
@@ -239,8 +239,8 @@ __aicore__ inline void MergePrefixModeMask(LocalTensor<uint8_t> &maskPre, LocalT
 }
 #endif
 
-template <bool hasAtten>
-__aicore__ inline int64_t ComputeAttenMaskOffset(RunInfo &runInfo, ConstInfo &constInfo,
+template <bool hasAtten, bool isInfer = false>
+__aicore__ inline int64_t ComputeAttenMaskOffset(RunInfo<isInfer> &runInfo, ConstInfo<isInfer> &constInfo,
                                                  AttenMaskInfo &attenMaskInfo)
 {
     if constexpr (hasAtten == true) {
@@ -335,9 +335,9 @@ __aicore__ inline int64_t ComputeAttenMaskOffset(RunInfo &runInfo, ConstInfo &co
     }
 }
 
-template <bool hasAtten>
+template <bool hasAtten, bool isInfer = false>
 __aicore__ inline void AttenMaskCopyIn(TQue<QuePosition::VECIN, 1> &attenMaskInQue, GlobalTensor<uint8_t> &srcTensor,
-                                       RunInfo &runInfo, ConstInfo &constInfo, AttenMaskInfo &attenMaskInfo,
+                                       RunInfo<isInfer> &runInfo, ConstInfo<isInfer> &constInfo, AttenMaskInfo &attenMaskInfo,
                                        bool isPre = false)
 {
     if constexpr (hasAtten == true) {
@@ -350,10 +350,10 @@ __aicore__ inline void AttenMaskCopyIn(TQue<QuePosition::VECIN, 1> &attenMaskInQ
     }
 }
 
-template <bool hasAtten>
+template <bool hasAtten, bool isInfer = false>
 __aicore__ inline void AttenMaskCopyIn(TQue<QuePosition::VECIN, 1> &attenMaskInQue,
                                        TQue<QuePosition::VECIN, 1> &attenMaskInQuePre, GlobalTensor<uint8_t> &srcTensor,
-                                       RunInfo &runInfo, ConstInfo &constInfo, AttenMaskInfo &attenMaskInfo)
+                                       RunInfo<isInfer> &runInfo, ConstInfo<isInfer> &constInfo, AttenMaskInfo &attenMaskInfo)
 {
     if constexpr (hasAtten == true) {
         LocalTensor<uint8_t> attenMaskUb = attenMaskInQue.template AllocTensor<uint8_t>();

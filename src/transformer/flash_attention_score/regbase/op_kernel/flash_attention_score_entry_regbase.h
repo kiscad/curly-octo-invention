@@ -67,7 +67,8 @@
         tPipe.InitBuffer(vec1ScmPong, 1, vec1ResultSize);                                                      \
         REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.bmm1, (TCubeTiling *)nullptr, op.bmm2, (TCubeTiling *)nullptr);             \
         op.Init(query, key, value, pse, dropMask, paddingMask, attenMask, prefix, actualSeqLengths,            \
-                actualSeqLengthsKv, deqScaleQ, deqScaleK, deqScaleV, softmaxMax, softmaxSum, softmaxOut, attentionOut, user, vec1ScmPing,       \
+                actualSeqLengthsKv, nullptr, nullptr, nullptr, deqScaleQ, deqScaleK, deqScaleV, softmaxMax,    \
+                softmaxSum, softmaxOut, nullptr, attentionOut, user, vec1ScmPing,                              \
                 vec1ScmPong, tilingData, &tPipe);                                                              \
         op.Process();                                                                                          \
     } while (0)

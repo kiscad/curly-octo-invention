@@ -157,7 +157,7 @@ struct DeterConstInfo {
 };
 
 struct FagConstInfo {
-    ConstInfo commonConstInfo{0};
+    ConstInfo<false> commonConstInfo{0};
     DeterConstInfo deterConstInfo{0};
     int64_t bSize;
     int64_t n2Size;
@@ -199,7 +199,7 @@ struct QuantScaleInfo {
 };
 
 struct FagRunInfo {
-    RunInfo commonRunInfo{0};
+    RunInfo<false> commonRunInfo{0};
 	QuantScaleInfo quantScaleInfo;
     int64_t s2oIdx;
     int64_t s2CvBegin;

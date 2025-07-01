@@ -450,12 +450,13 @@ BEGIN_TILING_DATA_DEF(InputParamsRegbase)
     TILING_DATA_FIELD_DEF(uint8_t, isKVHasLeftPadding);
     TILING_DATA_FIELD_DEF(uint32_t, ropeHeadSize);
     TILING_DATA_FIELD_DEF(uint32_t, prefixSeqInnerSize);
-    TILING_DATA_FIELD_DEF(uint32_t, gOfMla);
+    TILING_DATA_FIELD_DEF(uint32_t, headNumRatio);
     TILING_DATA_FIELD_DEF(int32_t, blockSize);
     TILING_DATA_FIELD_DEF(int32_t, blockTableDim2);
     TILING_DATA_FIELD_DEF(int32_t, paBlockNumSum);
     TILING_DATA_FIELD_DEF(uint32_t, paLayoutType);
     TILING_DATA_FIELD_DEF(uint32_t, attenMaskS1Size);
+    TILING_DATA_FIELD_DEF(uint32_t, isRowInvalid);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(InputParamsRegbaseOp, InputParamsRegbase)
 
@@ -465,6 +466,7 @@ BEGIN_TILING_DATA_DEF(MultiCoreParamsRegbase)
     TILING_DATA_FIELD_DEF(int64_t, s1OuterSize);
     TILING_DATA_FIELD_DEF(int64_t, splitFactorSize);
     TILING_DATA_FIELD_DEF(int64_t, splitFactorTailSize);
+    TILING_DATA_FIELD_DEF_ARR(uint32_t, 48, bnStartIdx);
     TILING_DATA_FIELD_DEF_ARR(int64_t, 48, sparseStartIdx);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(MultiCoreParamsRegbaseOp, MultiCoreParamsRegbase)

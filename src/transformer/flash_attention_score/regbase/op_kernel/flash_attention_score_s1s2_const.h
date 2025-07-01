@@ -27,12 +27,18 @@
 #include "regbase/attenmask.h"
 #include "regbase/dropmask.h"
 #include "regbase/pse.h"
+#include "infer_flash_attention_comm.h"
+#include "infer_flash_attention_kvcache.h"
+#include "infer_flash_attention_sparse.h"
+#include "kernel_operator_list_tensor_intf.h"
 
 using matmul::MatmulType;
 using namespace AscendC;
 using namespace optiling;
 using namespace AscendC::Impl::Detail;
 using namespace regbaseutil;
+
+static constexpr uint32_t FA_BYTE_BLOCK = 32;
 
 __aicore__ constexpr MatmulConfig GetMm1Cfg(
     bool isFp32, S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType,
@@ -241,18 +247,6 @@ __aicore__ constexpr TPosition GetC2Position(DTemplateType dTemplateType, bool u
     }
 }
 
-// INPUT_T - means data type for input
-// T       - means data type when calc
-#define S1S2_TEMPLATE \
-    template <typename INPUT_T, typename T, ImplModeEnum implMode, LayOutTypeEnum layout, \
-    S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType, \
-    DTemplateType dVTemplateType, PseTypeEnum pseMode, bool hasAtten, bool hasDrop, \
-    bool s2NonSplit, typename OUTPUT_T, bool isInfer, bool isPa>
-
-#define S1S2_TEMPLATE_ARGS \
-    INPUT_T, T, implMode, layout, s1TemplateType, s2TemplateType, dTemplateType, dVTemplateType, pseMode, hasAtten, hasDrop, s2NonSplit, OUTPUT_T, \
-    isInfer, isPa
-
 template <typename INPUT_T, typename T = INPUT_T, ImplModeEnum implMode = ImplModeEnum::AA_HIGH_PRECISION,
     LayOutTypeEnum layout = LayOutTypeEnum::None,
     S1TemplateType s1TemplateType = S1TemplateType::Aligned128,
@@ -268,13 +262,16 @@ public:
     __aicore__ inline void Init(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value, __gm__ uint8_t *pse,
                                 __gm__ uint8_t *dropMask, __gm__ uint8_t *paddingMask, __gm__ uint8_t *attenMask,
                                 __gm__ uint8_t *prefix, __gm__ uint8_t *actualSeqLengths,
-                                __gm__ uint8_t *actualSeqLengthsKv, __gm__ uint8_t *deqScaleQ,
-                                __gm__ uint8_t *deqScaleK, __gm__ uint8_t *deqScaleV, __gm__ uint8_t *softmaxMax,
-                                __gm__ uint8_t *softmaxSum, __gm__ uint8_t *softmaxOut, __gm__ uint8_t *attentionOut,
+                                __gm__ uint8_t *actualSeqLengthsKv, __gm__ uint8_t *blockTable, __gm__ uint8_t *queryPaddingSize, 
+                                __gm__ uint8_t *kvPaddingSize, __gm__ uint8_t *deqScaleQ, __gm__ uint8_t *deqScaleK, 
+                                __gm__ uint8_t *deqScaleV, __gm__ uint8_t *softmaxMax, __gm__ uint8_t *softmaxSum, 
+                                __gm__ uint8_t *softmaxOut, __gm__ uint8_t *softmaxLse, __gm__ uint8_t *attentionOut,
                                 __gm__ uint8_t *workspace, TSCM<QuePosition::VECIN, 1, 0x4> vec1ScmPing,
                                 TSCM<QuePosition::VECIN, 1, 0x4> vec1ScmPong,
                                 const FlashAttentionScoreSimplifiedTilingData *__restrict tiling, TPipe *tPipe);
     __aicore__ inline void Process();
+    __aicore__ inline void ProcessFa();
+    __aicore__ inline void ProcessInfer();
 
     // define matmul
     using a1Type = MatmulType<TPosition::GM, CubeFormat::ND, INPUT_T, false, LayoutMode::NONE, true>;
@@ -311,60 +308,68 @@ protected:
     __aicore__ inline void InitInput(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value,
                                      __gm__ uint8_t *pse, __gm__ uint8_t *dropMask, __gm__ uint8_t *paddingMask,
                                      __gm__ uint8_t *attenMask, __gm__ uint8_t *prefix, __gm__ uint8_t *deqScaleQ,
-                                     __gm__ uint8_t *deqScaleK, __gm__ uint8_t *deqScaleV, __gm__ uint8_t *softmaxMax,
-                                     __gm__ uint8_t *softmaxSum, __gm__ uint8_t *softmaxOut,
+                                     __gm__ uint8_t *deqScaleK, __gm__ uint8_t *deqScaleV, __gm__ uint8_t *blockTable, 
+                                     __gm__ uint8_t *queryPaddingSize, __gm__ uint8_t *kvPaddingSize, __gm__ uint8_t *softmaxMax,
+                                     __gm__ uint8_t *softmaxSum, __gm__ uint8_t *softmaxOut, __gm__ uint8_t *softmaxLse,
                                      __gm__ uint8_t *attentionOut, __gm__ uint8_t *workspace,
                                      const FlashAttentionScoreSimplifiedTilingData *__restrict tiling, TPipe *tPipe);
     __aicore__ inline void SoftmaxInitBuffer();
     __aicore__ inline void InitBuffer();
     __aicore__ inline void ComputeConstexpr();
+    __aicore__ inline void GetBNId(uint32_t bnIdx);
 
-    __aicore__ inline int64_t GetQueryOffset(RunInfo &runInfo);
-    __aicore__ inline int64_t GetKeyOffset(RunInfo &runInfo);
-    __aicore__ inline int64_t GetValueOffset(RunInfo &runInfo);
-    __aicore__ inline void Bmm1SetTensorA(RunInfo &runInfo);
-    __aicore__ inline void Bmm1SetTensorB(RunInfo &runInfo);
+    __aicore__ inline void GetQueryOffset(RunParam<isInfer> &runParam);
+    __aicore__ inline int64_t GetKeyOffset(RunInfo<isInfer> &runInfo);
+    __aicore__ inline int64_t GetValueOffset(RunInfo<isInfer> &runInfo);
+    __aicore__ inline void Bmm1SetTensorA(RunInfo<isInfer> &runInfo, RunParam<isInfer> &runParam);
+    __aicore__ inline void Bmm1SetTensorB(RunInfo<isInfer> &runInfo, RunParam<isInfer> &runParam);
     /* Bmm1右矩阵预取的参数设置 */
-    __aicore__ inline void SetTndPrefetchRightArgs(RunInfo &runInfo, FAFlagData &flag, bool isLast);
-    __aicore__ inline uint64_t ComputeNextBatchMorN(RunInfo &runInfo);
-    __aicore__ inline void SetS1Base64PrefetchRightArgs(RunInfo &runInfo, FAFlagData &flag);
-    __aicore__ inline void SetPrefetchRightArgs(RunInfo &runInfo, FAFlagData &flag, bool isLast);
+    __aicore__ inline void SetTndPrefetchRightArgs(RunInfo<isInfer> &runInfo, FAFlagData &flag, bool isLast);
+    __aicore__ inline uint64_t ComputeNextBatchMorN(RunInfo<isInfer> &runInfo);
+    __aicore__ inline void SetS1Base64PrefetchRightArgs(RunInfo<isInfer> &runInfo, FAFlagData &flag);
+    __aicore__ inline void SetPrefetchRightArgs(RunInfo<isInfer> &runInfo, FAFlagData &flag, bool isLast);
     /* 左矩阵的预取，存在一定的收益，目前暂时不开启。 1 10 4096 77的case可以提升300cycle, 1 16 7680 16的case可以提升400cycle */
-    __aicore__ inline void IterateBmm1(RunInfo &runInfo, FAFlagData &flag, bool isLast);
+    __aicore__ inline void IterateBmm1(RunInfo<isInfer> &runInfo, RunParam<isInfer> &runParam, FAFlagData &flag, bool isLast);
     __aicore__ inline void WaitBmm1Result();
-    __aicore__ inline void IterateBmm2(RunInfo &runInfo, LocalTensor<INPUT_T> &scmTensor);
+    __aicore__ inline void IterateBmm2(RunInfo<isInfer> &runInfo, LocalTensor<INPUT_T> &scmTensor);
     __aicore__ inline void WaitBmm2Result();
 
-    __aicore__ inline void SetRunInfo(RunInfo &runInfo, int64_t taskId, int64_t s2LoopCount,
+    __aicore__ inline void SetRunInfo(RunInfo<isInfer> &runInfo, RunParam<isInfer> &runParam, int64_t taskId, int64_t s2LoopCount,
                                       int64_t s2LoopLimit, int64_t multiCoreInnerIdx);
-    __aicore__ inline void ComputeAxisIdx(int64_t multiCoreInnerIdx);
-    __aicore__ inline int64_t ComputeNextOffset(RunInfo &runInfo, int64_t nextOffset);
-    __aicore__ inline void ComputeBmm1Tail(RunInfo &runInfo);
+    __aicore__ inline void ComputeAxisIdxByBnAndGs1(int64_t bnIndex, int64_t gS1Index, int64_t &multiCoreInnerIdx, RunParam<isInfer> &runParam);
+    __aicore__ inline void ComputeAxisIdx(int64_t multiCoreInnerIdx, RunParam<isInfer> &runParam);
+    __aicore__ inline int64_t ComputeNextOffset(RunInfo<isInfer> &runInfo, int64_t nextOffset);
+    __aicore__ inline void ComputeBmm1Tail(RunInfo<isInfer> &runInfo, RunParam<isInfer> &runParam);
     __aicore__ inline bool SoftmaxInvalidLineCheck(LocalTensor<T> &maxUb, uint32_t negativeIntScalar,
                                                    SoftMaxShapeInfo &softmaxShapeInfo);
-    __aicore__ inline void InvalidLineProcess(RunInfo &runInfo, LocalTensor<T> &sumUb, LocalTensor<T> &maxUb);
-    __aicore__ inline void ProcessVec1(RunInfo &runInfo, LocalTensor<INPUT_T> &scmTensor);
-    __aicore__ inline void ProcessVec1Dn(RunInfo &runInfo, LocalTensor<INPUT_T> &scmTensor);
-    __aicore__ inline void ProcessVec1Nd(RunInfo &runInfo, LocalTensor<INPUT_T> &scmTensor);
-    __aicore__ inline int64_t ComputeOffsetForSoftmax(RunInfo &runInfo, const int64_t vec2S1Idx);
+    __aicore__ inline void InvalidLineProcess(RunInfo<isInfer> &runInfo, LocalTensor<T> &sumUb, LocalTensor<T> &maxUb);
+    __aicore__ inline void ProcessVec1(RunInfo<isInfer> &runInfo, LocalTensor<INPUT_T> &scmTensor);
+    __aicore__ inline void ProcessVec1Dn(RunInfo<isInfer> &runInfo, LocalTensor<INPUT_T> &scmTensor);
+    __aicore__ inline void ProcessVec1Nd(RunInfo<isInfer> &runInfo, LocalTensor<INPUT_T> &scmTensor);
+    __aicore__ inline int64_t ComputeOffsetForSoftmax(RunInfo<isInfer> &runInfo, const int64_t vec2S1Idx);
 
-    __aicore__ inline void ProcessVec2S2Split(RunInfo &runInfo);
-    __aicore__ inline void ProcessVec2S2NonSplit(RunInfo &runInfo);
-    __aicore__ inline void ProcessVec2DSplit(RunInfo &runInfo);
-    __aicore__ inline void ProcessVec2(RunInfo &runInfo);
+    __aicore__ inline void ProcessVec2S2Split(RunInfo<isInfer> &runInfo);
+    __aicore__ inline void ProcessVec2S2NonSplit(RunInfo<isInfer> &runInfo);
+    __aicore__ inline void ProcessVec2DSplit(RunInfo<isInfer> &runInfo);
+    __aicore__ inline void ProcessVec2(RunInfo<isInfer> &runInfo);
 
     /* VEC2_RES_T 表示bmm2ResUb当前的类型，VEC2_RES_T = INPUT_T那么不需要做Cast。另外，无效行场景当前默认需要做Cast */
     template <typename VEC2_RES_T>
-    __aicore__ inline void Bmm2DataCopyOut(RunInfo &runInfo, LocalTensor<VEC2_RES_T> &vec2ResUb, int64_t vec2S1Idx,
+    __aicore__ inline void Bmm2DataCopyOut(RunInfo<isInfer> &runInfo, LocalTensor<VEC2_RES_T> &vec2ResUb, int64_t vec2S1Idx,
                                            int64_t vec2CalcSize = 0);
-    __aicore__ inline void SoftmaxDataCopyOut(RunInfo &runInfo);
+    __aicore__ inline void SoftmaxDataCopyOut(RunInfo<isInfer> &runInfo);
 
     __aicore__ inline void GetS1LoopRange(int64_t &multiCoreInnerOffset, int64_t &multiCoreInnerLimit);
-    __aicore__ inline void GetS2LoopRange();
-    __aicore__ inline void CalS1OuterSize(const int64_t &multiCoreInnerOffset);
+    __aicore__ inline void GetS2LoopRange(RunParam<isInfer> &runParam);
+    __aicore__ inline void CalS1OuterSize(const int64_t &multiCoreInnerOffset, RunParam<isInfer> &runParam);
     __aicore__ inline void GetSeqQlenKvlenByBoidx(int64_t boIdx, int64_t &actualSeqQlen, int64_t &actualSeqKvLen);
 
     TPipe *pipe;
+
+    __gm__ uint8_t* currentKey;    // pageattention需要
+    __gm__ uint8_t* currentValue;  // pageattention需要
+    __gm__ uint8_t* blocktablePtr; // pageattention需要
+
     const FlashAttentionScoreSimplifiedTilingData *__restrict tilingData;
     /* =====================GM变量==================== */
     GlobalTensor<INPUT_T> queryGm;
@@ -383,6 +388,10 @@ protected:
     GlobalTensor<float> deScaleKGm;
     GlobalTensor<float> deScaleVGm;
     GM_ADDR prefixNAddr;
+
+    GlobalTensor<int64_t> queryPaddingSizeGm;
+    GlobalTensor<int64_t> kvPaddingSizeGm;
+    GlobalTensor<float> softmaxLseGm;
     /* =====================UB变量==================== */
     TBuf<> dropMaskBuf;
     TBuf<> dropMaskIndexBuf;
@@ -400,6 +409,7 @@ protected:
     TBuf<> softmaxSumBuf[3];
     TBuf<> softmaxExpBuf[3];
     TBuf<> vselrIndexesBuf[4];
+    TQue<QuePosition::VECOUT, 1> softmaxLseQueue;
 
     /* 用来做Broadcast[S1,1]->[S2,8]的临时UB区域 */
     TQue<QuePosition::VECOUT, 1> maxBrdcst;
@@ -427,16 +437,8 @@ protected:
     static constexpr uint32_t vec1ResOffsetDn = s2BaseSize * 32 + 64;
     static constexpr uint32_t vec1Srcstride = s1BaseSize / 2 + 1;
 
-    /* =======在runInfo确定前临时存放一下当前循环的index======== */
-    int64_t boIdx;
-    int64_t n2oIdx;
-    int64_t goIdx;
-    int64_t s1oIdx;
-    int64_t s2StartIdx;
-    int64_t s2EndIdx;
-
     /* ===========常量信息，只和输入shape相关的信息============= */
-    ConstInfo constInfo;
+    ConstInfo<isInfer> constInfo;
     PseInfo pseInfo;
     AttenMaskInfo attenMaskInfo;
     DropMaskInfo dropMaskInfo;
@@ -479,28 +481,50 @@ protected:
     uint64_t b1SSOffset;
     uint64_t b1SSOffsetAlign16;
     int64_t dBasicBlock;
-    // dropmask outer
-    bool dropMaskUnAligned = false;
 };
 
 S1S2_TEMPLATE
 __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Init(
     __gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value, __gm__ uint8_t *pse, __gm__ uint8_t *dropMask,
     __gm__ uint8_t *paddingMask, __gm__ uint8_t *attenMask, __gm__ uint8_t *prefix, __gm__ uint8_t *actualSeqLengths,
-    __gm__ uint8_t *actualSeqLengthsKv, __gm__ uint8_t *deqScaleQ, __gm__ uint8_t *deqScaleK, __gm__ uint8_t *deqScaleV,
+    __gm__ uint8_t *actualSeqLengthsKv, __gm__ uint8_t *blockTable, __gm__ uint8_t *queryPaddingSize, 
+    __gm__ uint8_t *kvPaddingSize, __gm__ uint8_t *deqScaleQ, __gm__ uint8_t *deqScaleK, __gm__ uint8_t *deqScaleV,
     __gm__ uint8_t *softmaxMax, __gm__ uint8_t *softmaxSum,
-    __gm__ uint8_t *softmaxOut, __gm__ uint8_t *attentionOut, __gm__ uint8_t *workspace,
+    __gm__ uint8_t *softmaxOut, __gm__ uint8_t *softmaxLse, __gm__ uint8_t *attentionOut, __gm__ uint8_t *workspace,
     TSCM<QuePosition::VECIN, 1, 0x4> vec1ScmPing, TSCM<QuePosition::VECIN, 1, 0x4> vec1ScmPong,
     const FlashAttentionScoreSimplifiedTilingData *__restrict tiling, TPipe *tPipe)
 {
     scm[0] = vec1ScmPing;
     scm[1] = vec1ScmPong;
     this->InitInput(query, key, value, pse, dropMask, paddingMask, attenMask, prefix, deqScaleQ, deqScaleK, deqScaleV, 
-                    softmaxMax, softmaxSum, softmaxOut, attentionOut, workspace, tiling, tPipe); // gm设置
+                    blockTable, queryPaddingSize, kvPaddingSize, softmaxMax, softmaxSum, softmaxOut, softmaxLse, attentionOut, 
+                    workspace, tiling, tPipe); // gm设置
 
     this->ComputeConstexpr();
 
-    if constexpr (layout == LayOutTypeEnum::LAYOUT_TND) {
+    if constexpr (isInfer) {
+        if (constInfo.isQHasLeftPadding) {
+            queryPaddingSizeGm.SetGlobalBuffer((__gm__ int64_t*)queryPaddingSize);
+            constInfo.queryRightPaddingSize = (queryPaddingSizeGm.GetValue(0) > 0) ? queryPaddingSizeGm.GetValue(0) : 0;
+        }
+        if (constInfo.isKVHasLeftPadding) {
+            kvPaddingSizeGm.SetGlobalBuffer((__gm__ int64_t*)kvPaddingSize);
+            constInfo.kvRightPaddingSize = (kvPaddingSizeGm.GetValue(0) > 0) ? kvPaddingSizeGm.GetValue(0) : 0;
+        }
+        if (constInfo.isSoftmaxLseEnable) {
+            softmaxLseGm.SetGlobalBuffer((__gm__ float*)softmaxLse);
+        }
+        if (!constInfo.isActualLenDimsNull) {
+            qListGm.SetGlobalBuffer((__gm__ int64_t*)actualSeqLengths,
+                                            tilingData->inputParamsRegbase.bSize);
+            actualSeqQlenAddr = actualSeqLengths;
+        }
+        if (!constInfo.isActualLenDimsKVNull) {
+            kvListGm.SetGlobalBuffer((__gm__ int64_t*)actualSeqLengthsKv,
+                                                tilingData->inputParamsRegbase.bSize);
+            actualSeqKvlenAddr = actualSeqLengthsKv;
+        }
+    } else if constexpr (layout == LayOutTypeEnum::LAYOUT_TND) {
         qListGm.SetGlobalBuffer((__gm__ int64_t *)actualSeqLengths);
         kvListGm.SetGlobalBuffer((__gm__ int64_t *)actualSeqLengthsKv);
         // 初始化unpack
@@ -539,8 +563,9 @@ S1S2_TEMPLATE
 __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::InitInput(
     __gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value, __gm__ uint8_t *pse, __gm__ uint8_t *dropMask,
     __gm__ uint8_t *paddingMask, __gm__ uint8_t *attenMask, __gm__ uint8_t *prefix, __gm__ uint8_t *deqScaleQ,
-    __gm__ uint8_t *deqScaleK, __gm__ uint8_t *deqScaleV, __gm__ uint8_t *softmaxMax,
-    __gm__ uint8_t *softmaxSum, __gm__ uint8_t *softmaxOut, __gm__ uint8_t *attentionOut, __gm__ uint8_t *workspace,
+    __gm__ uint8_t *deqScaleK, __gm__ uint8_t *deqScaleV, __gm__ uint8_t *blockTable, __gm__ uint8_t *queryPaddingSize, 
+    __gm__ uint8_t *kvPaddingSize, __gm__ uint8_t *softmaxMax, __gm__ uint8_t *softmaxSum, __gm__ uint8_t *softmaxOut, 
+    __gm__ uint8_t *softmaxLse, __gm__ uint8_t *attentionOut, __gm__ uint8_t *workspace,
     const FlashAttentionScoreSimplifiedTilingData *__restrict tiling, TPipe *tPipe)
 {
     this->blockIdx = GetBlockIdx();
@@ -550,16 +575,39 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::InitInp
     this->prefixNAddr = prefix;
     // init global buffer
     this->queryGm.SetGlobalBuffer((__gm__ INPUT_T *)query);
-    this->keyGm.SetGlobalBuffer((__gm__ INPUT_T *)key);
-    this->valueGm.SetGlobalBuffer((__gm__ INPUT_T *)value);
+    if constexpr (isInfer) {
+        if (this->tilingData->inputParamsRegbase.fromFused) {
+            ListTensorDesc keyListTensorDescInit((__gm__ void*)key);
+            ListTensorDesc valueListTensorDescInit((__gm__ void*)value);
+            currentKey = (__gm__ uint8_t*)keyListTensorDescInit.GetDataPtr<__gm__ uint8_t>(0);
+            currentValue = (__gm__ uint8_t*)valueListTensorDescInit.GetDataPtr<__gm__ uint8_t>(0);
+            if (this->tilingData->inputParamsRegbase.isKvContinuous == 1) {
+                this->keyGm.SetGlobalBuffer((__gm__ INPUT_T *)currentKey);
+                this->valueGm.SetGlobalBuffer((__gm__ INPUT_T *)currentValue);
+            } else {
+                this->keyGm.SetGlobalBuffer((__gm__ INPUT_T *)key);
+                this->valueGm.SetGlobalBuffer((__gm__ INPUT_T *)value);
+            }
+        } else {
+            this->keyGm.SetGlobalBuffer((__gm__ INPUT_T *)key);
+            this->valueGm.SetGlobalBuffer((__gm__ INPUT_T *)value);
+        }
+    } else {
+        this->keyGm.SetGlobalBuffer((__gm__ INPUT_T *)key);
+        this->valueGm.SetGlobalBuffer((__gm__ INPUT_T *)value);
+    }
+        
+    if constexpr (isPa) {
+        blocktablePtr = blockTable;
+    }
     this->pseGm.SetGlobalBuffer((__gm__ OUTPUT_T *)pse);
     this->deScaleQGm.SetGlobalBuffer((__gm__ float *)deqScaleQ);
     this->deScaleKGm.SetGlobalBuffer((__gm__ float *)deqScaleK);
     this->deScaleVGm.SetGlobalBuffer((__gm__ float *)deqScaleV);
     this->pseSlope = pse;
 
-    this->dropMaskUnAligned = this->tilingData->inputParamsRegbase.needDropMaskOp == 1;
-    if (this->dropMaskUnAligned) {
+    this->dropMaskInfo.boolMode = this->tilingData->inputParamsRegbase.needDropMaskOp == 1;
+    if (this->dropMaskInfo.boolMode) {
         this->dropMaskGm.SetGlobalBuffer(workspace);
         workspace += this->tilingData->dropmaskParamsRegbase.shapeTotalSize;
     } else {
@@ -567,8 +615,10 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::InitInp
     }
 
     this->attenMaskGmInt.SetGlobalBuffer((__gm__ uint8_t *)attenMask);
-    this->softmaxMaxGm.SetGlobalBuffer((__gm__ float *)softmaxMax);
-    this->softmaxSumGm.SetGlobalBuffer((__gm__ float *)softmaxSum);
+    if constexpr (!isInfer) {
+        this->softmaxMaxGm.SetGlobalBuffer((__gm__ float *)softmaxMax);
+        this->softmaxSumGm.SetGlobalBuffer((__gm__ float *)softmaxSum);
+    }
     this->attentionOutGm.SetGlobalBuffer((__gm__ OUTPUT_T *)attentionOut);
 
     this->dBasicBlock = Align64Func((uint16_t)this->tilingData->inputParamsRegbase.dSizeV);
@@ -616,6 +666,12 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Softmax
     this->pipe->InitBuffer(this->softmaxExpBuf[0], 256); // [64, 1]
     this->pipe->InitBuffer(this->softmaxExpBuf[1], 256); // [64, 1]
     this->pipe->InitBuffer(this->softmaxExpBuf[2], 256); // [64, 1]
+
+    if constexpr (isInfer) {
+        if (constInfo.isSoftmaxLseEnable) {
+            pipe->InitBuffer(softmaxLseQueue, 1, (s1BaseSize >> 1U) * sizeof(float) * 8); // 8: 适配TND，每行的结果存为8个重复lse元素（32B对齐）
+        }
+    }
 }
 
 S1S2_TEMPLATE
@@ -774,6 +830,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Compute
     constInfo.s2BaseN2D = s2BaseSize * constInfo.n2D;
     constInfo.s2BaseN2Dv = s2BaseSize * constInfo.n2Dv;
     constInfo.layoutType = inputParamsRegbase.layoutType;
+    constInfo.scaleValue = static_cast<float>(inputParamsRegbase.scaleValue);
 
     if constexpr (layout == LayOutTypeEnum::LAYOUT_TND) {
         // (BS)ND
@@ -856,7 +913,6 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Compute
         this->dropMaskInfo.keepProb = inputParamsRegbase.keepProb;
         this->dropMaskInfo.keepProbUint8 = static_cast<uint8_t>(inputParamsRegbase.keepProbUint8);
         this->dropMaskInfo.dropMaskOuter = inputParamsRegbase.dropMaskOuter;
-        this->dropMaskInfo.boolMode = this->dropMaskUnAligned;
     }
 
     if constexpr (!useDn) {
@@ -865,6 +921,50 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Compute
         this->bmm1.SetOrgShape(constInfo.s2Size, constInfo.s1Size, constInfo.mm1Kb, constInfo.mm1Ka, s1BaseSize);
     }
     this->bmm2.SetOrgShape(constInfo.s1Size, constInfo.mm2Kb, s2BaseSize, constInfo.mm2Kb, dTemplateAlign64);
+
+    if constexpr (isInfer) {
+        constInfo.aicIdx = this->blockIdx >> 1U;
+        constInfo.preTokens = inputParamsRegbase.preTokens;
+        constInfo.nextTokens = inputParamsRegbase.nextTokens;
+        constInfo.isRowInvalid = inputParamsRegbase.isRowInvalid;
+        constInfo.headNumRatio = inputParamsRegbase.headNumRatio;
+        constInfo.ropeDSize = inputParamsRegbase.ropeHeadSize;
+        constInfo.isGqa = inputParamsRegbase.isGqa;
+        constInfo.n1RopeD = constInfo.gSize * constInfo.n2Size * constInfo.ropeDSize;
+        constInfo.n2RopeD = constInfo.n2Size * constInfo.ropeDSize;
+        constInfo.isKvContinuous = inputParamsRegbase.isKvContinuous;
+        constInfo.actualSeqLenSize = inputParamsRegbase.actualSeqLengthsSize;
+        constInfo.actualSeqLenKVSize = inputParamsRegbase.actualSeqLengthsKVSize;
+        constInfo.isActualLenDimsNull = (inputParamsRegbase.isActualSeqLengthsNull == 1) ? true : false;
+        constInfo.isActualLenDimsKVNull = (inputParamsRegbase.isActualSeqLengthsKVNull == 1) ? true : false;
+        constInfo.attentionMaskType = inputParamsRegbase.attenMaskCompressMode;
+        constInfo.isMaskMultiBatch = ((inputParamsRegbase.attenMaskShapeType != attenMaskBN2GS1S2) && \
+            (inputParamsRegbase.attenMaskShapeType != attenMaskBN2GS1S2));
+        constInfo.maskQsSize = inputParamsRegbase.attenMaskS1Size;
+        constInfo.maskKVsSize = inputParamsRegbase.attenMaskS2Size;
+        constInfo.isQHasLeftPadding = (inputParamsRegbase.isQHasLeftPadding == 1) ? true : false;
+        constInfo.isKVHasLeftPadding = (inputParamsRegbase.isKVHasLeftPadding == 1) ? true : false;
+        // pageAttention
+        constInfo.blockTableDim2 = inputParamsRegbase.blockTableDim2;
+        constInfo.blockSize = inputParamsRegbase.blockSize;
+        constInfo.paLayoutType = inputParamsRegbase.paLayoutType;
+        constInfo.paBlockNumSum = inputParamsRegbase.paBlockNumSum;
+
+        constInfo.pseShiftTypeByteNum = 16U;
+        constInfo.typeByteNum = FA_BYTE_BLOCK / sizeof(INPUT_T);
+
+        // service vector2
+        constInfo.outputTypeByteNum = FA_BYTE_BLOCK / sizeof(OUTPUT_T);
+        constInfo.isBSNDOut = inputParamsRegbase.isBSNDOut;
+        if (constInfo.isBSNDOut == 1) {
+            constInfo.attentionOutStride = 
+                (constInfo.n2Size * constInfo.gSize - 1) * constInfo.dSizeV * sizeof(OUTPUT_T);
+        }
+
+        // lse output
+        constInfo.isSoftmaxLseEnable = inputParamsRegbase.isSoftMaxLseEnable;
+        constInfo.totalSoftmaxLseOutputSize = this->tilingData->initOutputParams.totalSoftMaxLseOutputSize;
+    }
 }
 
 // sparse functions
@@ -892,107 +992,107 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::GetS1Lo
 }
 
 S1S2_TEMPLATE
-__aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::GetS2LoopRange()
+__aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::GetS2LoopRange(RunParam<isInfer> &runParam)
 {
     if constexpr (layout == LayOutTypeEnum::LAYOUT_TND) {
         int64_t actualS1Len;
         int64_t actualS2Len;
-        GetSeqQlenKvlenByBoidx(this->boIdx, actualS1Len, actualS2Len);
+        GetSeqQlenKvlenByBoidx(runParam.boIdx, actualS1Len, actualS2Len);
         if constexpr (hasAtten) {
             if (this->tilingData->inputParamsRegbase.sparseType == static_cast<uint8_t>(SparseModeEnum::CAUSAL)) {
-                this->s2StartIdx = 0;
-                this->s2EndIdx = Min((this->s1oIdx + 1) * this->s1BaseSize, actualS2Len);
+                runParam.s2LineStartIdx = 0;
+                runParam.s2LineEndIdx = Min((runParam.s1oIdx + 1) * this->s1BaseSize, actualS2Len);
             } else if (this->tilingData->inputParamsRegbase.sparseType == static_cast<uint8_t>(SparseModeEnum::BAND)) {
-                this->s2StartIdx =
-                    Max(this->s1oIdx * this->s1BaseSize - this->tilingData->inputParamsRegbase.s1SparseValidSize, 0);
-                this->s2EndIdx =
-                    Min((this->s1oIdx + 1) * this->s1BaseSize + this->tilingData->inputParamsRegbase.s2SparseValidSize,
+                runParam.s2LineStartIdx =
+                    Max(runParam.s1oIdx * this->s1BaseSize - this->tilingData->inputParamsRegbase.s1SparseValidSize, 0);
+                runParam.s2LineEndIdx =
+                    Min((runParam.s1oIdx + 1) * this->s1BaseSize + this->tilingData->inputParamsRegbase.s2SparseValidSize,
                         actualS2Len);
                 // s1baseSize行都无效时，需要将startIdx设置为0，,endIdx设置为S2realSize
-                if (this->s2EndIdx - this->s2StartIdx <= 0) {
-                    this->s2StartIdx = 0;
-                    this->s2EndIdx = actualS2Len;
+                if (runParam.s2LineEndIdx - runParam.s2LineStartIdx <= 0) {
+                    runParam.s2LineStartIdx = 0;
+                    runParam.s2LineEndIdx = actualS2Len;
                 }
             } else if (this->tilingData->inputParamsRegbase.sparseType == static_cast<uint8_t>(SparseModeEnum::BAND_COMPRESS)) {
-                this->s2StartIdx = Max(this->s1oIdx * this->s1BaseSize - actualS1Len +
+                runParam.s2LineStartIdx = Max(runParam.s1oIdx * this->s1BaseSize - actualS1Len +
                                        Max(actualS2Len - this->tilingData->inputParamsRegbase.preTokens, 0), 0);
-                this->s2EndIdx = Min((this->s1oIdx + 1) * this->s1BaseSize + actualS2Len -
+                runParam.s2LineEndIdx = Min((runParam.s1oIdx + 1) * this->s1BaseSize + actualS2Len -
                                      Max(actualS1Len - this->tilingData->inputParamsRegbase.nextTokens, 0), actualS2Len);
                 // s1baseSize行都无效时，需要将startIdx设置为0，,endIdx设置为S2realSize
-                if (this->s2EndIdx - this->s2StartIdx <= 0) {
-                    this->s2StartIdx = 0;
-                    this->s2EndIdx = actualS2Len;
+                if (runParam.s2LineEndIdx - runParam.s2LineStartIdx <= 0) {
+                    runParam.s2LineStartIdx = 0;
+                    runParam.s2LineEndIdx = actualS2Len;
                 }
             } else if (this->tilingData->inputParamsRegbase.sparseType ==
                     static_cast<uint8_t>(SparseModeEnum::RIGHT_DOWN_CAUSAL_BAND)) {
-                if (this->boIdx == this->tilingData->inputParamsRegbase.bandIndex) {
-                    this->s2StartIdx = 0;
-                    this->s2EndIdx = Min((this->s1oIdx + 1) * this->s1BaseSize + actualS2Len +
+                if (runParam.boIdx == this->tilingData->inputParamsRegbase.bandIndex) {
+                    runParam.s2LineStartIdx = 0;
+                    runParam.s2LineEndIdx = Min((runParam.s1oIdx + 1) * this->s1BaseSize + actualS2Len +
                                          this->tilingData->inputParamsRegbase.nextTokens - actualS1Len, actualS2Len);
                 } else {
-                    this->s2StartIdx = 0;
-                    this->s2EndIdx = Min((this->s1oIdx + 1) * this->s1BaseSize + actualS2Len - actualS1Len, actualS2Len);
+                    runParam.s2LineStartIdx = 0;
+                    runParam.s2LineEndIdx = Min((runParam.s1oIdx + 1) * this->s1BaseSize + actualS2Len - actualS1Len, actualS2Len);
                 }
             } else if (this->tilingData->inputParamsRegbase.sparseType == static_cast<uint8_t>(SparseModeEnum::BAND_LEFT_UP_CAUSAL)) {
-                if (this->boIdx == this->tilingData->inputParamsRegbase.bandIndex) {
-                    this->s2StartIdx = 0;
-                    this->s2EndIdx = Min((this->s1oIdx + 1) * this->s1BaseSize + actualS2Len -
+                if (runParam.boIdx == this->tilingData->inputParamsRegbase.bandIndex) {
+                    runParam.s2LineStartIdx = 0;
+                    runParam.s2LineEndIdx = Min((runParam.s1oIdx + 1) * this->s1BaseSize + actualS2Len -
                                          Max(actualS1Len - this->tilingData->inputParamsRegbase.nextTokens, 0), actualS2Len);
                 } else {
-                    this->s2StartIdx = 0;
-                    this->s2EndIdx = Min((this->s1oIdx + 1) * this->s1BaseSize, actualS2Len);
+                    runParam.s2LineStartIdx = 0;
+                    runParam.s2LineEndIdx = Min((runParam.s1oIdx + 1) * this->s1BaseSize, actualS2Len);
                 }
             } else if (this->tilingData->inputParamsRegbase.sparseType == static_cast<uint8_t>(SparseModeEnum::PREFIX)) {
-                this->s2StartIdx = 0;
-                this->s2EndIdx = Max((this->s1oIdx + 1) * this->s1BaseSize - actualS1Len + actualS2Len,
-                                     ((__gm__ int64_t *)this->prefixNAddr)[this->boIdx]);
-                this->s2EndIdx = Min(this->s2EndIdx, actualS2Len);
-                if (this->s2EndIdx - this->s2StartIdx <= 0) {
-                    this->s2EndIdx = actualS2Len;
+                runParam.s2LineStartIdx = 0;
+                runParam.s2LineEndIdx = Max((runParam.s1oIdx + 1) * this->s1BaseSize - actualS1Len + actualS2Len,
+                                     ((__gm__ int64_t *)this->prefixNAddr)[runParam.boIdx]);
+                runParam.s2LineEndIdx = Min(runParam.s2LineEndIdx, actualS2Len);
+                if (runParam.s2LineEndIdx - runParam.s2LineStartIdx <= 0) {
+                    runParam.s2LineEndIdx = actualS2Len;
                 }
             } else {
-                this->s2StartIdx = 0;
-                this->s2EndIdx = actualS2Len;
+                runParam.s2LineStartIdx = 0;
+                runParam.s2LineEndIdx = actualS2Len;
             }
         } else {
-            this->s2StartIdx = 0;
-            this->s2EndIdx = actualS2Len;
+            runParam.s2LineStartIdx = 0;
+            runParam.s2LineEndIdx = actualS2Len;
         }
 
         if constexpr (hasDrop) {
             // 外部传入的drop_mask未进行bit转bool, 需要进行对齐
-            this->s2StartIdx = this->s2StartIdx >> 4 << 4;
-            this->s2EndIdx = Min(CeilDiv(this->s2EndIdx, 16) << 4, actualS2Len);
+            runParam.s2LineStartIdx = runParam.s2LineStartIdx >> 4 << 4;
+            runParam.s2LineEndIdx = Min(CeilDiv(runParam.s2LineEndIdx, 16) << 4, actualS2Len);
         }
     } else {
         if constexpr (hasAtten) {
             // 计算S2的循环范围相关参数: 后续可 使用static_cast<uint32_t>优化scale性能
             if (this->tilingData->inputParamsRegbase.sparseType == static_cast<uint8_t>(SparseModeEnum::CAUSAL)) { // 下三角
-                this->s2StartIdx = 0;
-                this->s2EndIdx = Min((this->s1oIdx + 1) * s1BaseSize, constInfo.s2Size);
+                runParam.s2LineStartIdx = 0;
+                runParam.s2LineEndIdx = Min((runParam.s1oIdx + 1) * s1BaseSize, constInfo.s2Size);
             } else if (this->tilingData->inputParamsRegbase.sparseType == static_cast<uint8_t>(SparseModeEnum::BAND)) {
                 // 对角线往外扩散场景, s1和s2可能不同
-                this->s2StartIdx = Max(this->s1oIdx * s1BaseSize - this->tilingData->inputParamsRegbase.s1SparseValidSize, 0);
-                this->s2EndIdx = Min((this->s1oIdx + 1) * s1BaseSize + this->tilingData->inputParamsRegbase.s2SparseValidSize,
+                runParam.s2LineStartIdx = Max(runParam.s1oIdx * s1BaseSize - this->tilingData->inputParamsRegbase.s1SparseValidSize, 0);
+                runParam.s2LineEndIdx = Min((runParam.s1oIdx + 1) * s1BaseSize + this->tilingData->inputParamsRegbase.s2SparseValidSize,
                                      constInfo.s2Size);
             } else if (this->tilingData->inputParamsRegbase.sparseType == static_cast<uint8_t>(SparseModeEnum::PREFIX)) {
-                this->s2StartIdx = 0;
-                this->s2EndIdx = Max(s1BaseSize * (this->s1oIdx + 1) - constInfo.s1Size + constInfo.s2Size,
-                                     ((__gm__ int64_t *)this->prefixNAddr)[this->boIdx]);
-                if (this->s2EndIdx <= this->s2StartIdx) {
+                runParam.s2LineStartIdx = 0;
+                runParam.s2LineEndIdx = Max(s1BaseSize * (runParam.s1oIdx + 1) - constInfo.s1Size + constInfo.s2Size,
+                                     ((__gm__ int64_t *)this->prefixNAddr)[runParam.boIdx]);
+                if (runParam.s2LineEndIdx <= runParam.s2LineStartIdx) {
                     // 无效行场景至少要算一个基本块
-                    this->s2EndIdx = s2BaseSize;
+                    runParam.s2LineEndIdx = s2BaseSize;
                 } else {
-                    this->s2EndIdx = CeilDiv(this->s2EndIdx, s2BaseSize) * s2BaseSize;
+                    runParam.s2LineEndIdx = CeilDiv(runParam.s2LineEndIdx, s2BaseSize) * s2BaseSize;
                 }
-                this->s2EndIdx = Min(this->s2EndIdx, constInfo.s2Size);
+                runParam.s2LineEndIdx = Min(runParam.s2LineEndIdx, constInfo.s2Size);
             } else { // 其它场景, 如无attention mask
-                this->s2StartIdx = 0;
-                this->s2EndIdx = constInfo.s2Size;
+                runParam.s2LineStartIdx = 0;
+                runParam.s2LineEndIdx = constInfo.s2Size;
             }
         } else {
-            this->s2StartIdx = 0;
-            this->s2EndIdx = constInfo.s2Size;
+            runParam.s2LineStartIdx = 0;
+            runParam.s2LineEndIdx = constInfo.s2Size;
         }
     }
 
@@ -1000,9 +1100,9 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::GetS2Lo
         if (this->tilingData->inputParamsRegbase.implMode == static_cast<uint8_t>(ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION)) {
             if (this->tilingData->inputParamsRegbase.sparseType == static_cast<uint8_t>(SparseModeEnum::BAND)) {
                 // s1baseSize行都无效时, 将startIdx设置为0, endIdx设置为S2realSize
-                if (this->s2EndIdx - this->s2StartIdx <= 0) {
-                    this->s2StartIdx = 0;
-                    this->s2EndIdx = Min(constInfo.s2Size, 128L);
+                if (runParam.s2LineEndIdx - runParam.s2LineStartIdx <= 0) {
+                    runParam.s2LineStartIdx = 0;
+                    runParam.s2LineEndIdx = Min(constInfo.s2Size, 128L);
                 }
             }
         }
@@ -1012,7 +1112,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::GetS2Lo
 }
 
 S1S2_TEMPLATE
-__aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Process()
+__aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::ProcessFa()
 {
     // 确定核内切分起点
     int64_t multiCoreInnerOffset = (this->blockIdx >> 1) * this->tilingData->multiCoreParamsRegbase.splitFactorSize;
@@ -1023,11 +1123,12 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Process
     // 计算sparse场景下s1的循环范围
     this->GetS1LoopRange(multiCoreInnerOffset, multiCoreInnerLimit);
     // 初始化AxisIdx
+    RunParam<isInfer> runParam;
     if constexpr (layout == LayOutTypeEnum::LAYOUT_TND) {
-        this->CalS1OuterSize(multiCoreInnerOffset);
+        this->CalS1OuterSize(multiCoreInnerOffset, runParam);
     }
 
-    RunInfo runInfo[4];
+    RunInfo<isInfer> runInfo[4];
     int64_t taskId = 0;
     bool notThirdLast = true;
     bool notSecondLast = true;
@@ -1051,10 +1152,11 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Process
         bool notLastThreeLoop = notThirdLast && notSecondLast && notLast;
         bool notLastTwoLoop = notSecondLast && notLast;
         if (notLastThreeLoop) {
-            this->ComputeAxisIdx(multiCoreInnerIdx);
+            this->ComputeAxisIdx(multiCoreInnerIdx, runParam);
+            this->GetQueryOffset(runParam);
             // s2轴循环计数, 支持sparse和非sparse场景
-            this->GetS2LoopRange();
-            s2LoopLimit = CeilDiv(this->s2EndIdx - this->s2StartIdx, s2BaseSize) - 1;
+            this->GetS2LoopRange(runParam);
+            s2LoopLimit = CeilDiv(runParam.s2LineEndIdx - runParam.s2LineStartIdx, s2BaseSize) - 1;
         }
         FAFlagData flag = {0};
         if constexpr (implMode == ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION || IsSameType<INPUT_T, float>::value) {
@@ -1069,9 +1171,9 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Process
             }
 
             if (notLastThreeLoop) {
-                this->SetRunInfo(runInfo[taskId % 4], taskId, s2LoopCount, s2LoopLimit, multiCoreInnerIdx);
+                this->SetRunInfo(runInfo[taskId % 4], runParam, taskId, s2LoopCount, s2LoopLimit, multiCoreInnerIdx);
 
-                this->IterateBmm1(runInfo[taskId % 4], flag, isLastBmm1 && (s2LoopCount == s2LoopLimit));
+                this->IterateBmm1(runInfo[taskId % 4], runParam, flag, isLastBmm1 && (s2LoopCount == s2LoopLimit));
             }
 
             if (taskId >= 1 && notLastTwoLoop) {
@@ -1092,6 +1194,123 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Process
 }
 
 S1S2_TEMPLATE
+__aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::ProcessInfer()
+{
+    int32_t actualCoreNums = this->tilingData->multiCoreParamsRegbase.coreNum;
+    int32_t aicIdx = this->blockIdx >> 1;
+    if (aicIdx >= actualCoreNums) {
+        return;
+    }
+
+    // 确定核内切分起点
+    int64_t gS1StartIdx = 0;
+    int64_t gS1EndIdx = 0;
+    uint32_t bnStartIdx = 0;
+    uint32_t bnEndIdx = 0;
+    bnStartIdx = this->tilingData->multiCoreParamsRegbase.bnStartIdx[aicIdx];
+    gS1StartIdx = this->tilingData->multiCoreParamsRegbase.sparseStartIdx[aicIdx];
+    if (likely((this->tilingData->multiCoreParamsRegbase.coreNum - 1) > aicIdx)) {
+        gS1EndIdx = this->tilingData->multiCoreParamsRegbase.sparseStartIdx[aicIdx + 1];
+        bnEndIdx = this->tilingData->multiCoreParamsRegbase.bnStartIdx[aicIdx + 1];
+        if (gS1EndIdx == 0) {
+            gS1EndIdx = constInfo.gS1o;
+        } else {
+            bnEndIdx++;
+        }
+    } else {
+        gS1EndIdx = constInfo.gS1o;
+        bnEndIdx = this->tilingData->inputParamsRegbase.bSize * constInfo.n2Size;
+    }
+
+    int64_t taskId = 0;
+    bool notThirdLast = true;
+    bool notSecondLast = true;
+    bool notLast = true;
+    bool isLastBmm1 = false;
+    LocalTensor<INPUT_T> scmTensor[2];
+    RunInfo<isInfer> runInfo[4];
+    RunParam<isInfer> runParam;
+    for (uint32_t bnIdx = bnStartIdx; bnIdx < bnEndIdx; bnIdx++) {
+        runParam.boIdx = bnIdx / constInfo.n2Size;
+        runParam.n2oIdx = bnIdx % constInfo.n2Size;
+        bool lastBN = (bnIdx == bnEndIdx - 1);
+        ComputeParamBatch<S1S2_TEMPLATE_ARGS, useDn>(runParam, constInfo, keyGm, qListGm, kvListGm);
+        ComputeS1LoopInfo<S1S2_TEMPLATE_ARGS, useDn>(runParam, constInfo, lastBN, tilingData);
+        gS1EndIdx = runParam.s1LoopEnd;
+        int64_t tempGS1End = lastBN ? (gS1EndIdx + 3) : constInfo.gS1o;
+
+        for (int64_t gS1Index = gS1StartIdx; gS1Index < tempGS1End; gS1Index++) {
+            if (lastBN) {
+                if (gS1Index == gS1EndIdx + 1) {
+                    notSecondLast = false;
+                } else if (gS1Index == gS1EndIdx + 2) {
+                    notLast = false;
+                } else if (gS1Index == gS1EndIdx) {
+                    notThirdLast = false;
+                }
+            }
+
+            int64_t s2LoopLimit = 0;
+            int64_t multiCoreInnerIdx = 0;
+            bool notLastThreeLoop = notThirdLast && notSecondLast && notLast;
+            bool notLastTwoLoop = notSecondLast && notLast;
+            if (notLastThreeLoop) {
+                bool s1NeedCalc = ComputeParamS1<S1S2_TEMPLATE_ARGS, useDn>(runParam, constInfo, gS1Index, qListGm);
+                bool s2NeedCalc = ComputeS2LoopInfo<S1S2_TEMPLATE_ARGS, useDn>(runParam, constInfo);
+                bool lastLoopThisCore = lastBN && (gS1Index == tempGS1End - 1);
+                // s1和s2有任意一个不需要算，则continue，如果是当前核最后一次循环，则补充计算taskIdx+2的部分
+                if ((!s1NeedCalc || !s2NeedCalc) && !lastLoopThisCore) {
+                    continue;
+                }
+                this->ComputeAxisIdxByBnAndGs1(bnIdx, gS1Index, multiCoreInnerIdx, runParam);
+                s2LoopLimit = runParam.s2LoopEndIdx - 1;
+                if (gS1Index == gS1EndIdx - 1) {
+                    isLastBmm1 = true;
+                }
+            }
+
+            FAFlagData flag = {0};
+            for (int64_t s2LoopCount = runParam.s2LoopStartIdx; s2LoopCount <= s2LoopLimit; s2LoopCount++) {
+                if (taskId >= 1 && notLastTwoLoop) {
+                    WaitBmm1Result();
+                }
+
+                if (notLastThreeLoop) {
+                    this->SetRunInfo(runInfo[taskId & 3], runParam, taskId, s2LoopCount, s2LoopLimit, multiCoreInnerIdx);
+
+                    this->IterateBmm1(runInfo[taskId & 3], runParam, flag, isLastBmm1 && (s2LoopCount == s2LoopLimit));
+                }
+
+                if (taskId >= 1 && notLastTwoLoop) {
+                    this->ProcessVec1(runInfo[(taskId + 3) & 3], scmTensor[taskId & 1]);
+                }
+
+                if (taskId > 1 && notLast) {
+                    this->IterateBmm2(runInfo[(taskId + 2) & 3], scmTensor[!(taskId & 1)]);
+                }
+
+                if (taskId > 2) {
+                    WaitBmm2Result();
+                    this->ProcessVec2(runInfo[(taskId + 1) & 3]);
+                }
+                taskId++;
+            }
+        }
+        gS1StartIdx = 0;
+    }
+}
+
+S1S2_TEMPLATE
+__aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Process() 
+{
+    if constexpr (!isInfer) {
+        ProcessFa();
+    } else {
+        ProcessInfer();
+    }
+}
+
+S1S2_TEMPLATE
 __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::GetSeqQlenKvlenByBoidx(int64_t boIdx,
     int64_t &actualSeqQlen, int64_t &actualSeqKvlen)
 {
@@ -1105,10 +1324,10 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::GetSeqQ
 }
 
 S1S2_TEMPLATE
-__aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::CalS1OuterSize(const int64_t &multiCoreInnerOffset)
+__aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::CalS1OuterSize(const int64_t &multiCoreInnerOffset, RunParam<isInfer> &runParam)
 {
     int64_t actualS1Outersize = 0;
-    this->boIdx = 0;
+    runParam.boIdx = 0;
     this->s1OuterSizeAcc = 0;
     this->b1SSOffset = 0;
     this->b1SSOffsetAlign16 = 0;
@@ -1126,17 +1345,19 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::CalS1Ou
             this->s2SizeAcc += actualS2Len;
             this->b1SSOffset += actualS1Len * actualS2Len;
             this->b1SSOffsetAlign16 += actualS1Len * Align(actualS2Len);
-            this->boIdx++;
+            runParam.boIdx++;
             continue;
         }
         if (actualS2Len == 0 && actualS1Len != 0) {
             int64_t accumSize = (i == 0) ? 0 : ((__gm__ int64_t *)actualSeqQlenAddr)[i - 1];
             AscendC::InitOutput<OUTPUT_T>(this->attentionOutGm[accumSize * constInfo.n2GDv],
                                           actualS1Len * constInfo.n2GDv, static_cast<OUTPUT_T>(0.0));
-            AscendC::InitOutput<float>(this->softmaxMaxGm[accumSize * constInfo.n2G * 8],
-                                       actualS1Len * constInfo.n2G * 8, static_cast<float>(0.0));
-            AscendC::InitOutput<float>(this->softmaxSumGm[accumSize * constInfo.n2G * 8],
-                                       actualS1Len * constInfo.n2G * 8, static_cast<float>(0.0));
+            if constexpr (!isInfer) {
+                AscendC::InitOutput<float>(this->softmaxMaxGm[accumSize * constInfo.n2G * 8],
+                                        actualS1Len * constInfo.n2G * 8, static_cast<float>(0.0));
+                AscendC::InitOutput<float>(this->softmaxSumGm[accumSize * constInfo.n2G * 8],
+                                        actualS1Len * constInfo.n2G * 8, static_cast<float>(0.0));
+            }
         }
         break;
     }
@@ -1144,13 +1365,13 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::CalS1Ou
 
 S1S2_TEMPLATE
 __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::ComputeAxisIdx(
-    int64_t multiCoreInnerIdx)
+    int64_t multiCoreInnerIdx, RunParam<isInfer> &runParam)
 {
     // 计算轴的idx
     if constexpr (layout == LayOutTypeEnum::LAYOUT_TND) {
         int64_t actualS1Len;
         int64_t actualS2Len;
-        GetSeqQlenKvlenByBoidx(this->boIdx, actualS1Len, actualS2Len);
+        GetSeqQlenKvlenByBoidx(runParam.boIdx, actualS1Len, actualS2Len);
         int64_t actualS1Outersize = this->s1OuterSizeAcc + (CeilDiv(actualS1Len, this->s1BaseSize) * constInfo.n2G);
 
         while (multiCoreInnerIdx >= actualS1Outersize) {
@@ -1160,25 +1381,77 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Compute
             this->s2SizeAcc += actualS2Len;
             this->b1SSOffset += actualS1Len * actualS2Len;
             this->b1SSOffsetAlign16 += actualS1Len * Align(actualS2Len);
-            this->boIdx++;
-            if (this->boIdx >= this->tilingData->inputParamsRegbase.bSize) {
+            runParam.boIdx++;
+            if (runParam.boIdx >= this->tilingData->inputParamsRegbase.bSize) {
                 break;
             }
-            GetSeqQlenKvlenByBoidx(this->boIdx, actualS1Len, actualS2Len);
+            GetSeqQlenKvlenByBoidx(runParam.boIdx, actualS1Len, actualS2Len);
             actualS1Outersize = this->s1OuterSizeAcc + (CeilDiv(actualS1Len, this->s1BaseSize) * constInfo.n2G);
         }
 
         int64_t tmpS1Outersize = CeilDiv(actualS1Len, this->s1BaseSize);
         actualS1Outersize = multiCoreInnerIdx - this->s1OuterSizeAcc;
-        this->n2oIdx = actualS1Outersize / tmpS1Outersize / this->tilingData->inputParamsRegbase.gSize;
-        this->goIdx = actualS1Outersize / tmpS1Outersize % this->tilingData->inputParamsRegbase.gSize;
-        this->s1oIdx = actualS1Outersize % tmpS1Outersize;
+        runParam.n2oIdx = actualS1Outersize / tmpS1Outersize / this->tilingData->inputParamsRegbase.gSize;
+        runParam.goIdx = actualS1Outersize / tmpS1Outersize % this->tilingData->inputParamsRegbase.gSize;
+        runParam.s1oIdx = actualS1Outersize % tmpS1Outersize;
     } else {
-        this->boIdx = multiCoreInnerIdx / constInfo.n2GS1o;
-        this->n2oIdx = multiCoreInnerIdx % constInfo.n2GS1o / constInfo.gS1o;
-        this->goIdx = multiCoreInnerIdx % constInfo.gS1o / constInfo.s1OuterSize;
-        this->s1oIdx = multiCoreInnerIdx % constInfo.s1OuterSize;
+        runParam.boIdx = multiCoreInnerIdx / constInfo.n2GS1o;
+        runParam.n2oIdx = multiCoreInnerIdx % constInfo.n2GS1o / constInfo.gS1o;
+        runParam.goIdx = multiCoreInnerIdx % constInfo.gS1o / constInfo.s1OuterSize;
+        runParam.s1oIdx = multiCoreInnerIdx % constInfo.s1OuterSize;
     }
+    runParam.s1RealSize = Min(s1BaseSize, constInfo.s1Size - runParam.s1oIdx * s1BaseSize);
+    if constexpr (useDn) { 
+        runParam.s1RealSizeAlign32 = (runParam.s1RealSize + 31) >> 5 << 5;
+        runParam.halfS1RealSize = runParam.s1RealSize <= 16 ? runParam.s1RealSize : runParam.s1RealSizeAlign32 / 2;
+    } else {
+        runParam.halfS1RealSize = (runParam.s1RealSize + 1) >> 1;
+    }
+    runParam.firstHalfS1RealSize = runParam.halfS1RealSize;
+    if (constInfo.subBlockIdx == 1) {
+        runParam.halfS1RealSize = runParam.s1RealSize - runParam.halfS1RealSize;
+    } 
+}
+
+S1S2_TEMPLATE
+__aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::ComputeAxisIdxByBnAndGs1(
+    int64_t bnIndex, int64_t gS1Index, int64_t &multiCoreInnerIdx, RunParam<isInfer> &runParam)
+{
+    // 计算轴的idx
+    if constexpr (layout == LayOutTypeEnum::LAYOUT_TND) {
+        int64_t actualS1Len;
+        int64_t actualS2Len;
+        GetSeqQlenKvlenByBoidx(runParam.boIdx, actualS1Len, actualS2Len);
+        int64_t actualS1Outersize = this->s1OuterSizeAcc + (CeilDiv(actualS1Len, this->s1BaseSize) * constInfo.n2G);
+
+        while (multiCoreInnerIdx >= actualS1Outersize) {
+            this->s1OuterSizeAcc = actualS1Outersize;
+
+            this->s1SizeAcc += actualS1Len;
+            this->s2SizeAcc += actualS2Len;
+            this->b1SSOffset += actualS1Len * actualS2Len;
+            this->b1SSOffsetAlign16 += actualS1Len * Align(actualS2Len);
+            runParam.boIdx++;
+            if (runParam.boIdx >= this->tilingData->inputParamsRegbase.bSize) {
+                break;
+            }
+            GetSeqQlenKvlenByBoidx(runParam.boIdx, actualS1Len, actualS2Len);
+            actualS1Outersize = this->s1OuterSizeAcc + (CeilDiv(actualS1Len, this->s1BaseSize) * constInfo.n2G);
+        }
+
+        int64_t tmpS1Outersize = CeilDiv(actualS1Len, this->s1BaseSize);
+        actualS1Outersize = multiCoreInnerIdx - this->s1OuterSizeAcc;
+        runParam.n2oIdx = actualS1Outersize / tmpS1Outersize / this->tilingData->inputParamsRegbase.gSize;
+        runParam.goIdx = actualS1Outersize / tmpS1Outersize % this->tilingData->inputParamsRegbase.gSize;
+        runParam.s1oIdx = actualS1Outersize % tmpS1Outersize;
+    } else {
+        runParam.boIdx = bnIndex / constInfo.n2Size;
+        runParam.n2oIdx = bnIndex % constInfo.n2Size;
+        runParam.goIdx = gS1Index / constInfo.s1OuterSize;
+        runParam.s1oIdx = gS1Index % constInfo.s1OuterSize;
+        multiCoreInnerIdx = bnIndex * constInfo.gS1o + gS1Index;
+    }
+    
 }
 
 S1S2_TEMPLATE
@@ -1190,22 +1463,22 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::WaitBmm
 
 S1S2_TEMPLATE
 __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::SetRunInfo(
-    RunInfo &runInfo, int64_t taskId, int64_t s2LoopCount, int64_t s2LoopLimit, int64_t multiCoreInnerIdx)
+    RunInfo<isInfer> &runInfo, RunParam<isInfer> &runParam, int64_t taskId, int64_t s2LoopCount, int64_t s2LoopLimit, int64_t multiCoreInnerIdx)
 {
-    runInfo.s2StartIdx = this->s2StartIdx;
-    runInfo.s2EndIdx = this->s2EndIdx;
+    runInfo.s2StartIdx = runParam.s2LineStartIdx;
+    runInfo.s2EndIdx = runParam.s2LineEndIdx;
     runInfo.s2LoopCount = s2LoopCount;
     if (runInfo.multiCoreInnerIdx != multiCoreInnerIdx) {
-        runInfo.s1oIdx = this->s1oIdx;
-        runInfo.boIdx = this->boIdx;
-        runInfo.n2oIdx = this->n2oIdx;
-        runInfo.goIdx = this->goIdx;
+        runInfo.s1oIdx = runParam.s1oIdx;
+        runInfo.boIdx = runParam.boIdx;
+        runInfo.n2oIdx = runParam.n2oIdx;
+        runInfo.goIdx = runParam.goIdx;
         runInfo.multiCoreInnerIdx = multiCoreInnerIdx;
         runInfo.multiCoreIdxMod2 = multiCoreInnerIdx & 1;
         runInfo.multiCoreIdxMod3 = multiCoreInnerIdx % 3;
     }
     if constexpr (layout == LayOutTypeEnum::LAYOUT_TND) {
-        runInfo.boIdx = this->boIdx;
+        runInfo.boIdx = runParam.boIdx;
         runInfo.s1SizeAcc = s1SizeAcc;
         runInfo.s2SizeAcc = s2SizeAcc;
     } else {
@@ -1217,7 +1490,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::SetRunI
     runInfo.s2LoopLimit = s2LoopLimit;
 
     if constexpr (layout == LayOutTypeEnum::LAYOUT_TND) {
-        GetSeqQlenKvlenByBoidx(this->boIdx, constInfo.s1Size, constInfo.s2Size);
+        GetSeqQlenKvlenByBoidx(runParam.boIdx, constInfo.s1Size, constInfo.s2Size);
         runInfo.b1SSOffset = this->b1SSOffset;
         runInfo.b1SSOffsetAlign = this->b1SSOffsetAlign16;
     } else {
@@ -1227,27 +1500,22 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::SetRunI
     runInfo.s1SizeThisBatch = constInfo.s1Size;
     runInfo.s2SizeThisBatch = constInfo.s2Size;
 
-    this->ComputeBmm1Tail(runInfo);
+    this->ComputeBmm1Tail(runInfo, runParam);
+    if constexpr (isInfer) {
+        ComputeOffset<S1S2_TEMPLATE_ARGS, useDn>(runInfo, runParam, constInfo, s2LoopCount);
+    }
 }
 
 S1S2_TEMPLATE
 __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::ComputeBmm1Tail(
-    RunInfo &runInfo)
+    RunInfo<isInfer> &runInfo, RunParam<isInfer> &runParam)
 {
     // ------------------------S1 Base Related---------------------------
-    runInfo.s1RealSize = Min(s1BaseSize, constInfo.s1Size - runInfo.s1oIdx * s1BaseSize);
-    if constexpr (useDn) {
-        runInfo.s1RealSizeAlign32 = (runInfo.s1RealSize + 31) >> 5 << 5;
-        runInfo.halfS1RealSize = runInfo.s1RealSize <= 16 ? runInfo.s1RealSize : runInfo.s1RealSizeAlign32 / 2;
-    } else {
-        // Vector0核相对于Vector1核会多算一行
-        runInfo.halfS1RealSize = (runInfo.s1RealSize + 1) >> 1;
-    }
+    runInfo.s1RealSize = runParam.s1RealSize;
+    runInfo.s1RealSizeAlign32 = runParam.s1RealSizeAlign32;
+    runInfo.halfS1RealSize = runParam.halfS1RealSize;
+    runInfo.firstHalfS1RealSize = runParam.firstHalfS1RealSize;
 
-    runInfo.firstHalfS1RealSize = runInfo.halfS1RealSize;
-    if (constInfo.subBlockIdx == 1) {
-        runInfo.halfS1RealSize = runInfo.s1RealSize - runInfo.halfS1RealSize;
-    }
     runInfo.vec2S1BaseSize = runInfo.halfS1RealSize;  // D>128 这里需要适配
     runInfo.vecCoreOffset = constInfo.subBlockIdx * runInfo.firstHalfS1RealSize;
 
@@ -1258,12 +1526,11 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Compute
         runInfo.s2RealSize = runInfo.s2EndIdx - runInfo.s2LoopCount * runInfo.s2RealSize - runInfo.s2StartIdx;
         runInfo.s2AlignedSize = Align(runInfo.s2RealSize);
     }
-    return;
 }
 
 S1S2_TEMPLATE
 __aicore__ inline int64_t FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::ComputeNextOffset(
-    RunInfo &runInfo, int64_t nextOffset)
+    RunInfo<isInfer> &runInfo, int64_t nextOffset)
 {
     if (runInfo.s2LoopCount == runInfo.s2LoopLimit) {
         int64_t multiCoreInnerIdxNext = runInfo.multiCoreInnerIdx + 1;
@@ -1299,13 +1566,13 @@ __aicore__ inline int64_t FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Comp
 
 S1S2_TEMPLATE
 __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::SetTndPrefetchRightArgs(
-    RunInfo &runInfo, FAFlagData &flag, bool isLast) {
+    RunInfo<isInfer> &runInfo, FAFlagData &flag, bool isLast) {
     if (runInfo.s2LoopCount == runInfo.s2LoopLimit) {
         int64_t multiCoreInnerIdxNext = runInfo.multiCoreInnerIdx + 1;
         int64_t actualS1Len;
         int64_t actualS2Len;
         int64_t nexts2SizeAcc = runInfo.s2SizeAcc;
-        GetSeqQlenKvlenByBoidx(this->boIdx, actualS1Len, actualS2Len);
+        GetSeqQlenKvlenByBoidx(runInfo.boIdx, actualS1Len, actualS2Len);
         int64_t actualS1Outersize = this->s1OuterSizeAcc + (CeilDiv(actualS1Len, this->s1BaseSize) * constInfo.n2G);
 
         int64_t s1OuterSizeAccNext = this->s1OuterSizeAcc;
@@ -1314,8 +1581,8 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::SetTndP
             nexts2SizeAcc += actualS2Len;
             int64_t actualS1LenNext;
             int64_t actualS2LenNext;
-            for (int64_t i = 1; i < this->tilingData->inputParamsRegbase.bSize - this->boIdx; i++) {
-                GetSeqQlenKvlenByBoidx(this->boIdx + i, actualS1LenNext, actualS2LenNext);
+            for (int64_t i = 1; i < this->tilingData->inputParamsRegbase.bSize - runInfo.boIdx; i++) {
+                GetSeqQlenKvlenByBoidx(runInfo.boIdx + i, actualS1LenNext, actualS2LenNext);
                 if (actualS1LenNext != 0 && actualS2LenNext != 0) {
                     actualS1Len = actualS1LenNext;
                     actualS2Len = actualS2LenNext;
@@ -1334,15 +1601,15 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::SetTndP
         if constexpr (hasAtten) {
             int64_t s1oIdxNext = actualS1NextOutersize % tmpS1Outersize;
             if (this->tilingData->inputParamsRegbase.sparseType == static_cast<uint8_t>(SparseModeEnum::PREFIX)) {
-                if (unlikely(this->boIdx >= this->tilingData->inputParamsRegbase.bSize - 1)) {
+                if (unlikely(runInfo.boIdx >= this->tilingData->inputParamsRegbase.bSize - 1)) {
                     s2EndIdxNext = 0;
                 } else {
                     if (multiCoreInnerIdxNext >= actualS1Outersize) {
                         s2EndIdxNext = Max((s1oIdxNext + 1) * this->s1BaseSize - actualS1Len + actualS2Len,
-                                           ((__gm__ int64_t *)this->prefixNAddr)[this->boIdx + 1]);
+                                           ((__gm__ int64_t *)this->prefixNAddr)[runInfo.boIdx + 1]);
                     } else {
                         s2EndIdxNext = Max((s1oIdxNext + 1) * this->s1BaseSize - actualS1Len + actualS2Len,
-                                           ((__gm__ int64_t *)this->prefixNAddr)[this->boIdx]);
+                                           ((__gm__ int64_t *)this->prefixNAddr)[runInfo.boIdx]);
                     }
                     s2EndIdxNext = Min(s2EndIdxNext, actualS2Len);
                 }
@@ -1379,7 +1646,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::SetTndP
 
 S1S2_TEMPLATE
 __aicore__ inline uint64_t FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::ComputeNextBatchMorN(
-    RunInfo &runInfo) {
+    RunInfo<isInfer> &runInfo) {
     int64_t s2NextStartIdx = 0;
     int64_t s2NextEndIdx = 0;
     if (this->tilingData->inputParamsRegbase.sparseType == static_cast<uint8_t>(SparseModeEnum::CAUSAL)) {
@@ -1391,11 +1658,11 @@ __aicore__ inline uint64_t FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Com
                             s2BaseSize);
     } else if (this->tilingData->inputParamsRegbase.sparseType == static_cast<uint8_t>(SparseModeEnum::PREFIX)) {
         s2NextStartIdx = 0;
-        if (unlikely(this->boIdx >= this->tilingData->inputParamsRegbase.bSize - 1)) {
+        if (unlikely(runInfo.boIdx >= this->tilingData->inputParamsRegbase.bSize - 1)) {
             s2NextEndIdx = 0;
         } else {
             s2NextEndIdx = Max(s1BaseSize - constInfo.s1Size + constInfo.s2Size,
-                               ((__gm__ int64_t *)this->prefixNAddr)[this->boIdx + 1]);
+                               ((__gm__ int64_t *)this->prefixNAddr)[runInfo.boIdx + 1]);
             s2NextEndIdx = CeilDiv(s2NextEndIdx, s2BaseSize) * s2BaseSize;
             s2NextEndIdx = Min(s2NextEndIdx, s2BaseSize);
         }
@@ -1408,10 +1675,10 @@ __aicore__ inline uint64_t FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Com
 
 S1S2_TEMPLATE
 __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::SetS1Base64PrefetchRightArgs(
-    RunInfo &runInfo, FAFlagData &flag) {
+    RunInfo<isInfer> &runInfo, FAFlagData &flag) {
     if (runInfo.s2LoopLimit > 0 && (runInfo.s2LoopCount != runInfo.s2LoopLimit - 1)) {
         if constexpr (hasAtten) {
-            if (unlikely(runInfo.s2LoopCount == runInfo.s2LoopLimit && this->s1oIdx == constInfo.s1OuterSize - 1)) {
+            if (unlikely(runInfo.s2LoopCount == runInfo.s2LoopLimit && runInfo.s1oIdx == constInfo.s1OuterSize - 1)) {
                 flag.nextMOrN = ComputeNextBatchMorN(runInfo);
             } else {
                 flag.nextMOrN = s2BaseSize;
@@ -1431,7 +1698,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::SetS1Ba
 
 S1S2_TEMPLATE
 __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::SetPrefetchRightArgs(
-    RunInfo &runInfo, FAFlagData &flag, bool isLast) {
+    RunInfo<isInfer> &runInfo, FAFlagData &flag, bool isLast) {
     if constexpr (layout == LayOutTypeEnum::LAYOUT_TND) {
         SetTndPrefetchRightArgs(runInfo, flag, isLast);
     } else {
@@ -1461,7 +1728,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::SetPref
 
 S1S2_TEMPLATE
 __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::IterateBmm1(
-    RunInfo &runInfo, FAFlagData &flag, bool isLast)
+    RunInfo<isInfer> &runInfo, RunParam<isInfer> &runParam, FAFlagData &flag, bool isLast)
 {
     if constexpr (useDn) {
         // 硬件限制，splitN场景需要32对齐
@@ -1472,8 +1739,8 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Iterate
         this->bmm1.SetTail(runInfo.s1RealSize, runInfo.s2RealSize, constInfo.dSize);
     }
 
-    this->Bmm1SetTensorA(runInfo);
-    this->Bmm1SetTensorB(runInfo);
+    this->Bmm1SetTensorA(runInfo, runParam);
+    this->Bmm1SetTensorB(runInfo, runParam);
     if constexpr (!s2NonSplit) {
         if (enableKVPrefetch) {
             SetPrefetchRightArgs(runInfo, flag, isLast);
@@ -1527,8 +1794,8 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Iterate
 }
 
 S1S2_TEMPLATE
-__aicore__ inline int64_t FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::GetQueryOffset(
-    RunInfo &runInfo)
+__aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::GetQueryOffset(
+    RunParam<isInfer> &runParam)
 {
     // 计算gm上的offset
     int64_t bOffset = 0;
@@ -1541,115 +1808,126 @@ __aicore__ inline int64_t FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::GetQ
     int64_t s1OffsetOut = 0;
     int64_t n2OffsetOut = 0;
     int64_t gOffsetOut = 0;
+    int64_t subBlockS1Offset = 0;
     if constexpr (layout == LayOutTypeEnum::LAYOUT_TND) {
         // (BS)ND
-        bOffset = runInfo.s1SizeAcc * constInfo.n2GD;
-        s1Offset = runInfo.s1oIdx * constInfo.s1BaseN2GD;
-        n2Offset = runInfo.n2oIdx * constInfo.gD;
-        gOffset = runInfo.goIdx * constInfo.dSize;
-        bOffsetOut = runInfo.s1SizeAcc * constInfo.n2GDv;
-        s1OffsetOut = runInfo.s1oIdx * constInfo.s1BaseN2GDv;
-        n2OffsetOut = runInfo.n2oIdx * constInfo.gDv;
-        gOffsetOut = runInfo.goIdx * constInfo.dSizeV;
+        bOffset = this->s1SizeAcc * constInfo.n2GD;
+        s1Offset = runParam.s1oIdx * constInfo.s1BaseN2GD;
+        n2Offset = runParam.n2oIdx * constInfo.gD;
+        gOffset = runParam.goIdx * constInfo.dSize;
+        bOffsetOut = this->s1SizeAcc * constInfo.n2GDv;
+        s1OffsetOut = runParam.s1oIdx * constInfo.s1BaseN2GDv;
+        n2OffsetOut = runParam.n2oIdx * constInfo.gDv;
+        gOffsetOut = runParam.goIdx * constInfo.dSizeV;
+        subBlockS1Offset = constInfo.subBlockIdx * runParam.firstHalfS1RealSize * constInfo.n2GDv;
     } else {
         if (constInfo.layoutType == (uint8_t)LayOutTypeEnum::LAYOUT_BSH) {
             // BSH/BSNGD
-            bOffset = runInfo.boIdx * constInfo.n2GS1D;
-            s1Offset = runInfo.s1oIdx * constInfo.s1BaseN2GD;
-            n2Offset = runInfo.n2oIdx * constInfo.gD;
-            gOffset = runInfo.goIdx * constInfo.dSize;
-            bOffsetOut = runInfo.boIdx * constInfo.n2GS1Dv;
-            s1OffsetOut = runInfo.s1oIdx * constInfo.s1BaseN2GDv;
-            n2OffsetOut = runInfo.n2oIdx * constInfo.gDv;
-            gOffsetOut = runInfo.goIdx * constInfo.dSizeV;
+            bOffset = runParam.boIdx * constInfo.n2GS1D;
+            s1Offset = runParam.s1oIdx * constInfo.s1BaseN2GD;
+            n2Offset = runParam.n2oIdx * constInfo.gD;
+            gOffset = runParam.goIdx * constInfo.dSize;
+            bOffsetOut = runParam.boIdx * constInfo.n2GS1Dv;
+            s1OffsetOut = runParam.s1oIdx * constInfo.s1BaseN2GDv;
+            n2OffsetOut = runParam.n2oIdx * constInfo.gDv;
+            gOffsetOut = runParam.goIdx * constInfo.dSizeV;
+            subBlockS1Offset = constInfo.subBlockIdx * runParam.firstHalfS1RealSize * constInfo.n2GDv;
         } else if (constInfo.layoutType == (uint8_t)LayOutTypeEnum::LAYOUT_SBH) {
             // SBH/SBNGD
-            s1Offset = runInfo.s1oIdx * constInfo.s1BaseBN2GD;
-            bOffset = runInfo.boIdx * constInfo.n2GD;
-            n2Offset = runInfo.n2oIdx * constInfo.gD;
-            gOffset = runInfo.goIdx * constInfo.dSize;
-            s1OffsetOut = runInfo.s1oIdx * constInfo.s1BaseBN2GDv;
-            bOffsetOut = runInfo.boIdx * constInfo.n2GDv;
-            n2OffsetOut = runInfo.n2oIdx * constInfo.gDv;
-            gOffsetOut = runInfo.goIdx * constInfo.dSizeV;
+            s1Offset = runParam.s1oIdx * constInfo.s1BaseBN2GD;
+            bOffset = runParam.boIdx * constInfo.n2GD;
+            n2Offset = runParam.n2oIdx * constInfo.gD;
+            gOffset = runParam.goIdx * constInfo.dSize;
+            s1OffsetOut = runParam.s1oIdx * constInfo.s1BaseBN2GDv;
+            bOffsetOut = runParam.boIdx * constInfo.n2GDv;
+            n2OffsetOut = runParam.n2oIdx * constInfo.gDv;
+            gOffsetOut = runParam.goIdx * constInfo.dSizeV;
+            subBlockS1Offset = constInfo.subBlockIdx * runParam.firstHalfS1RealSize * constInfo.bN2GDv;
         } else if (constInfo.layoutType == (uint8_t)LayOutTypeEnum::LAYOUT_BNSD) {
             // bnsd
-            bOffset = runInfo.boIdx * constInfo.n2GS1D;
-            n2Offset = runInfo.n2oIdx * constInfo.gS1D;
-            gOffset = runInfo.goIdx * constInfo.s1D;
-            s1Offset = runInfo.s1oIdx * constInfo.s1BaseD;
-            bOffsetOut = runInfo.boIdx * constInfo.n2GS1Dv;
-            n2OffsetOut = runInfo.n2oIdx * constInfo.gS1Dv;
-            gOffsetOut = runInfo.goIdx * constInfo.s1Dv;
-            s1OffsetOut = runInfo.s1oIdx * constInfo.s1BaseDv;
+            bOffset = runParam.boIdx * constInfo.n2GS1D;
+            n2Offset = runParam.n2oIdx * constInfo.gS1D;
+            gOffset = runParam.goIdx * constInfo.s1D;
+            s1Offset = runParam.s1oIdx * constInfo.s1BaseD;
+            bOffsetOut = runParam.boIdx * constInfo.n2GS1Dv;
+            n2OffsetOut = runParam.n2oIdx * constInfo.gS1Dv;
+            gOffsetOut = runParam.goIdx * constInfo.s1Dv;
+            s1OffsetOut = runParam.s1oIdx * constInfo.s1BaseDv;
+            subBlockS1Offset = constInfo.subBlockIdx * runParam.firstHalfS1RealSize * constInfo.dSizeV;
         }
     }
-    runInfo.outOffset = bOffsetOut + n2OffsetOut + gOffsetOut + s1OffsetOut;
-    return bOffset + n2Offset + gOffset + s1Offset;
+    runParam.attentionOutOffset = bOffsetOut + n2OffsetOut + gOffsetOut + s1OffsetOut + subBlockS1Offset;
+    runParam.tensorQOffset = bOffset + n2Offset + gOffset + s1Offset;
 }
 
 S1S2_TEMPLATE
 __aicore__ inline int64_t FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::GetKeyOffset(
-    RunInfo &runInfo)
+    RunInfo<isInfer> &runInfo)
 {
     if constexpr (!s2NonSplit) {
         if (enableKVPrefetch && runInfo.taskId != 0) {
             return nextKeyOffset;
         }
     }
-    // 计算gm上的offset
-    int64_t bOffset = 0;
-    int64_t n2Offset = 0;
-    int64_t s2Offset = 0;
-
-    if constexpr (layout == LayOutTypeEnum::LAYOUT_TND) {
-        // (BS)ND
-        bOffset = runInfo.s2SizeAcc * constInfo.n2D;
-        s2Offset = runInfo.s2StartIdx * constInfo.n2D + runInfo.s2LoopCount * constInfo.s2BaseN2D;
-        n2Offset = runInfo.n2oIdx * constInfo.dSize;
+    if constexpr (isInfer) {
+        nextKeyOffset = runInfo.tensorBOffset;
     } else {
-        if (constInfo.layoutType == (uint8_t)LayOutTypeEnum::LAYOUT_BSH) {
-            // BSH/BSND
-            bOffset = runInfo.boIdx * constInfo.n2S2D;
+        // 计算gm上的offset
+        int64_t bOffset = 0;
+        int64_t n2Offset = 0;
+        int64_t s2Offset = 0;
+
+        if constexpr (layout == LayOutTypeEnum::LAYOUT_TND) {
+            // (BS)ND
+            bOffset = runInfo.s2SizeAcc * constInfo.n2D;
             s2Offset = runInfo.s2StartIdx * constInfo.n2D + runInfo.s2LoopCount * constInfo.s2BaseN2D;
             n2Offset = runInfo.n2oIdx * constInfo.dSize;
-        } else if (constInfo.layoutType == (uint8_t)LayOutTypeEnum::LAYOUT_SBH) {
-            // SBH/SBND
-            s2Offset = runInfo.s2StartIdx * constInfo.bN2D + runInfo.s2LoopCount * constInfo.s2BaseBN2D;
-            bOffset = runInfo.boIdx * constInfo.n2D;
-            n2Offset = runInfo.n2oIdx * constInfo.dSize;
-        } else if (constInfo.layoutType == (uint8_t)LayOutTypeEnum::LAYOUT_BNSD) {
-            // BNSD
-            bOffset = runInfo.boIdx * constInfo.n2S2D;
-            n2Offset = runInfo.n2oIdx * constInfo.s2D;
-            s2Offset = runInfo.s2StartIdx * constInfo.dSize + runInfo.s2LoopCount * constInfo.s2BaseD;
+        } else {
+            if (constInfo.layoutType == (uint8_t)LayOutTypeEnum::LAYOUT_BSH) {
+                // BSH/BSND
+                bOffset = runInfo.boIdx * constInfo.n2S2D;
+                s2Offset = runInfo.s2StartIdx * constInfo.n2D + runInfo.s2LoopCount * constInfo.s2BaseN2D;
+                n2Offset = runInfo.n2oIdx * constInfo.dSize;
+            } else if (constInfo.layoutType == (uint8_t)LayOutTypeEnum::LAYOUT_SBH) {
+                // SBH/SBND
+                s2Offset = runInfo.s2StartIdx * constInfo.bN2D + runInfo.s2LoopCount * constInfo.s2BaseBN2D;
+                bOffset = runInfo.boIdx * constInfo.n2D;
+                n2Offset = runInfo.n2oIdx * constInfo.dSize;
+            } else if (constInfo.layoutType == (uint8_t)LayOutTypeEnum::LAYOUT_BNSD) {
+                // BNSD
+                bOffset = runInfo.boIdx * constInfo.n2S2D;
+                n2Offset = runInfo.n2oIdx * constInfo.s2D;
+                s2Offset = runInfo.s2StartIdx * constInfo.dSize + runInfo.s2LoopCount * constInfo.s2BaseD;
+            }
         }
+        nextKeyOffset = bOffset + n2Offset + s2Offset;
     }
-    nextKeyOffset = bOffset + n2Offset + s2Offset;
     return nextKeyOffset;
 }
 
 S1S2_TEMPLATE
 __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Bmm1SetTensorA(
-    RunInfo &runInfo)
+    RunInfo<isInfer> &runInfo, RunParam<isInfer> &runParam)
 {
     if constexpr (useDn) {
         // dn场景下左矩阵是Key
         keyOffset[runInfo.taskIdMod3] = GetKeyOffset(runInfo);
         this->bmm1.SetTensorA(this->keyGm[keyOffset[runInfo.taskIdMod3]]);
     } else {
-        runInfo.qCoreOffset = GetQueryOffset(runInfo);
-        this->bmm1.SetTensorA(this->queryGm[runInfo.qCoreOffset]);
+        runInfo.qOffset = runParam.tensorQOffset;
+        runInfo.attentionOutOffset = runParam.attentionOutOffset;
+        this->bmm1.SetTensorA(this->queryGm[runInfo.qOffset]);
     }
 }
 
 S1S2_TEMPLATE
 __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Bmm1SetTensorB(
-    RunInfo &runInfo)
+    RunInfo<isInfer> &runInfo, RunParam<isInfer> &runParam)
 {
     if constexpr (useDn) {
-        runInfo.qCoreOffset = GetQueryOffset(runInfo);
-        this->bmm1.SetTensorB(this->queryGm[runInfo.qCoreOffset], true);
+        runInfo.qOffset = runParam.tensorQOffset;
+        runInfo.attentionOutOffset = runParam.attentionOutOffset;
+        this->bmm1.SetTensorB(this->queryGm[runInfo.qOffset], true);
     } else {
         keyOffset[runInfo.taskIdMod3] = GetKeyOffset(runInfo);
         this->bmm1.SetTensorB(this->keyGm[keyOffset[runInfo.taskIdMod3]], true);
@@ -1658,7 +1936,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Bmm1Set
 
 S1S2_TEMPLATE
 __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::ProcessVec1(
-    RunInfo &runInfo, LocalTensor<INPUT_T> &scmTensor)
+    RunInfo<isInfer> &runInfo, LocalTensor<INPUT_T> &scmTensor)
 {
     if (runInfo.s2SizeThisBatch == 0) {
         return;
@@ -1672,7 +1950,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Process
 
 S1S2_TEMPLATE
 __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::ProcessVec1Dn(
-    RunInfo &runInfo, LocalTensor<INPUT_T> &scmTensor)
+    RunInfo<isInfer> &runInfo, LocalTensor<INPUT_T> &scmTensor)
 {
     LocalTensor<T> stage1PongTensor = this->bmm1ResBuf[runInfo.taskIdMod2].template Get<T>();
 
@@ -1689,20 +1967,20 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Process
         fa::ProcessVec1VfDn<T, INPUT_T, false, s2BaseSize>(
             stage1CastTensor, sumUb, maxUb, stage1PongTensor, expUb,
             runInfo.s1RealSizeAlign32 / 2, runInfo.s2AlignedSize, runInfo.s2RealSize,
-            static_cast<T>(this->tilingData->inputParamsRegbase.scaleValue),
+            static_cast<T>(constInfo.scaleValue),
             negativeFloatScalar, this->dropMaskInfo.keepProb);
     } else {
         fa::ProcessVec1VfDn<T, INPUT_T, true, s2BaseSize>(
             stage1CastTensor, sumUb, maxUb, stage1PongTensor, expUb,
             runInfo.s1RealSizeAlign32 / 2, runInfo.s2AlignedSize, runInfo.s2RealSize,
-            static_cast<T>(this->tilingData->inputParamsRegbase.scaleValue),
+            static_cast<T>(constInfo.scaleValue),
             negativeFloatScalar, this->dropMaskInfo.keepProb);
     }
 
     this->stage1OutQue[stage1Offset].template EnQue(stage1CastTensor);
     this->stage1OutQue[stage1Offset].template DeQue<INPUT_T>();
     //-------------------------Data copy to l1-------------------------
-    scmTensor = scm[runInfo.taskIdMod2].AllocTensor<INPUT_T>();
+    scmTensor = scm[runInfo.taskIdMod2].template AllocTensor<INPUT_T>();
 
     if (runInfo.s2RealSize > vec1S2CopyLenDn) {
         DataCopy(scmTensor[constInfo.subBlockIdx * vec1HalfS1BaseSize * runInfo.s2AlignedSize], stage1CastTensor,
@@ -1717,7 +1995,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Process
              static_cast<uint16_t>(vec1S2CopyLenDn - runInfo.s2AlignedSize + 1), 0});
     }
     scm[runInfo.taskIdMod2].EnQue(scmTensor);
-    scm[runInfo.taskIdMod2].DeQue<INPUT_T>();
+    scm[runInfo.taskIdMod2].template DeQue<INPUT_T>();
     //-----------------------------------------------------------------
     this->stage1OutQue[stage1Offset].template FreeTensor(stage1CastTensor);
     if (runInfo.s2LoopCount == runInfo.s2LoopLimit) {
@@ -1751,7 +2029,7 @@ __aicore__ inline bool FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Softmax
 
 S1S2_TEMPLATE
 __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::InvalidLineProcess(
-    RunInfo &runInfo, LocalTensor<T> &sumUb, LocalTensor<T> &maxUb)
+    RunInfo<isInfer> &runInfo, LocalTensor<T> &sumUb, LocalTensor<T> &maxUb)
 {
     if (this->softMaxCheckRes) {
         SoftMaxShapeInfo softmaxShapeInfo{
@@ -1771,7 +2049,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Invalid
 
 S1S2_TEMPLATE
 __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::ProcessVec1Nd(
-    RunInfo &runInfo, LocalTensor<INPUT_T> &scmTensor)
+    RunInfo<isInfer> &runInfo, LocalTensor<INPUT_T> &scmTensor)
 {
     PseCopyIn<T, OUTPUT_T, hasPseOuter>(this->pseInQue, this->pseGm, runInfo, constInfo, pseInfo);
     LocalTensor<OUTPUT_T> pseUb;
@@ -1839,25 +2117,25 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Process
             ProcessVec1Vf<T, INPUT_T, OUTPUT_T, false, s1BaseSize, s2BaseSize, GT_0_AND_LTE_64, hasAtten, pseMode, hasDrop>(
                 stage1CastTensor, this->vselrIndexesBuf, sumUb, maxUb, stage1PongTensor, expUb, sumUb, maxUb,
                 attenMaskUb, pseUb, dropMaskUb, apiTmpBuffer, runInfo.halfS1RealSize, runInfo.s2RealSize,
-                pseInfo.pseStride, slopes, posShift, static_cast<T>(this->tilingData->inputParamsRegbase.scaleValue * runInfo.descaleQK), negativeFloatScalar,
+                pseInfo.pseStride, slopes, posShift, static_cast<T>(constInfo.scaleValue * runInfo.descaleQK), negativeFloatScalar,
                 this->dropMaskInfo.keepProb);
         } else if (runInfo.s2RealSize == 128) {
             ProcessVec1Vf<T, INPUT_T, OUTPUT_T, false, s1BaseSize, s2BaseSize, EQ_128, hasAtten, pseMode, hasDrop>(
                 stage1CastTensor, this->vselrIndexesBuf, sumUb, maxUb, stage1PongTensor, expUb, sumUb, maxUb,
                 attenMaskUb, pseUb, dropMaskUb, apiTmpBuffer, runInfo.halfS1RealSize, runInfo.s2RealSize,
-                pseInfo.pseStride, slopes, posShift, static_cast<T>(this->tilingData->inputParamsRegbase.scaleValue * runInfo.descaleQK), negativeFloatScalar,
+                pseInfo.pseStride, slopes, posShift, static_cast<T>(constInfo.scaleValue * runInfo.descaleQK), negativeFloatScalar,
                 this->dropMaskInfo.keepProb);
         } else if (runInfo.s2RealSize > 128 && runInfo.s2RealSize <= 256) {
             ProcessVec1Vf<T, INPUT_T, OUTPUT_T, false, s1BaseSize, s2BaseSize, GT_128_AND_LTE_256, hasAtten, pseMode, hasDrop>(
                 stage1CastTensor, this->vselrIndexesBuf, sumUb, maxUb, stage1PongTensor, expUb, sumUb, maxUb,
                 attenMaskUb, pseUb, dropMaskUb, apiTmpBuffer, runInfo.halfS1RealSize, runInfo.s2RealSize,
-                pseInfo.pseStride, slopes, posShift, static_cast<T>(this->tilingData->inputParamsRegbase.scaleValue), negativeFloatScalar,
+                pseInfo.pseStride, slopes, posShift, static_cast<T>(constInfo.scaleValue), negativeFloatScalar,
                 this->dropMaskInfo.keepProb);
         } else {
             ProcessVec1Vf<T, INPUT_T, OUTPUT_T, false, s1BaseSize, s2BaseSize, GT_64_AND_LTE_128, hasAtten, pseMode, hasDrop>(
                 stage1CastTensor, this->vselrIndexesBuf, sumUb, maxUb, stage1PongTensor, expUb, sumUb, maxUb,
                 attenMaskUb, pseUb, dropMaskUb, apiTmpBuffer, runInfo.halfS1RealSize, runInfo.s2RealSize,
-                pseInfo.pseStride, slopes, posShift, static_cast<T>(this->tilingData->inputParamsRegbase.scaleValue * runInfo.descaleQK), negativeFloatScalar,
+                pseInfo.pseStride, slopes, posShift, static_cast<T>(constInfo.scaleValue * runInfo.descaleQK), negativeFloatScalar,
                 this->dropMaskInfo.keepProb);
         }
     } else {
@@ -1865,25 +2143,25 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Process
             ProcessVec1Vf<T, INPUT_T, OUTPUT_T, true, s1BaseSize, s2BaseSize, GT_0_AND_LTE_64, hasAtten, pseMode, hasDrop>(
                 stage1CastTensor, this->vselrIndexesBuf, sumUb, maxUb, stage1PongTensor, expUb, sumUb, maxUb,
                 attenMaskUb, pseUb, dropMaskUb, apiTmpBuffer, runInfo.halfS1RealSize, runInfo.s2RealSize,
-                pseInfo.pseStride, slopes, posShift, static_cast<T>(this->tilingData->inputParamsRegbase.scaleValue * runInfo.descaleQK), negativeFloatScalar,
+                pseInfo.pseStride, slopes, posShift, static_cast<T>(constInfo.scaleValue * runInfo.descaleQK), negativeFloatScalar,
                 this->dropMaskInfo.keepProb);
         } else if (runInfo.s2RealSize == 128) {
             ProcessVec1Vf<T, INPUT_T, OUTPUT_T, true, s1BaseSize, s2BaseSize, EQ_128, hasAtten, pseMode, hasDrop>(
                 stage1CastTensor, this->vselrIndexesBuf, sumUb, maxUb, stage1PongTensor, expUb, sumUb, maxUb,
                 attenMaskUb, pseUb, dropMaskUb, apiTmpBuffer, runInfo.halfS1RealSize, runInfo.s2RealSize,
-                pseInfo.pseStride, slopes, posShift, static_cast<T>(this->tilingData->inputParamsRegbase.scaleValue * runInfo.descaleQK), negativeFloatScalar,
+                pseInfo.pseStride, slopes, posShift, static_cast<T>(constInfo.scaleValue * runInfo.descaleQK), negativeFloatScalar,
                 this->dropMaskInfo.keepProb);
         } else if (runInfo.s2RealSize > 128 && runInfo.s2RealSize <= 256) {
             ProcessVec1Vf<T, INPUT_T, OUTPUT_T, true, s1BaseSize, s2BaseSize, GT_128_AND_LTE_256, hasAtten, pseMode, hasDrop>(
                 stage1CastTensor, this->vselrIndexesBuf, sumUb, maxUb, stage1PongTensor, expUb, sumUb, maxUb,
                 attenMaskUb, pseUb, dropMaskUb, apiTmpBuffer, runInfo.halfS1RealSize, runInfo.s2RealSize,
-                pseInfo.pseStride, slopes, posShift, static_cast<T>(this->tilingData->inputParamsRegbase.scaleValue), negativeFloatScalar,
+                pseInfo.pseStride, slopes, posShift, static_cast<T>(constInfo.scaleValue), negativeFloatScalar,
                 this->dropMaskInfo.keepProb);
         } else {
             ProcessVec1Vf<T, INPUT_T, OUTPUT_T, true, s1BaseSize, s2BaseSize, GT_64_AND_LTE_128, hasAtten, pseMode, hasDrop>(
                 stage1CastTensor, this->vselrIndexesBuf, sumUb, maxUb, stage1PongTensor, expUb, sumUb, maxUb,
                 attenMaskUb, pseUb, dropMaskUb, apiTmpBuffer, runInfo.halfS1RealSize, runInfo.s2RealSize,
-                pseInfo.pseStride, slopes, posShift, static_cast<T>(this->tilingData->inputParamsRegbase.scaleValue * runInfo.descaleQK), negativeFloatScalar,
+                pseInfo.pseStride, slopes, posShift, static_cast<T>(constInfo.scaleValue * runInfo.descaleQK), negativeFloatScalar,
                 this->dropMaskInfo.keepProb);
         }
     }
@@ -1898,7 +2176,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Process
     // ===================DataCopy to L1 ====================
     this->stage1OutQue[stage1Offset].template EnQue(stage1CastTensor);
     this->stage1OutQue[stage1Offset].template DeQue<INPUT_T>();
-    scmTensor = scm[runInfo.taskIdMod2].AllocTensor<INPUT_T>();
+    scmTensor = scm[runInfo.taskIdMod2].template AllocTensor<INPUT_T>();
     if (likely(runInfo.halfS1RealSize != 0)) {
         if constexpr (IsSameType<INPUT_T, float>::value) {
             DataCopy(scmTensor[constInfo.subBlockIdx * vec1ScmBlockFp32], stage1CastTensor,
@@ -1917,7 +2195,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Process
         }
     }
     scm[runInfo.taskIdMod2].EnQue(scmTensor);
-    scm[runInfo.taskIdMod2].DeQue<INPUT_T>();
+    scm[runInfo.taskIdMod2].template DeQue<INPUT_T>();
     this->stage1OutQue[stage1Offset].template FreeTensor(stage1CastTensor);
     // ======================================================
     if (runInfo.s2LoopCount != 0) {
@@ -1947,7 +2225,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::WaitBmm
 
 S1S2_TEMPLATE
 __aicore__ inline int64_t FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::GetValueOffset(
-    RunInfo &runInfo)
+    RunInfo<isInfer> &runInfo)
 {
     // 计算gm上的offset
     int64_t bOffset = 0;
@@ -1982,7 +2260,7 @@ __aicore__ inline int64_t FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::GetV
 
 S1S2_TEMPLATE
 __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::IterateBmm2(
-    RunInfo &runInfo, LocalTensor<INPUT_T> &scmTensor)
+    RunInfo<isInfer> &runInfo, LocalTensor<INPUT_T> &scmTensor)
 {
     int64_t currentValueOffset = keyOffset[runInfo.taskIdMod3];
     if (constInfo.dSize != constInfo.dSizeV) {
@@ -2034,13 +2312,13 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Iterate
 
 S1S2_TEMPLATE
 __aicore__ inline int64_t FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::ComputeOffsetForSoftmax(
-    RunInfo &runInfo, const int64_t vec2S1Idx)
+    RunInfo<isInfer> &runInfo, const int64_t vec2S1Idx)
 {
     return vec2S1Idx * runInfo.vec2S1BaseSize;
 }
 
 S1S2_TEMPLATE
-__aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::ProcessVec2S2Split(RunInfo &runInfo) {
+__aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::ProcessVec2S2Split(RunInfo<isInfer> &runInfo) {
     runInfo.vec2S1RealSize = runInfo.vec2S1BaseSize;
     if (unlikely(runInfo.vec2S1RealSize == 0)) {
         return;
@@ -2052,7 +2330,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Process
     if (unlikely(runInfo.s2LoopCount == 0)) {
         DataCopy(vec2ResUb, bmm2Ub, vec2CalcSize);
     } else {
-        LocalTensor<T> expUb = softmaxExpBuf[runInfo.taskIdMod3].Get<T>();
+        LocalTensor<T> expUb = softmaxExpBuf[runInfo.taskIdMod3].template Get<T>();
         float deSCalePreVValue = 1.0f;
         if constexpr (IsSameType<INPUT_T, float8_e5m2_t>::value || IsSameType<INPUT_T, float8_e4m3_t>::value ||
             IsSameType<INPUT_T, hifloat8_t>::value) {
@@ -2095,7 +2373,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Process
 }
 
 S1S2_TEMPLATE
-__aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::ProcessVec2S2NonSplit(RunInfo &runInfo) {
+__aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::ProcessVec2S2NonSplit(RunInfo<isInfer> &runInfo) {
     runInfo.vec2S1RealSize = runInfo.vec2S1BaseSize;
     if (unlikely(runInfo.vec2S1RealSize == 0)) {
         return;
@@ -2110,7 +2388,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Process
 }
 
 S1S2_TEMPLATE
-__aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::ProcessVec2DSplit(RunInfo &runInfo) {
+__aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::ProcessVec2DSplit(RunInfo<isInfer> &runInfo) {
     // bmm2 result is on GM and global update data on UB
     runInfo.vec2S1BaseSize = 8192 / this->dBasicBlock;
     int64_t vec2LoopLimit = CeilDiv(runInfo.halfS1RealSize, runInfo.vec2S1BaseSize);
@@ -2162,7 +2440,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Process
                 IsSameType<INPUT_T, hifloat8_t>::value) {
                 deSCalePreVValue = this->deScaleVGm.GetValue(runInfo.deScaleKvOffset - 1);
             }
-            LocalTensor<T> expUb = softmaxExpBuf[runInfo.taskIdMod3].Get<T>()[vec2ExpBufOffset];
+            LocalTensor<T> expUb = softmaxExpBuf[runInfo.taskIdMod3].template Get<T>()[vec2ExpBufOffset];
             if (runInfo.s2LoopCount < runInfo.s2LoopLimit) {
                 if (runInfo.s2LoopCount == 1) {
                     FlashUpdateNew<T, INPUT_T, OUTPUT_T, 0xFF, true>(
@@ -2211,7 +2489,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Process
 }
 
 S1S2_TEMPLATE
-__aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::ProcessVec2(RunInfo &runInfo)
+__aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::ProcessVec2(RunInfo<isInfer> &runInfo)
 {
     if (runInfo.s2SizeThisBatch == 0) {
         return;
@@ -2271,7 +2549,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Process
                     IsSameType<INPUT_T, hifloat8_t>::value) {
                     deSCalePreVValue = this->deScaleVGm.GetValue(runInfo.deScaleKvOffset - 1);
                 }
-                LocalTensor<T> expUb = softmaxExpBuf[runInfo.taskIdMod3].Get<T>()[vec2ExpBufOffset];
+                LocalTensor<T> expUb = softmaxExpBuf[runInfo.taskIdMod3].template Get<T>()[vec2ExpBufOffset];
                 if (runInfo.s2LoopCount < runInfo.s2LoopLimit) {
                     if (runInfo.s2LoopCount == 1) {
                         FlashUpdateNew<T, INPUT_T, OUTPUT_T, dTemplateAlign64, true>(
@@ -2317,7 +2595,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Process
 S1S2_TEMPLATE
 template <typename VEC2_RES_T>
 __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Bmm2DataCopyOut(
-    RunInfo &runInfo, LocalTensor<VEC2_RES_T> &vec2ResUb, int64_t vec2S1Idx , int64_t vec2CalcSize)
+    RunInfo<isInfer> &runInfo, LocalTensor<VEC2_RES_T> &vec2ResUb, int64_t vec2S1Idx , int64_t vec2CalcSize)
 {
     LocalTensor<OUTPUT_T> attenOut;
     int64_t dSizeAligned64 = (int64_t)dVTemplateType;
@@ -2329,7 +2607,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Bmm2Dat
         if constexpr (implMode == ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION || IsSameType<INPUT_T, float>::value) {
             if (this->tilingData->inputParamsRegbase.implMode == static_cast<uint8_t>(ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION)) {
                 int64_t vec2MaxBufOffset = ComputeOffsetForSoftmax(runInfo, vec2S1Idx);
-                LocalTensor<float> maxTensor = softmaxMaxBuf[runInfo.multiCoreIdxMod3].Get<float>()[vec2MaxBufOffset];
+                LocalTensor<float> maxTensor = softmaxMaxBuf[runInfo.multiCoreIdxMod3].template Get<float>()[vec2MaxBufOffset];
                 InvalidLineUpdate<T, dTemplateAlign64>(vec2ResUb, vec2ResUb, maxTensor, runInfo.vec2S1RealSize,
                     dSizeAligned64, this->negativeFloatScalar, 0.0);
             }
@@ -2339,7 +2617,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Bmm2Dat
         stage2OutQue[0].DeQue<OUTPUT_T>();
     } else {
         stage2OutQue[runInfo.taskIdMod2].EnQue(vec2ResUb);
-        stage2OutQue[runInfo.taskIdMod2].DeQue<OUTPUT_T>();
+        stage2OutQue[runInfo.taskIdMod2].template DeQue<OUTPUT_T>();
         attenOut = vec2ResUb;
     }
 
@@ -2352,31 +2630,34 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Bmm2Dat
     }
     dataCopyParams.dstStride = constInfo.attentionOutStride;
     int64_t attenOutOffset = constInfo.dSizeV;
-    int64_t subBlockS1Offset = constInfo.subBlockIdx * runInfo.firstHalfS1RealSize * constInfo.dSizeV;  // BNSD
 
     if constexpr (layout == LayOutTypeEnum::LAYOUT_TND) {
         attenOutOffset = constInfo.n2GDv;
-        subBlockS1Offset = constInfo.subBlockIdx * runInfo.firstHalfS1RealSize * constInfo.n2GDv;
     } else {
         if (constInfo.layoutType == (uint8_t)LayOutTypeEnum::LAYOUT_BSH) {
             attenOutOffset = constInfo.n2GDv;
-            subBlockS1Offset = constInfo.subBlockIdx * runInfo.firstHalfS1RealSize * constInfo.n2GDv;
         } else if (constInfo.layoutType == (uint8_t)LayOutTypeEnum::LAYOUT_SBH) {
             attenOutOffset = constInfo.bN2GDv;
-            subBlockS1Offset = constInfo.subBlockIdx * runInfo.firstHalfS1RealSize * constInfo.bN2GDv;
+        }
+        if constexpr (isInfer) {
+            if (constInfo.isBSNDOut == 1) {
+                attenOutOffset = constInfo.n2GDv;
+            }
         }
     }
 
-    uint64_t outQCoreOffset = runInfo.outOffset + subBlockS1Offset;
     dataCopyParams.blockCount = runInfo.vec2S1RealSize;
-    DataCopyPad(this->attentionOutGm[outQCoreOffset + vec2S1Idx * runInfo.vec2S1BaseSize * attenOutOffset],
+    DataCopyPad(this->attentionOutGm[runInfo.attentionOutOffset + vec2S1Idx * runInfo.vec2S1BaseSize * attenOutOffset],
                 attenOut, dataCopyParams);
 }
 
 S1S2_TEMPLATE
 __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::SoftmaxDataCopyOut(
-    RunInfo &runInfo)
+    RunInfo<isInfer> &runInfo)
 {
+    if constexpr (isInfer) {
+        return;
+    }
     if (unlikely(runInfo.halfS1RealSize == 0)) {
         return;
     }
@@ -2398,7 +2679,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Softmax
     int64_t calculateSize = runInfo.halfS1RealSize * fp32BaseSize;
 
     // Copy sum to gm
-    LocalTensor<float> sumTensor = softmaxSumBuf[runInfo.multiCoreIdxMod3].Get<float>();
+    LocalTensor<float> sumTensor = softmaxSumBuf[runInfo.multiCoreIdxMod3].template Get<float>();
     LocalTensor<float> sumOutTensor = sumBrdcst.AllocTensor<float>();
     fa::BroadcastMaxSum(sumOutTensor, sumTensor, runInfo.halfS1RealSize);
     sumBrdcst.EnQue(sumOutTensor);
@@ -2407,7 +2688,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Softmax
     this->sumBrdcst.template FreeTensor(sumOutTensor);
 
     // Copy max to gm
-    LocalTensor<float> maxTensor = softmaxMaxBuf[runInfo.multiCoreIdxMod3].Get<float>();
+    LocalTensor<float> maxTensor = softmaxMaxBuf[runInfo.multiCoreIdxMod3].template Get<float>();
     if constexpr (!IsSameType<INPUT_T, float>::value || !containAllOptionalInput) {
         LocalTensor<float> maxOutTensor = maxBrdcst.AllocTensor<float>();
         fa::BroadcastMaxSum(maxOutTensor, maxTensor, runInfo.halfS1RealSize);

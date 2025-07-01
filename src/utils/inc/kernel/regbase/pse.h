@@ -103,8 +103,8 @@ __aicore__ inline void DataCopyInAlign8(LocalTensor<INPUT_T> &dstTensor, GlobalT
     }
 }
 
-template <bool hasPse>
-__aicore__ inline int64_t PseComputeOffset(RunInfo &runInfo, ConstInfo &constInfo, PseInfo &pseInfo)
+template <bool hasPse, bool isInfer = false>
+__aicore__ inline int64_t PseComputeOffset(RunInfo<isInfer> &runInfo, ConstInfo<isInfer> &constInfo, PseInfo &pseInfo)
 {
     if constexpr (hasPse == true) {
         int64_t bOffset = 0;
@@ -134,8 +134,8 @@ __aicore__ inline int64_t PseComputeOffset(RunInfo &runInfo, ConstInfo &constInf
     }
 }
 
-template <bool hasPse>
-__aicore__ inline int64_t PseAlibiComputeOffset(RunInfo &runInfo, ConstInfo &constInfo, PseInfo &pseInfo)
+template <bool hasPse, bool isInfer = false>
+__aicore__ inline int64_t PseAlibiComputeOffset(RunInfo<isInfer> &runInfo, ConstInfo<isInfer> &constInfo, PseInfo &pseInfo)
 {
     if constexpr (hasPse == true) {
         int64_t bOffset = (runInfo.boIdx % pseInfo.pseBSize) * constInfo.n2G * pseInfo.pseS2Size * pseInfo.pseS1Size;
@@ -181,8 +181,8 @@ __aicore__ inline int64_t PseAlibiComputeOffset(RunInfo &runInfo, ConstInfo &con
     }
 }
 
-template <bool hasPse>
-__aicore__ inline bool NeedPseAlibiCompute(RunInfo &runInfo, ConstInfo &constInfo, PseInfo &pseInfo)
+template <bool hasPse, bool isInfer = false>
+__aicore__ inline bool NeedPseAlibiCompute(RunInfo<isInfer> &runInfo, ConstInfo<isInfer> &constInfo, PseInfo &pseInfo)
 {
     if constexpr (hasPse == true) {
         // Alibi编码只计算下三角
@@ -196,9 +196,9 @@ __aicore__ inline bool NeedPseAlibiCompute(RunInfo &runInfo, ConstInfo &constInf
     }
 }
 
-template <typename T, typename INPUT_T, bool hasPse>
+template <typename T, typename INPUT_T, bool hasPse, bool isInfer = false>
 __aicore__ inline void PseAlibiCopyIn(LocalTensor<INPUT_T> &dstTensor, GlobalTensor<INPUT_T> &srcTensor,
-                                      RunInfo &runInfo, ConstInfo &constInfo, PseInfo &pseInfo)
+                                      RunInfo<isInfer> &runInfo, ConstInfo<isInfer> &constInfo, PseInfo &pseInfo)
 {
     if constexpr (hasPse == true) {
         if (!NeedPseAlibiCompute<hasPse>(runInfo, constInfo, pseInfo)) {
@@ -222,9 +222,9 @@ __aicore__ inline void PseAlibiCopyIn(LocalTensor<INPUT_T> &dstTensor, GlobalTen
     }
 }
 
-template <typename T, typename INPUT_T, bool hasPse>
+template <typename T, typename INPUT_T, bool hasPse, bool isInfer = false>
 __aicore__ inline void PseCopyIn(LocalTensor<INPUT_T> &dstTensor, GlobalTensor<INPUT_T> &srcTensor,
-                                 RunInfo &runInfo, ConstInfo &constInfo, PseInfo &pseInfo)
+                                 RunInfo<isInfer> &runInfo, ConstInfo<isInfer> &constInfo, PseInfo &pseInfo)
 {
     if constexpr (hasPse == true) {
         if (pseInfo.pseEncodeType == pseEncodeALibiS2Full) {
@@ -249,9 +249,9 @@ __aicore__ inline void PseCopyIn(LocalTensor<INPUT_T> &dstTensor, GlobalTensor<I
     }
 }
 
-template <typename T, typename INPUT_T, bool hasPse>
+template <typename T, typename INPUT_T, bool hasPse, bool isInfer = false>
 __aicore__ inline void PseCopyIn(TQue<QuePosition::VECIN, 1> &pseInQue, GlobalTensor<INPUT_T> &srcTensor,
-                                 RunInfo &runInfo, ConstInfo &constInfo, PseInfo &pseInfo)
+                                 RunInfo<isInfer> &runInfo, ConstInfo<isInfer> &constInfo, PseInfo &pseInfo)
 {
     if constexpr (hasPse == true) {
         LocalTensor<INPUT_T> pseUb = pseInQue.template AllocTensor<INPUT_T>();
@@ -281,8 +281,8 @@ __aicore__ inline void PseCopyIn(TQue<QuePosition::VECIN, 1> &pseInQue, GlobalTe
     }
 }
 
-template <typename T, typename INPUT_T, bool hasPse>
-__aicore__ inline void ComputeInnerPseOffset(float &slopes, float &posShift, RunInfo &runInfo, ConstInfo &constInfo,
+template <typename T, typename INPUT_T, bool hasPse, bool isInfer = false>
+__aicore__ inline void ComputeInnerPseOffset(float &slopes, float &posShift, RunInfo<isInfer> &runInfo, ConstInfo<isInfer> &constInfo,
                                              PseInfo &pseInfo, __gm__ uint8_t *pseSlope)
 {
     if constexpr (hasPse)

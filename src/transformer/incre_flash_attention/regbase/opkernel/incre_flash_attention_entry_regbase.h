@@ -106,8 +106,8 @@ using namespace AscendC;
     tPipe.InitBuffer(vec1ScmPong, 1, vec1ResultSize);                                                                       \
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.bmm1, (TCubeTiling *)nullptr, op.bmm2, (TCubeTiling *)nullptr);      \
     op.Init(query, key, value, pseShift, nullptr, nullptr, attenMask, nullptr, actualSeqLengthsQ,                           \
-      actualSeqLengths, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, attentionOut, user, vec1ScmPing,              \
-      vec1ScmPong, tilingData, &tPipe);                                                                                     \
+      actualSeqLengthsKV, blockTable, queryPaddingSize, kvPaddingSize, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,      \
+      softmaxLse, attentionOut, user, vec1ScmPing, vec1ScmPong, tilingData, &tPipe);                                              \
     op.Process();                                                                                                           \
   } while (0)
 #endif

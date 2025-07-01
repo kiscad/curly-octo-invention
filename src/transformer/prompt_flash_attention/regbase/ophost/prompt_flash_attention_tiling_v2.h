@@ -121,7 +121,8 @@ protected:
         uint32_t s1, uint32_t s2);
     bool CheckInnerPrecise(ContextParamsForPFATiling& contextKeyParams, PromptFlashAttentionTilingData& tilingData);
     bool CheckMaskTypeAndShape(ContextParamsForPFATiling& contextKeyParams, PromptFlashAttentionTilingData& tilingData);
-    bool CheckSparseMode(ContextParamsForPFATiling& contextKeyParams, uint32_t s, PromptFlashAttentionTilingData& tilingData);
+    void SetSparseType(uint32_t qS);
+    bool CheckSparseMode(ContextParamsForPFATiling& contextKeyParams, uint32_t qS, PromptFlashAttentionTilingData& tilingData);
     bool CheckPACrossover(ContextParamsForPFATiling& contextKeyParams, PFAShapeInfo& queryShapeInfo,
         PFAShapeInfo& keyShapeInfo, PromptFlashAttentionTilingData& tilingData);
     bool CheckMaskCrossover(ContextParamsForPFATiling& contextKeyParams, PFAShapeInfo& queryShapeInfo, 
@@ -196,7 +197,9 @@ protected:
         std::vector<int64_t>& actualSeqLengthsKV, PromptFlashAttentionTilingData& tilingData);
     ge::graphStatus ComputeTilingKey(uint64_t& tilingKey, ContextParamsForPFATiling& contextKeyParams,
         uint32_t& blockDimToBeSet, PromptFlashAttentionTilingData& tilingData);
+    void SetAttenMaskCompressMode();
     void PFATilingDataconvert(PromptFlashAttentionTilingData& tilingData);
+    void SetMultiCoreParamsRegbase(int64_t totalSize, int64_t coreNum);
 protected:
     ContextParamsForPFATiling* contextKeyParamsPtr = nullptr;
     int64_t ubSizeRemain = 1;
@@ -271,6 +274,8 @@ protected:
     matmul_tiling::PlatformInfo ascendPlatformInfo;
 
     bool faRunFlag_ = false;
+    uint8_t attenMaskShapeType = 0; // 0: (B,N2,G,S1,S2), 1: (B,1,1,S1,S2), 2: (1,1,1,S1,S2)
+    uint8_t sparseType = 0;
     FlashAttentionScoreSimplifiedTilingData faTilingAdapter;
 #endif
 };
