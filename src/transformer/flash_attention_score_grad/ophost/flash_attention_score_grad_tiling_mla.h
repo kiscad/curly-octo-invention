@@ -18,6 +18,7 @@
 #include "tiling/tiling_base.h"
 #include "tiling/tiling_type.h"
 #include "flash_attention_score_grad_tiling_mla_def.h"
+#include "flash_attention_score_grad_tiling_common.h"
 
 namespace optiling {
 struct MlaBaseInfoParams {
@@ -33,12 +34,22 @@ struct MlaBaseInfoParams {
     int64_t b;
     int64_t t1;
     int64_t t2;
+    int64_t n1;
     int64_t n2;
     int64_t g;
-    int64_t d;
+    int64_t d; // the headdim of query or key
     int64_t qSize;
+    int64_t s1;
+    int64_t s2;
+    int64_t dv; // the headdim of value
     uint32_t sparseMode;
-    
+    float keepProb;
+    const char *inputLayout;
+    bool eaqualActSeqLen{true};
+    bool pseEnable{false};
+    bool dropMskEnable{false};
+    bool attenMskEnable{false};
+
     int64_t dqWorkSpaceOffset;
     int64_t dkWorkSpaceOffset;
     int64_t dvWorkSpaceOffset;
@@ -47,6 +58,20 @@ struct MlaBaseInfoParams {
     int64_t mm2WorkspaceOffset;
     int64_t pWorkspaceOffset;
     int64_t dssWorkspaceOffset;
+    std::vector<int64_t> actualSeqQlen;
+    std::vector<int64_t> actualSeqKvlen;
+};
+
+struct MultiHeadLatentAttentionGradCompileInfo {
+    uint32_t aivNum;
+    uint32_t aicNum;
+    uint64_t ubSize;
+    uint64_t l1Size;
+    uint64_t l0aSize;
+    uint64_t l0bSize;
+    uint64_t l0cSize;
+    uint64_t l2CacheSize;
+    int64_t coreNum;
 };
 
 class FlashAttentionScoreGraTilingMla : public TilingBaseClass {
@@ -65,6 +90,11 @@ protected:
     uint64_t GetTilingKey() const override;
     ge::graphStatus GetWorkspaceSize() override;
     ge::graphStatus PostTiling() override;
+    ge::graphStatus SetBaseInfo();
+    ge::graphStatus SetAttrsInfo();
+    bool IsShapeCapable();
+    bool IsAttenMskCapable();
+
 private:
     MlaBaseInfoParams fBaseParams;
 };

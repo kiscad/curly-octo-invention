@@ -23,221 +23,211 @@ using namespace AscendC;
 
 namespace optiling {
 
-constexpr uint32_t QUERY = 0;
-constexpr uint32_t ATTEN_MASK = 7;
-constexpr uint32_t DROP_MASK = 5;
-
-constexpr uint32_t PSE_SHIFT = 4;
-
-constexpr uint32_t SCALEVALUE = 0;
-constexpr uint32_t INPUT_LAYOUT = 5;
-constexpr uint32_t KEEP_PROB = 1;
-constexpr uint32_t SPARSEMODE_INDEX = 7;
-constexpr uint32_t SPARSEMODE_3 = 3;
-constexpr uint32_t SPARSEMODE_0 = 0;
-constexpr uint32_t ACTUAL_SEQ_QLEN_INDEX = 13;
-constexpr uint32_t ACTUAL_SEQ_KVLEN_INDEX = 14;
-
 constexpr int64_t ATTEN_MASK_DIM_NUM = 2;
 constexpr int64_t ATTEN_MASK_NUM = 2048;
 constexpr int64_t S_MAX = 8192;
 
-int64_t seqQShapeSize;
-uint32_t vectorCoreNum;
-float scaleValue;
-float keep_prob;
-int64_t b;
-int64_t t1;
-int64_t t2;
-int64_t n1;
-int64_t n2;
-int64_t d;
-int64_t g;
-int64_t qSize;
-int64_t kvSize;
-int64_t sfmgSize;
-uint32_t sparseMode;
-
-struct MultiHeadLatentAttentionGradCompileInfo {
-    uint32_t aivNum;
-    uint32_t aicNum;
-    uint64_t ubSize;
-    uint64_t l1Size;
-    uint64_t l0aSize;
-    uint64_t l0bSize;
-    uint64_t l0cSize;
-    uint64_t l2CacheSize;
-    int64_t coreNum;
-};
-
-FlashAttentionGradMlaTilingData tilingData;
-
-ge::graphStatus FlashAttentionScoreGraTilingMla::GetPlatformInfo()
+ge::graphStatus FlashAttentionScoreGraTilingMla::GetShapeAttrsInfo()
 {
-    auto platformInfoPtr = context_->GetPlatformInfo();
-    if (platformInfoPtr == nullptr) {
-        auto compileInfoPtr = reinterpret_cast<const FlashAttentionScoreGradCompileInfo *>(context_->GetCompileInfo());
-        OPS_ERR_IF(compileInfoPtr == nullptr, OPS_REPORT_VECTOR_INNER_ERR(context_, "compile_info is null"),
-                   return ge::GRAPH_FAILED);
-
-        aicoreParams_.blockDim = compileInfoPtr->aivNum;
-        aicoreParams_.aicNum = compileInfoPtr->aicNum;
-        aicoreParams_.ubSize = compileInfoPtr->ubSize;
-        aicoreParams_.l1Size = compileInfoPtr->l1Size;
-        aicoreParams_.l0aSize = compileInfoPtr->l0aSize;
-        aicoreParams_.l0bSize = compileInfoPtr->l0bSize;
-        aicoreParams_.l0cSize = compileInfoPtr->l0cSize;
-    } else {
-        auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfoPtr);
-        aicoreParams_.blockDim = ascendcPlatform.GetCoreNumAiv();
-        aicoreParams_.aicNum = ascendcPlatform.GetCoreNumAic();
-        ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, aicoreParams_.ubSize);
-        ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L1, aicoreParams_.l1Size);
-        ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_A, aicoreParams_.l0aSize);
-        ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_B, aicoreParams_.l0bSize);
-        ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_C, aicoreParams_.l0cSize);
+    auto ret = SetAttrsInfo();
+    if (ret != ge::GRAPH_SUCCESS) {
+        return ret;
     }
 
-    OPS_ERR_IF((aicoreParams_.blockDim == 0) || (aicoreParams_.aicNum == 0),
-               OPS_REPORT_VECTOR_INNER_ERR(context_, "num of coreNum(aivNum) is %lu, num of aicNum is %lu.",
-                                           aicoreParams_.blockDim, aicoreParams_.aicNum),
-               return ge::GRAPH_FAILED);
+    ret = SetBaseInfo();
+    return ret;
+}
+
+
+ge::graphStatus FlashAttentionScoreGraTilingMla::SetAttrsInfo()
+{
+    // option input
+    auto pseShape = context_->GetOptionalInputShape(PSE_SHIFT);
+    auto dropMask = context_->GetOptionalInputShape(DROP_MASK);
+    auto attenMaskShape = context_->GetOptionalInputShape(ATTEN_MASK);
+
+    fBaseParams.attenMskEnable = attenMaskShape != nullptr;
+    if (fBaseParams.attenMskEnable) {
+        auto storageShape = attenMaskShape->GetStorageShape();
+        auto maskShapeDims = storageShape.GetDimNum();
+        if (maskShapeDims != ATTEN_MASK_DIM_NUM) {
+            OPS_LOG_I(context_, "FlashAttentionScoreGradMla not support attenMaskShape dim num: %lu", maskShapeDims);
+            return ge::GRAPH_PARAM_INVALID;
+        }
+
+        auto dim0 = storageShape.GetDim(0);
+        auto dim1 = storageShape.GetDim(1);
+        if ((dim0 != ATTEN_MASK_NUM) && (dim1 != ATTEN_MASK_NUM)) {
+            OPS_LOG_I(context_, "FlashAttentionScoreGradMla attenMaskShape should be 2048 * 2048.");
+            return ge ::GRAPH_PARAM_INVALID;
+        }
+    }
+
+    // attr
+    fBaseParams.scaleValue = *context_->GetAttrs()->GetAttrPointer<float>(SCALE_VALUE);
+    fBaseParams.keepProb = *context_->GetAttrs()->GetAttrPointer<float>(KEEP_PROB);
+    fBaseParams.inputLayout = context_->GetAttrs()->GetAttrPointer<char>(INPUT_LAYOUT);
+    fBaseParams.sparseMode = *context_->GetAttrs()->GetAttrPointer<int>(SPARSE_MODE);
+
+    OPS_ERR_IF((fBaseParams.keepProb <= 0 || fBaseParams.keepProb > 1),
+               OPS_REPORT_VECTOR_INNER_ERR(context_, "keepProb is illegal."), return ge::GRAPH_FAILED);
+
+    fBaseParams.dropMskEnable = (dropMask != nullptr || fBaseParams.keepProb < 1.0f);
+    if (context_->GetAttrs()->GetAttrNum() > static_cast<size_t>(PSETYPE)) {
+        auto pseType = *context_->GetAttrs()->GetAttrPointer<int>(PSETYPE);
+        fBaseParams.pseEnable = (pseShape != nullptr || pseType != 1);
+    }
 
     return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus FlashAttentionScoreGraTilingMla::GetShapeAttrsInfo()
+ge::graphStatus FlashAttentionScoreGraTilingMla::SetBaseInfo()
 {
-    auto compileInfoPtr = context_->GetCompileInfo<MultiHeadLatentAttentionGradCompileInfo>();
-
-    // setTilingData
+    if (strcmp(fBaseParams.inputLayout, TND_STR) != 0) {
+        OPS_LOG_I(context_, "FlashAttentionScoreGradMla only support TND inputLayout, now is %s.",
+                  fBaseParams.inputLayout);
+        return ge ::GRAPH_PARAM_INVALID;
+    }
     const gert::StorageShape *queryShape = context_->GetInputShape(0);
     const gert::StorageShape *keyShape = context_->GetInputShape(1);
+    const gert::StorageShape *valueShape = context_->GetInputShape(2);
 
-    // calcu tiling params
-    vectorCoreNum = compileInfoPtr->aivNum;
-    scaleValue = *(context_->GetAttrs()->GetAttrPointer<float>(SCALEVALUE));
-    sparseMode = *(context_->GetAttrs()->GetAttrPointer<int>(SPARSEMODE_INDEX));
+    auto actualSeqQLenTensor = context_->GetOptionalInputTensor(ACTUAL_SEQ_Q_LEN);
+    auto actualSeqKvLenTensor = context_->GetOptionalInputTensor(ACTUAL_SEQ_KV_LEN);
+    auto qStartTensor = context_->GetOptionalInputTensor(Q_START_IDX);
+    auto kvStartTensor = context_->GetOptionalInputTensor(KV_START_IDX);
 
-    // base shape
-    t1 = queryShape->GetStorageShape().GetDim(0);
-    t2 = keyShape->GetStorageShape().GetDim(0);
-    n1 = queryShape->GetStorageShape().GetDim(1);
-    n2 = keyShape->GetStorageShape().GetDim(1);
-    d = queryShape->GetStorageShape().GetDim(2);
-    g = n1 / n2;
+    if (actualSeqQLenTensor == nullptr || actualSeqKvLenTensor == nullptr) {
+        OPS_LOG_E(context_, "actualSeqQLenTensor or actualSeqKvLenTensor is nullptr");
+        return ge::GRAPH_FAILED;
+    }
+    if (qStartTensor != nullptr || kvStartTensor != nullptr) {
+        OPS_LOG_I(context_, "FlashAttentionScoreGradMla not support q_start_idx or kv_start_idx.");
+        return ge::GRAPH_PARAM_INVALID;
+    }
 
-    qSize = t1 * n2 * g * d;
-    kvSize = t2 * n2 * 1 * d;
-    sfmgSize = t1 * n1 * 8;
+    const int64_t *qValue = actualSeqQLenTensor->GetData<int64_t>();
+    const int64_t *kvValue = actualSeqKvLenTensor->GetData<int64_t>();
+    const size_t seqQShapeSize = static_cast<size_t>(actualSeqQLenTensor->GetShapeSize());
+    const size_t kvSeqShapeSize = static_cast<size_t>(actualSeqKvLenTensor->GetShapeSize());
 
-    keep_prob = *context_->GetAttrs()->GetAttrPointer<float>(KEEP_PROB);
-    OPS_ERR_IF((keep_prob <= 0 || keep_prob > 1), OPS_REPORT_VECTOR_INNER_ERR(context_, "keepProb is illegal."),
+    OPS_ERR_IF((qValue == nullptr || kvValue == nullptr),
+               OPS_REPORT_VECTOR_INNER_ERR(context_, "qValue or kvValue is nullptr."), return ge::GRAPH_FAILED);
+    OPS_ERR_IF((seqQShapeSize != kvSeqShapeSize),
+               OPS_REPORT_VECTOR_INNER_ERR(context_, "actualSeqQLenTensor shapeSize is not equal actualSeqKvLenTensor"),
                return ge::GRAPH_FAILED);
 
-    return ge::GRAPH_SUCCESS;
+    for (size_t i = 0; i < seqQShapeSize; i++) {
+        int64_t qSeqLen = (i == 0 ? qValue[i] : (qValue[i] - qValue[i - 1]));
+        int64_t kvSeqLen = (i == 0 ? kvValue[i] : (kvValue[i] - kvValue[i - 1]));
+        fBaseParams.actualSeqQlen.push_back(qSeqLen);
+        fBaseParams.actualSeqKvlen.push_back(kvSeqLen);
+        if (qSeqLen != kvSeqLen) {
+            fBaseParams.eaqualActSeqLen = false;
+        }
+    }
+
+    // base shape
+    fBaseParams.b = seqQShapeSize;
+    fBaseParams.queryType = static_cast<uint32_t>(context_->GetInputDesc(QUERY)->GetDataType());
+    fBaseParams.t1 = queryShape->GetStorageShape().GetDim(0);
+    fBaseParams.t2 = keyShape->GetStorageShape().GetDim(0);
+    fBaseParams.n1 = queryShape->GetStorageShape().GetDim(1);
+    fBaseParams.n2 = keyShape->GetStorageShape().GetDim(1);
+    fBaseParams.d = queryShape->GetStorageShape().GetDim(2);
+    fBaseParams.dv = valueShape->GetStorageShape().GetDim(2);
+    OPS_ERR_IF(fBaseParams.n2 == 0, OPS_REPORT_VECTOR_INNER_ERR(context_, "dim N2 is 0."), return ge::GRAPH_FAILED);
+    fBaseParams.g = fBaseParams.n1 / fBaseParams.n2;
+    fBaseParams.s1 = *std::max_element(fBaseParams.actualSeqQlen.begin(), fBaseParams.actualSeqQlen.end());
+    fBaseParams.s1 = *std::max_element(fBaseParams.actualSeqKvlen.begin(), fBaseParams.actualSeqKvlen.end());
+
+    return CheckTndShapeValid(context_, fBaseParams.t1, fBaseParams.n1, fBaseParams.d);
 }
 
 bool FlashAttentionScoreGraTilingMla::IsCapable()
 {
-    // fp32不支持
-    auto queryType = static_cast<uint32_t>(context_->GetInputDesc(QUERY)->GetDataType());
-    fBaseParams.queryType = queryType;
+    /**
+     * The basic template does not support the following features:
+     * 1. The dtype of float32
+     * 2. Layouts other than TND
+     * 3. Deterministic
+     * 4. Sparse mode not equal to 0 or 2 or 3
+     * 5. PSE
+     * 6. Drop mask
+     */
     if (fBaseParams.queryType == ge::DT_FLOAT) {
-        OPS_LOG_I(context_, "FlashAttentionScoreGradMla not support fp32.");
+        OPS_LOG_I(context_, "FlashAttentionScoreGradMla does not support float32.");
+        return false;
+    } else if (strcmp(fBaseParams.inputLayout, TND_STR) != 0) {
+        OPS_LOG_I(context_, "FlashAttentionScoreGradMla does not support Layouts other than TND, now is %s.",
+                  fBaseParams.inputLayout);
+        return false;
+    } else if (context_->GetDeterministic() == 1) {
+        OPS_LOG_I(context_, "FlashAttentionScoreGradMla does not support deterministic.");
+        return false;
+    } else if (fBaseParams.pseEnable) {
+        OPS_LOG_I(context_, "FlashAttentionScoreGradMla does not support PSE feature.");
+        return false;
+    } else if (fBaseParams.dropMskEnable) {
+        OPS_LOG_I(context_, "FlashAttentionScoreGradMla does not support dropMask feature.");
+        return false;
+    } else if (!IsAttenMskCapable()) {
         return false;
     }
 
-    const char *inputLayout = context_->GetAttrs()->GetAttrPointer<char>(INPUT_LAYOUT);
-    if (strcmp(inputLayout, "TND") != 0) {
-        OPS_LOG_I(context_, "FlashAttentionScoreGradMla layout should be TND.");
+    if (!IsShapeCapable()) {
+        OPS_LOG_I(context_, "FlashAttentionScoreGradMla does not support current input shape.");
         return false;
     }
 
-    // not support deterministic
-    OPS_LOG_D(context_, "Get deterministic flag is %d", context_->GetDeterministic());
-    if (context_->GetDeterministic() == 1) {
+    OPS_LOG_I(context_, "FlashAttentionScoreGradMla is capable.");
+    return true;
+}
+
+bool FlashAttentionScoreGraTilingMla::IsAttenMskCapable()
+{
+    if (fBaseParams.sparseMode != NO_MASK && fBaseParams.sparseMode != RIGHT_DOWN_CAUSAL) {
+        OPS_LOG_I(context_, "FlashAttentionScoreGradMla only support sparseMode=%d or %d, now is %d.", NO_MASK,
+                  RIGHT_DOWN_CAUSAL, fBaseParams.sparseMode);
+        return false;
+    } else if (fBaseParams.sparseMode == NO_MASK && fBaseParams.attenMskEnable) {
+        OPS_LOG_I(context_, "FlashAttentionScoreGradMla sparseMode=%d, but attenMask is exsit.",
+                  fBaseParams.sparseMode);
+        return false;
+    } else if (fBaseParams.sparseMode == RIGHT_DOWN_CAUSAL && !fBaseParams.attenMskEnable) {
+        OPS_LOG_I(context_, "FlashAttentionScoreGradMla sparseMode=%d, but attenMask is nullptr.",
+                  fBaseParams.sparseMode);
         return false;
     }
 
-    sparseMode = *(context_->GetAttrs()->GetAttrPointer<uint32_t>(SPARSEMODE_INDEX));
-    if (sparseMode != SPARSEMODE_3 && sparseMode != SPARSEMODE_0) {
-        OPS_LOG_I(context_, "FlashAttentionScoreGradMla sparseMode should be 3 or 0.");
+    return true;
+}
+
+bool FlashAttentionScoreGraTilingMla::IsShapeCapable()
+{
+    if (fBaseParams.d != fBaseParams.dv || fBaseParams.d != 128) {
         return false;
     }
 
-    auto attenMaskShape = context_->GetOptionalInputShape(ATTEN_MASK);
-    if (sparseMode == SPARSEMODE_3) {
-        if (attenMaskShape != nullptr && attenMaskShape->GetStorageShape().GetDimNum() != 0) {
-            auto storageShape = attenMaskShape->GetStorageShape();
-            auto maskShapeDims = storageShape.GetDimNum();
-            auto dim0 = storageShape.GetDim(0);
-            auto dim1 = storageShape.GetDim(1);
-            if (maskShapeDims != ATTEN_MASK_DIM_NUM) {
-                return false;
-            }
-            if ((dim0 != ATTEN_MASK_NUM) && (dim1 != ATTEN_MASK_NUM)) {
-                OPS_LOG_I(context_, "FlashAttentionScoreGradMla attenMaskShape should be 2048 * 2048.");
-                return false;
-            }
-        }
-    }
-
-    if (sparseMode == SPARSEMODE_0 && attenMaskShape != nullptr) {
-        OPS_LOG_I(context_, "FlashAttentionScoreGradMla attenMaskShape should be None when sparsemode is 0.");
+    if (fBaseParams.t1 != fBaseParams.t2 || !fBaseParams.eaqualActSeqLen || fBaseParams.s1 > S_MAX) {
         return false;
     }
 
-    auto pseShape = context_->GetOptionalInputShape(PSE_SHIFT);
-    if (pseShape != nullptr) {
-        OPS_LOG_I(context_, "FlashAttentionScoreGradMla pseShape should be None.");
-        return false;
-    }
-
-    auto dropMask = context_->GetOptionalInputDesc(DROP_MASK);
-    if (dropMask != nullptr) {
-        OPS_LOG_I(context_, "FlashAttentionScoreGradMla dropMask should be None.");
-        return false;
-    }
-
-    float epsilon = 1e-10f;
-    if (1.0f - keep_prob > epsilon) {
-        OPS_LOG_I(context_, "FlashAttentionScoreGradMla keep_prob should be 1.0.");
-        return false;
-    }
-
-    if (g < 4) {
-        OPS_LOG_I(context_, "FlashAttentionScoreGradMla G should be greater than 4.");
-        return false;
-    }
-
-    const gert::StorageShape *valueShape = context_->GetInputShape(2);
-    int64_t dimV = valueShape->GetStorageShape().GetDim(2);
-    if (d != dimV || d != 128) {
-        OPS_LOG_I(context_, "FlashAttentionScoreGradMla dimqkv should be 128.");
-        return false;
-    }
-
-    if (t1 != t2) {
-        OPS_LOG_I(context_, "FlashAttentionScoreGradMla t1 should be equals to t2.");
-        return false;
-    }
-
-    auto actualSeqQLenTensor = context_->GetOptionalInputTensor(ACTUAL_SEQ_QLEN_INDEX);
-    auto &actualSeqQLenShape = actualSeqQLenTensor->GetShape().GetStorageShape();
-    const int64_t *actQValue = actualSeqQLenTensor->GetData<int64_t>();
-    auto actualSeqKvLenTensor = context_->GetOptionalInputTensor(ACTUAL_SEQ_KVLEN_INDEX);
-    const int64_t *actKvValue = actualSeqKvLenTensor->GetData<int64_t>();
-    for (int64_t i = 0; i < actualSeqQLenShape.GetDim(0); ++i) {
-        if (i > 0 && actQValue[i] == actQValue[i - 1]) {
+    if (fBaseParams.g == 1) {
+        /*
+         * MHA support
+         */
+        if (fBaseParams.s1 < 512) {
+            return false;
+        } else if (fBaseParams.s1 < 1024 && fBaseParams.n1 < 4) {
             return false;
         }
-        if (actQValue[i] != actKvValue[i]) {
-            OPS_LOG_I(context_, "FlashAttentionScoreGradMla act_qkv_len should be equal");
-            return false;
-        }
-        if (i > 0 && actQValue[i] - actQValue[i - 1] > S_MAX) {
-            OPS_LOG_I(context_, "FlashAttentionScoreGradMla act_qkv_len should be less than %ld", S_MAX);
+    } else {
+        /*
+         * GQA only support
+         * 1. g >= 4
+         */
+        if (fBaseParams.g < 4) {
             return false;
         }
     }
@@ -247,25 +237,25 @@ bool FlashAttentionScoreGraTilingMla::IsCapable()
 
 ge::graphStatus FlashAttentionScoreGraTilingMla::DoOpTiling()
 {
-    auto actualSeqQlenTensor = context_->GetOptionalInputTensor(ACTUAL_SEQ_QLEN_INDEX);
-    if (actualSeqQlenTensor == nullptr) {
-        OPS_LOG_E(context_, "actualSeqQlenTensor or actualSeqKvlenTensor is nullptr");
-        return ge::GRAPH_FAILED;
-    }
-    seqQShapeSize = static_cast<int64_t>(actualSeqQlenTensor->GetShapeSize());
-    b = seqQShapeSize;
+    auto compileInfoPtr = context_->GetCompileInfo<MultiHeadLatentAttentionGradCompileInfo>();
+
+    int64_t qSize = fBaseParams.t1 * fBaseParams.n1 * fBaseParams.d;
+    int64_t kvSize = fBaseParams.t2 * fBaseParams.n2 * fBaseParams.d;
+    int64_t sfmgSize = fBaseParams.t1 * fBaseParams.n1 * 8;
+    uint32_t vectorCoreNum = compileInfoPtr->aivNum;
+
     tilingData.mlaTensorTilingData.set_coreNum(vectorCoreNum);
-    tilingData.mlaTensorTilingData.set_scaleValue(scaleValue);
-    tilingData.mlaTensorTilingData.set_b(b);
-    tilingData.mlaTensorTilingData.set_t1(t1);
-    tilingData.mlaTensorTilingData.set_t2(t2);
-    tilingData.mlaTensorTilingData.set_n2(n2);
-    tilingData.mlaTensorTilingData.set_g(g);
-    tilingData.mlaTensorTilingData.set_d(d);
+    tilingData.mlaTensorTilingData.set_scaleValue(fBaseParams.scaleValue);
+    tilingData.mlaTensorTilingData.set_b(fBaseParams.b);
+    tilingData.mlaTensorTilingData.set_t1(fBaseParams.t1);
+    tilingData.mlaTensorTilingData.set_t2(fBaseParams.t2);
+    tilingData.mlaTensorTilingData.set_n2(fBaseParams.n2);
+    tilingData.mlaTensorTilingData.set_g(fBaseParams.g);
+    tilingData.mlaTensorTilingData.set_d(fBaseParams.d);
     tilingData.mlaTensorTilingData.set_qSize(qSize);
     tilingData.mlaTensorTilingData.set_kvSize(kvSize);
     tilingData.mlaTensorTilingData.set_sfmgSize(sfmgSize);
-    tilingData.mlaTensorTilingData.set_sparseMode(sparseMode);
+    tilingData.mlaTensorTilingData.set_sparseMode(fBaseParams.sparseMode);
     return ge::GRAPH_SUCCESS;
 }
 
@@ -376,6 +366,41 @@ ge::graphStatus FlashAttentionScoreGraTilingMla::PostTiling()
     return ge::GRAPH_SUCCESS;
 }
 
+
+ge::graphStatus FlashAttentionScoreGraTilingMla::GetPlatformInfo()
+{
+    auto platformInfoPtr = context_->GetPlatformInfo();
+    if (platformInfoPtr == nullptr) {
+        auto compileInfoPtr = reinterpret_cast<const FlashAttentionScoreGradCompileInfo *>(context_->GetCompileInfo());
+        OPS_ERR_IF(compileInfoPtr == nullptr, OPS_REPORT_VECTOR_INNER_ERR(context_, "compile_info is null"),
+                   return ge::GRAPH_FAILED);
+
+        aicoreParams_.blockDim = compileInfoPtr->aivNum;
+        aicoreParams_.aicNum = compileInfoPtr->aicNum;
+        aicoreParams_.ubSize = compileInfoPtr->ubSize;
+        aicoreParams_.l1Size = compileInfoPtr->l1Size;
+        aicoreParams_.l0aSize = compileInfoPtr->l0aSize;
+        aicoreParams_.l0bSize = compileInfoPtr->l0bSize;
+        aicoreParams_.l0cSize = compileInfoPtr->l0cSize;
+    } else {
+        auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfoPtr);
+        aicoreParams_.blockDim = ascendcPlatform.GetCoreNumAiv();
+        aicoreParams_.aicNum = ascendcPlatform.GetCoreNumAic();
+        ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, aicoreParams_.ubSize);
+        ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L1, aicoreParams_.l1Size);
+        ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_A, aicoreParams_.l0aSize);
+        ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_B, aicoreParams_.l0bSize);
+        ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_C, aicoreParams_.l0cSize);
+    }
+
+    OPS_ERR_IF((aicoreParams_.blockDim == 0) || (aicoreParams_.aicNum == 0),
+               OPS_REPORT_VECTOR_INNER_ERR(context_, "num of coreNum(aivNum) is %lu, num of aicNum is %lu.",
+                                           aicoreParams_.blockDim, aicoreParams_.aicNum),
+               return ge::GRAPH_FAILED);
+
+    return ge::GRAPH_SUCCESS;
+}
+
 ASCENDC_EXTERN_C ge::graphStatus TilingPrepareForMultiHeadLatentAttentionGrad(gert::TilingParseContext *context)
 {
     OPS_LOG_E_IF(context == nullptr, context, return ge::GRAPH_FAILED, "context is null.");
@@ -404,5 +429,8 @@ ASCENDC_EXTERN_C ge::graphStatus TilingPrepareForMultiHeadLatentAttentionGrad(ge
     return ge::GRAPH_SUCCESS;
 }
 
-REGISTER_TILING_TEMPLATE_WITH_SOCVERSION(FlashAttentionScoreGrad, FlashAttentionScoreGraTilingMla, std::vector<int32_t>({(int32_t)platform_ascendc::SocVersion::ASCEND910B, (int32_t)platform_ascendc::SocVersion::ASCEND910_93}), 15600);
+REGISTER_TILING_TEMPLATE_WITH_SOCVERSION(FlashAttentionScoreGrad, FlashAttentionScoreGraTilingMla,
+                                         std::vector<int32_t>({(int32_t)platform_ascendc::SocVersion::ASCEND910B,
+                                                               (int32_t)platform_ascendc::SocVersion::ASCEND910_93}),
+                                         1001);
 } // namespace optiling
