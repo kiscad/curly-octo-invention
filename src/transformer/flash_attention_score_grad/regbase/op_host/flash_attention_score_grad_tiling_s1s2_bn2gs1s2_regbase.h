@@ -95,6 +95,7 @@
      uint64_t l1Size;
      uint64_t l0aSize;
      uint64_t l0cSize;
+     uint64_t l2CacheSize;
  
      int64_t b;
      int64_t s1;
@@ -209,6 +210,7 @@
      virtual ge::graphStatus DoSparse();
      bool DoBn2s2Sparse();
      void GetIsDeterArr();
+     bool CheckExceedL2Cache();
      bool IsValid(int64_t blockIdx);
      void GetOffset(int64_t &currentDqOffset, int64_t &currentDkDvOffset, int64_t blockIdx);
      void JudgeIsNeedDeter(std::array<int64_t, CORE_LIST_NUM>& dqOffset, std::array<int64_t, CORE_LIST_NUM>& dkDvOffset, std::array<int64_t, CORE_LIST_NUM>& dqOffsetpre,

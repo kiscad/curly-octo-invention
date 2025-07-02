@@ -581,6 +581,7 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetPlatformInfo()
         fBaseParams.l1Size = compileInfoPtr->l1Size;
         fBaseParams.l0aSize = compileInfoPtr->l0aSize;
         fBaseParams.l0cSize = compileInfoPtr->l0cSize;
+        fBaseParams.l2CacheSize = compileInfoPtr->l2CacheSize;
     } else {
         auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfoPtr);
         socVersion = ascendcPlatform.GetSocVersion();
@@ -591,6 +592,7 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetPlatformInfo()
         ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L1, fBaseParams.l1Size);
         ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_A, fBaseParams.l0aSize);
         ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_C, fBaseParams.l0cSize);
+        ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L2, fBaseParams.l2CacheSize);
     }
     OPS_ERR_IF(
         (fBaseParams.coreNum == 0) || (fBaseParams.aicNum == 0), OPS_REPORT_VECTOR_INNER_ERR(context_, "num of coreNum(aivNum) is %lu, num of aicNum is %lu.",
@@ -1073,6 +1075,67 @@ void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetIsDeterArr()
         JudgeIsNeedDeter(dqOffset, dkDvOffset, dqOffsetpre, dkDvOffsetpre, calcNum, fBaseParams.noNeedDeter, dqNeedDeterpre, dkDvNeedDeterpre);
         calcNum++;
     }
+}
+
+bool FlashAttentionScoreGradTilingUs1s2Bs2Regbase::CheckExceedL2Cache()
+{
+    std::array<int64_t, CORE_LIST_NUM> dqOffset;
+    std::array<int64_t, CORE_LIST_NUM> dkDvOffset;
+    std::array<int64_t, CORE_LIST_NUM> loopIdx;
+    std::set<int> dqOffsetSet;
+    std::set<int> dkDvOffsetSet;
+    int64_t usedl2CacheSize = 0;
+    int64_t calcNum = 0;
+    int32_t inputSize = FP16_BYTES;
+    std::fill(std::begin(loopIdx), std::end(loopIdx), static_cast<int64_t>(0));
+
+    if (fBaseParams.queryType == ge::DT_FLOAT) {
+        inputSize = FP32_BYTES;
+    } else if (fBaseParams.queryType == ge::DT_BF16) {
+        inputSize = FP16_BYTES;
+    } else if (fBaseParams.queryType == ge::DT_FLOAT8_E5M2 || fBaseParams.queryType == ge::DT_FLOAT8_E4M3FN) {
+        inputSize = 1;
+    }
+
+    bool isExceed = false;
+    while (calcNum < fBaseParams.maxValidBBLen) {
+        for (uint16_t cBlockIdx = 0; cBlockIdx < fBaseParams.blockOuter; cBlockIdx++) {
+            while (!IsValid(fBaseParams.blockStarts[cBlockIdx] + loopIdx[cBlockIdx]) &&
+                   (fBaseParams.blockStarts[cBlockIdx] + loopIdx[cBlockIdx] < fBaseParams.blockEnds[cBlockIdx])) {
+                loopIdx[cBlockIdx]++;
+            }
+            if (fBaseParams.blockStarts[cBlockIdx] + loopIdx[cBlockIdx] >= fBaseParams.blockEnds[cBlockIdx]) {
+                dqOffset[cBlockIdx] = OUTINDEX;
+                dkDvOffset[cBlockIdx] = OUTINDEX;
+                continue;
+            }
+            int64_t validBlockIdx = fBaseParams.blockStarts[cBlockIdx] + loopIdx[cBlockIdx];
+            GetOffset(dqOffset[cBlockIdx], dkDvOffset[cBlockIdx], validBlockIdx);
+            loopIdx[cBlockIdx]++;
+
+            if (dqOffsetSet.find(dqOffset[cBlockIdx]) == dqOffsetSet.end()) {
+                dqOffsetSet.insert(dqOffset[cBlockIdx]);
+                // qSize + dxSize + dqSize(btyes)，2 means q and dx
+                usedl2CacheSize += (fBaseParams.s1Inner * S1CV_RATIO_DEFAULT * fBaseParams.d * inputSize * NUM_TWO +
+                                    fBaseParams.s1Inner * S1CV_RATIO_DEFAULT * fBaseParams.d * FP32_BYTES);
+            }
+            if (dkDvOffsetSet.find(dkDvOffset[cBlockIdx]) == dkDvOffsetSet.end()) {
+                dkDvOffsetSet.insert(dkDvOffset[cBlockIdx]);
+                // kSize + vSize + dkSize + dvSize(btyes)，2 means k/dk and v/dv
+                usedl2CacheSize += (fBaseParams.s2Inner * fBaseParams.d * inputSize * NUM_TWO +
+                                    fBaseParams.s2Inner * fBaseParams.d * FP32_BYTES * NUM_TWO);
+            }
+            if (usedl2CacheSize > fBaseParams.l2CacheSize) {
+                isExceed = true;
+                break;
+            }
+        }
+        if (isExceed) {
+            break;
+        }
+        calcNum++;
+    }
+    return isExceed;
 }
 
 void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::DoPreTiling()
@@ -2521,7 +2584,6 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::CheckAttenMaskShap
 ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::SaveToTilingData()
 {
     tilingData.s1s2BNGS1S2BaseParams.set_coreNum(fBaseParams.coreNum);
-
     // set tilingdata baseinfo
     tilingData.s1s2BNGS1S2BaseParams.set_b(fBaseParams.b);
     tilingData.s1s2BNGS1S2BaseParams.set_n2(fBaseParams.n2);
@@ -2530,7 +2592,6 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::SaveToTilingData()
     tilingData.s1s2BNGS1S2BaseParams.set_d(fBaseParams.d);
     tilingData.s1s2BNGS1S2BaseParams.set_d1(fBaseParams.d1);
     tilingData.s1s2BNGS1S2BaseParams.set_s2(fBaseParams.s2);
-
     tilingData.s1s2BNGS1S2BaseParams.set_pseOptional(fBaseParams.pseOptional);
     tilingData.s1s2BNGS1S2BaseParams.set_pseType(fBaseParams.pseType);
     tilingData.s1s2BNGS1S2BaseParams.set_pseShapeType(fBaseParams.pseShapeType);
@@ -2543,17 +2604,25 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::SaveToTilingData()
     tilingData.s1s2BNGS1S2BaseParams.set_scaleValue(fBaseParams.scaleValue);
     tilingData.s1s2BNGS1S2BaseParams.set_keepProb(fBaseParams.keepProb);
     tilingData.s1s2BNGS1S2BaseParams.set_keepProbUint8(fBaseParams.keepProbUint8);
-
     // fBaseParams.s1Token int64_t类型   tilingData.s1s2BNGS1S2BaseParams.s1Token  int32_t类型 防止溢出
     tilingData.s1s2BNGS1S2BaseParams.set_s1Token(fBaseParams.s1Token > INT32_MAX ? INT32_MAX : fBaseParams.s1Token);
     tilingData.s1s2BNGS1S2BaseParams.set_s2Token(fBaseParams.s2Token > INT32_MAX ? INT32_MAX : fBaseParams.s2Token);
-
     tilingData.s1s2BNGS1S2BaseParams.set_sparseMode(fBaseParams.sparseMode);
     tilingData.s1s2BNGS1S2BaseParams.set_attenMaskS2Size(fBaseParams.attenMaskS2Size);
     tilingData.s1s2BNGS1S2BaseParams.set_attenMaskCompressMode(fBaseParams.attenMaskCompressMode);
     tilingData.s1s2BNGS1S2BaseParams.set_seed(fBaseParams.seed);
     tilingData.s1s2BNGS1S2BaseParams.set_offset(fBaseParams.offset);
-
+    // 分核优化，对于超出l2 cache的case优先多个核处理BN下的S1S2
+    bool isExceedL2Cache = CheckExceedL2Cache();
+    bool isNoMaskCasual = fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::NO_MASK) &&
+                          fBaseParams.s1Token >= fBaseParams.s1 && fBaseParams.s2Token == 0;
+    bool isNoMask = fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::NO_MASK) &&
+                    fBaseParams.s1Token >= fBaseParams.s1 && fBaseParams.s2Token >= fBaseParams.s2;
+    tilingData.s1s2BNGS1S2BaseParams.set_isSplitByBlockIdx(isExceedL2Cache &&
+        fBaseParams.splitAxis == SplitAxisEnum::BN2GS1S2 && fBaseParams.layoutType != INPUT_FROAMT_TND &&
+        fBaseParams.s1 == fBaseParams.s2 && fBaseParams.blockOuter == fBaseParams.aicNum &&
+        (isNoMaskCasual || isNoMask || (fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::LEFT_UP_CAUSAL)) ||
+         (fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::RIGHT_DOWN_CAUSAL))));
     // s1/s2 split
     tilingData.s1s2BNGS1S2SplitCoreParams.set_s1Outer(fBaseParams.s1Outer);
     tilingData.s1s2BNGS1S2SplitCoreParams.set_s1Inner(fBaseParams.s1Inner);
@@ -2563,7 +2632,6 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::SaveToTilingData()
     tilingData.s1s2BNGS1S2SplitCoreParams.set_s2Outer(fBaseParams.s2Outer);
     tilingData.s1s2BNGS1S2SplitCoreParams.set_s2Inner(fBaseParams.s2Inner);
     tilingData.s1s2BNGS1S2SplitCoreParams.set_s2Tail(fBaseParams.s2Tail);
-
     tilingData.s1s2BNGS1S2SplitCoreParams.set_bandIdx(fBaseParams.bandIdx);
     tilingData.s1s2BNGS1S2BlockNumList.set_blockStarts(fBaseParams.blockStarts);
     tilingData.s1s2BNGS1S2BlockNumList.set_blockEnds(fBaseParams.blockEnds);

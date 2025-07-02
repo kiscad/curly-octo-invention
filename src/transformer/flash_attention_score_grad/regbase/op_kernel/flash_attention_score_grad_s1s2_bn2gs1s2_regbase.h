@@ -15,7 +15,7 @@
 #ifndef FLASH_ATTENTION_SCORE_GRAD_S1S2_BN2GS1S2_REGBASE_H_
 #define FLASH_ATTENTION_SCORE_GRAD_S1S2_BN2GS1S2_REGBASE_H_
 
-#include "regbase/dropmask.h"
+#include <math.h>
 #include "kernel_operator.h"
 #include "lib/matmul_intf.h"
 #include "matmul_modules/fag_custom_matmul_policy.h"
@@ -26,6 +26,7 @@
 #include "vector_api/vf_cast_transdata_deconflict.h"
 #include "matmul_modules/matmul_config.h"
 #include "vector_api/vf_ds_abs_reduce_max.h"
+#include "regbase/dropmask.h"
 
 #define FAG_CLASS_TEMPLATE                                                                                             \
     template <typename T1, typename T2, const bool IS_ATTEN_MASK = 0, const bool IS_PSE = 0, const bool IS_DROP = 0,   \
@@ -82,7 +83,8 @@ public:
     __aicore__ inline void UpdateToken(FagRunInfo &runInfo, int64_t bIdx);
     __aicore__ inline bool CheckIsValidBlock(FagRunInfo &runInfo, int64_t baseIdx, int64_t s1oDimIdx,
                                              int64_t s2oDimIdx);
-    __aicore__ inline int64_t GetNextValidIdx(FagRunInfo &runInfo, int64_t startIndex);
+    __aicore__ inline int64_t GetNextValidIdx(FagRunInfo &runInfo, int64_t startIndex, int64_t loopIdx=0);
+    __aicore__ inline int64_t GetNextValidIdxFromFormula(int64_t loopIdx);
     __aicore__ inline void SetTscmPreloadFlag(FagRunInfo &runInfo, FagTscmFlagData &flag, int64_t nextIndex, 
                                              uint64_t& nextDxOffset, uint64_t& nextQueryOffset);
     __aicore__ inline void IterateMm1Mm2(FagRunInfo &runInfo, int64_t nextIndex, int64_t computeBlockIdx = 0,
@@ -868,9 +870,11 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
     int64_t nextValidBlockInnerIdx = 0;
     int64_t blockInnerIdx = 0;
     int64_t dqkvBlockInnerIdx = 0;
-    nextValidBlockInnerIdx = GetNextValidIdx(runInfos[0], tilingData->s1s2BNGS1S2BlockNumList.blockStarts[cBlockIdx]);
+    int64_t curLoopIdx = 0; // just for continuous split core
+    nextValidBlockInnerIdx =
+        GetNextValidIdx(runInfos[0], tilingData->s1s2BNGS1S2BlockNumList.blockStarts[cBlockIdx], curLoopIdx);
     blockInnerIdx = nextValidBlockInnerIdx;
-    while (blockInnerIdx < tilingData->s1s2BNGS1S2BlockNumList.blockEnds[cBlockIdx] + 1) {
+    while (true) {
         isLastLoop = (blockInnerIdx == -1);
         dqkvBlockInnerIdx = blockInnerIdx; // save for dq dk dv next valid block index
         if (taskId > 0) {
@@ -879,9 +883,13 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
         }
         if (!isLastLoop) {
             SetRunInfo(runInfos[taskId & 1], taskId, blockInnerIdx);
-            blockInnerIdx++;
+            if (tilingData->s1s2BNGS1S2BaseParams.isSplitByBlockIdx) {
+                curLoopIdx++;
+            } else {
+                blockInnerIdx++;
+            }
             // get mm1 mm2 next valid block index and next s2 begin end
-            nextValidBlockInnerIdx = GetNextValidIdx(runInfos[(taskId + 1) & 1], blockInnerIdx);
+            nextValidBlockInnerIdx = GetNextValidIdx(runInfos[(taskId + 1) & 1], blockInnerIdx, curLoopIdx);
             IterateMm1Mm2(runInfos[taskId & 1], nextValidBlockInnerIdx);
             CopyInMaxSum<T2, VECTOR_BASEM>(constInfo, runInfos[taskId & 1], maxSumQue[taskId & 1], softmaxMaxGm,
                                            softmaxSumGm);
@@ -1134,20 +1142,81 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
 FAG_FUNCTION_TEMPLATE
 __aicore__ inline int64_t
 FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>::GetNextValidIdx(FagRunInfo &runInfo,
-                                                                                                int64_t blockInnerIdx)
+                                                                                                int64_t blockInnerIdx,
+                                                                                                int64_t curLoopIdx)
 {
-    int64_t nextValidBlockInnerIdx = blockInnerIdx;
-    while (!IsValid(runInfo, nextValidBlockInnerIdx)) {
+    if (!tilingData->s1s2BNGS1S2BaseParams.isSplitByBlockIdx) {
+        int64_t nextValidBlockInnerIdx = blockInnerIdx;
+        while (!IsValid(runInfo, nextValidBlockInnerIdx)) {
+            if (nextValidBlockInnerIdx >= tilingData->s1s2BNGS1S2BlockNumList.blockEnds[cBlockIdx]) {
+                return -1;
+            }
+            nextValidBlockInnerIdx++;
+        }
         if (nextValidBlockInnerIdx >= tilingData->s1s2BNGS1S2BlockNumList.blockEnds[cBlockIdx]) {
             return -1;
         }
-        nextValidBlockInnerIdx++;
+        return nextValidBlockInnerIdx;
+    } else {
+        return GetNextValidIdxFromFormula(curLoopIdx);
     }
-    if (nextValidBlockInnerIdx >= tilingData->s1s2BNGS1S2BlockNumList.blockEnds[cBlockIdx]) {
+}
+
+FAG_FUNCTION_TEMPLATE
+__aicore__ inline int64_t
+FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>::GetNextValidIdxFromFormula(int64_t loopIdx)
+{
+    int64_t continuousBlockNum = tilingData->s1s2BNGS1S2SplitCoreParams.maxValidBBLen > MAX_CONTINUOUS_BLOCK_NUM ?
+                                     MAX_CONTINUOUS_BLOCK_NUM :
+                                     tilingData->s1s2BNGS1S2SplitCoreParams.maxValidBBLen;
+    int64_t blockGroupIdx = loopIdx / continuousBlockNum;      // 第几组
+    int64_t blockGroupInnerIdx = loopIdx % continuousBlockNum; // 组内第几个
+
+    int64_t globalIdx = (tilingData->s1s2BNGS1S2BaseParams.coreNum >> 1) * continuousBlockNum * blockGroupIdx +
+                        cBlockIdx * continuousBlockNum + blockGroupInnerIdx;
+    int64_t totalPerBatchNum = 0;
+    if constexpr (!IS_ATTEN_MASK) {
+        totalPerBatchNum = constInfo.s1Outer * constInfo.s2Outer;
+    } else {
+        if (constInfo.s1Token >= constInfo.commonConstInfo.s1Size &&
+            constInfo.s2Token >= constInfo.commonConstInfo.s2Size) {
+            totalPerBatchNum = constInfo.s1Outer * constInfo.s2Outer;
+        } else {
+            totalPerBatchNum = (((constInfo.s1Outer << 1) - constInfo.s2Outer + 1) * constInfo.s2Outer) >> 1;
+        }
+    }
+
+    int64_t bIdx = globalIdx / totalPerBatchNum;
+    if (bIdx >= constInfo.bSize * constInfo.n2Size * constInfo.commonConstInfo.gSize) {
         return -1;
     }
-    return nextValidBlockInnerIdx;
-}
+
+    int64_t gDimTail = globalIdx % totalPerBatchNum;
+    int64_t s2Idx = 0;
+    int64_t s1Idx = 0;
+    if constexpr (!IS_ATTEN_MASK) {
+        s2Idx = gDimTail / constInfo.s1Outer;
+        s1Idx = gDimTail % constInfo.s1Outer;
+    } else {
+        if (constInfo.s1Token >= constInfo.commonConstInfo.s1Size &&
+            constInfo.s2Token >= constInfo.commonConstInfo.s2Size) {
+            s2Idx = gDimTail / constInfo.s1Outer;
+            s1Idx = gDimTail % constInfo.s1Outer;
+        } else {
+            float sqrt_delta = std::sqrt(((constInfo.s1Outer << 1) - 1) * (((constInfo.s1Outer << 1) - 1)) +
+                                         ((constInfo.s1Outer - 1 - gDimTail) << 3));
+            s2Idx = Ceil<int64_t>(((constInfo.s1Outer << 1) - 1) - sqrt_delta, 2);
+            s1Idx = gDimTail - ((((constInfo.s1Outer << 1) - 1 - s2Idx) * s2Idx) >> 1);
+        }
+    }
+
+    s2CvBegin = s2Idx * CUBE_BASEN;
+    s2CvEnd = s2CvBegin + CUBE_BASEN;     // 非尾块s2按照+CUBE_BASEN处理
+    if (s2Idx == constInfo.s2Outer - 1) { // 默认s2 cv tail相等
+        s2CvEnd = s2CvBegin + constInfo.s2Tail;
+    }
+    return bIdx * constInfo.s1Outer * constInfo.s2Outer + s2Idx * constInfo.s1Outer + s1Idx;
+} 
 
 FAG_FUNCTION_TEMPLATE
 __aicore__ inline void

@@ -125,6 +125,7 @@ constexpr uint32_t PSE_1_N2_G_SLOPE = 6;
 
 constexpr uint32_t PSE_COMPRESS_H = 1024;
 constexpr uint32_t VREG_SIZE = 256;
+constexpr uint32_t MAX_CONTINUOUS_BLOCK_NUM = 6;
 
 struct DeterConstInfo {
     uint8_t usedCubeCoreNum;

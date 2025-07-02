@@ -56,6 +56,7 @@ TILING_DATA_FIELD_DEF(int64_t, seed);
 TILING_DATA_FIELD_DEF(int64_t, offset);
 TILING_DATA_FIELD_DEF(uint32_t, attenMaskCompressMode);
 TILING_DATA_FIELD_DEF(uint32_t, attenMaskS2Size);
+TILING_DATA_FIELD_DEF(uint8_t, isSplitByBlockIdx);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(FlashAttentionScoreGradS1S2BNGS1S2BaseParamsRegbaseOp, FlashAttentionScoreGradS1S2BNGS1S2BaseParamsRegbase)
 
