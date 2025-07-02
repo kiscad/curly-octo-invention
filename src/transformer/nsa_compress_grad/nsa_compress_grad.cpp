@@ -43,18 +43,22 @@ extern "C" __global__ __aicore__ void nsa_compress_grad(GM_ADDR outputGrad,
 
     TPipe tPipe;
     KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_MIX_AIV_1_0);
-
-    if (TILING_KEY_IS(10000)) {
+#if (ORIG_DTYPE_OUTPUTGRAD == DT_FLOAT16)
+    if (TILING_KEY_IS(0)) {
         NsaCompressGradND<half> op;
         op.Init(outputGrad, input, weight, actSeqLenOptional, inputGrad, weightGrad, userWs, &tilingData, &tPipe);
         op.Process();
         op.MoveResult();
         tPipe.Destroy();
-    } else if (TILING_KEY_IS(10001)) {
+    } 
+#endif
+#if (ORIG_DTYPE_OUTPUTGRAD == DT_BF16)
+    if (TILING_KEY_IS(0)) {
         NsaCompressGradND<bfloat16_t> op;
         op.Init(outputGrad, input, weight, actSeqLenOptional, inputGrad, weightGrad, userWs, &tilingData, &tPipe);
         op.Process();
         op.MoveResult();
         tPipe.Destroy();
     }
+#endif
 }

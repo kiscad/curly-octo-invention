@@ -53,5 +53,5 @@ void InitAndRunNormalCase(int64_t headNum, int64_t headDim, int64_t blockSize, i
 TEST_F(Ts_NsaCompressGrad, nsa_compress_grad_base)
 {   
     InitAndRunNormalCase(128, 192, 32, 16, 13, 272, 4, 0, "TND", {0, 120, 140, 272}, ge::DT_FLOAT16, ge::DT_INT64,
-                         ge::GRAPH_SUCCESS, 10000);
+                         ge::GRAPH_SUCCESS, 0);
 }

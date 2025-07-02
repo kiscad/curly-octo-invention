@@ -149,14 +149,7 @@ ge::graphStatus NsaCompressGradTiling::GetWorkspaceSize() {
 
 uint64_t NsaCompressGradTiling::GetTilingKey() const
 {
-    uint64_t tilingKey = static_cast<uint64_t>(TilingKeyInfo::KEY_BF16);
-    const auto* kvDesc = context_->GetRequiredInputDesc(INDEXONE);
-    OPS_LOG_E_IF_NULL(context_, kvDesc, return ge::GRAPH_FAILED);
-    auto kvDtype = kvDesc->GetDataType();
-    if (kvDtype == ge::DT_FLOAT16) {
-        tilingKey = static_cast<uint64_t>(TilingKeyInfo::KEY_FP16);
-    }
-    return tilingKey;
+    return 0;
 }
 
 ge::graphStatus NsaCompressGradTiling::PostTiling()
