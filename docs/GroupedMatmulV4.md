@@ -291,16 +291,16 @@
         |groupType| x       | weight  |  scaleOptional | perTokenScaleOptional |out     |
         |:-------:|:-------:|:-------:| :-------    | :------   | :------ |
         |0/2|FLOAT8_E5M2/FLOAT8_E4M3FN  |FLOAT8_E5M2/FLOAT8_E4M3FN| FLOAT8_E8M0    | FLOAT8_E8M0    | BFLOAT16/FLOAT16/FLOAT32 |
-      - scaleOptional要满足下表（其中g为matmul组数即分组数，gi为第i个分组（下标从0开始））：
+      - scaleOptional要满足下表（其中g为matmul组数即分组数，g\_i为第i个分组（下标从0开始））：
         |groupType| 使用场景 | shape限制 |
         |:---------:|:---------:| :------ |
-        |0|weight单tensor|每个tensor 3维，非最低轴与weight相同，最低轴为Ceil(K / 64) * 2，即shape为（g, N, Ceil(K / 64) * 2）|
-        |2|weight单tensor|每个tensor 3维。shape为((K / 64) + g, N, 2)，scale\_i起始地址偏移为（(K0 + K1 + ...+ K\_{i-1}）/ 64 + g\_i）* N * 2，即scale_0的起始地址偏移为0，scale_1的起始地址偏移为（K0 / 64 + 1）* N * 2， scale_2的起始地址偏移为((K0 + K1) / 64 + 2) * N * 2, 依此类推|
+        |0|weight单tensor|每个tensor 3维，非最低轴与weight相同，最低轴为ceil(K / 64) * 2，即shape为（g, N, ceil(K / 64) * 2）|
+        |2|weight单tensor|每个tensor 3维。shape为((K / 64) + g, N, 2)，scale\_i起始地址偏移为（(K\_0 + K\_1 + ...+ K\_{i-1}）/ 64 + g\_i）* N * 2，即scale_0的起始地址偏移为0，scale_1的起始地址偏移为（K\_0 / 64 + 1）* N * 2， scale_2的起始地址偏移为((K\_0 + K\_1) / 64 + 2) * N * 2, 依此类推|
       - perTokenScaleOptional要满足下表：
         |groupType| 使用场景 | shape限制 |
         |:---------:|:---------:| :------ |
-        |0|x单tensor|每个tensor 2维，高轴与x相同，内轴为Ceil(K / 64) * 2，即shape为（M, Ceil(K / 64) * 2）|
-        |2|x单tensor|每个tensor 3维，shape为((K / 64) + g, M, 2), 起始地址偏移同scale|
+        |0|x单tensor|每个tensor 2维，高轴与x相同，内轴为ceil(K / 64) * 2，即shape为（M, ceil(K / 64) * 2）|
+        |2|x单tensor|每个tensor 3维，shape为((K / 64) + g, M, 2), 起始地址偏移与scale同理|
     - 动态量化(pergroup-perblock）场景支持的数据类型为：
       - 以下入参为空：biasOptional、offsetOptional、antiquantScaleOptional、antiquantOffsetOptional、activationInputOptional
       - 不为空的参数支持的数据类型组合要满足下表：
@@ -308,16 +308,16 @@
         |:-------:|:-------:|:-------:| :-------    | :------   | :------ |
         |0/2|HIFLOAT8  |HIFLOAT8| FLOAT32    | FLOAT32    | BFLOAT16/FLOAT16/FLOAT32 |
         |0/2|FLOAT8_E5M2/FLOAT8_E4M3FN  |FLOAT8_E5M2/FLOAT8_E4M3FN| FLOAT32    | FLOAT32    | BFLOAT16/FLOAT16/FLOAT32 |
-      - scaleOptional要满足下表（其中g为matmul组数即分组数，gi为第i个分组（下标从0开始），gs为量化groupSize，当前仅支持gs = 128）：
+      - scaleOptional要满足下表（其中g为matmul组数即分组数，g\_i为第i个分组（下标从0开始），gs为量化groupSize，当前仅支持gs = 128）：
         |groupType| 使用场景 | shape限制 |
         |:---------:|:---------:| :------ |
-        |0|weight单tensor|每个tensor 3维，weight转置时shape为（g, Ceil(N / gs), Ceil(K / gs)），weight非转置时shape为（g, Ceil(K / gs), Ceil(N / gs)）|
-        |2|weight单tensor|每个tensor 2维，shape为（K / gs + g, ceil(N / gs)），scale\_i地址偏移为（(K0 + K1 + ...+ K\_{i-1}）/ gs + g\_i） * ceil(N / gs)，即scale_0的起始地址偏移为0，scale_1的起始地址偏移为（K0 / gs + 1）* Ceil(N / gs)， scale_2的起始地址偏移为((K0 + K1) / gs + 2) * Ceil(N / gs), 依此类推|
+        |0|weight单tensor|每个tensor 3维，weight转置时shape为（g, ceil(N / gs), ceil(K / gs)），weight非转置时shape为（g, ceil(K / gs), ceil(N / gs)）|
+        |2|weight单tensor|每个tensor 2维，shape为（K / gs + g, ceil(N / gs)），scale\_i地址偏移为（(K\_0 + K\_1 + ...+ K\_{i-1})/ gs + g\_i）* ceil(N / gs)，即scale\_0的起始地址偏移为0，scale\_1的起始地址偏移为（K\_0 / gs + 1）* ceil(N / gs)， scale_2的起始地址偏移为((K\_0 + K\_1) / gs + 2) * ceil(N / gs), 依此类推|
       - perTokenScaleOptional要满足下表：
         |groupType| 使用场景 | shape限制 |
         |:---------:|:---------:| :------ |
-        |0|x单tensor|每个tensor 2维，shape为（M, Ceil(K / gs)）|
-        |2|x单tensor|每个tensor 2维，shape为（K / gs + g, M），per\_token\_scale\_i地址偏移为（(K0 + K1 + ...+ K\_{i-1}）/ gs + g\_i, M），即per\_token\_scale\_0的起始地址偏移为0，per\_token\_scale\_1的起始地址偏移为（K0 / gs + 1）* M， per\_token\_scale\_2的起始地址偏移为((K0 + K1) / gs + 2) * M, 依此类推|
+        |0|x单tensor|每个tensor 2维，shape为（M, ceil(K / gs)）|
+        |2|x单tensor|每个tensor 2维，shape为（K / gs + g, M），per\_token\_scale\_i地址偏移为（(K\_0 + K\_1 + ...+ K\_{i-1}) / gs + g\_i） * M，即per\_token\_scale\_0的起始地址偏移为0，per\_token\_scale\_1的起始地址偏移为（K\_0 / gs + 1）* M， per\_token\_scale\_2的起始地址偏移为((K\_0 + K\_1) / gs + 2) * M, 依此类推|
     - 非量化场景支持的数据类型为：
       - 以下入参为空：scaleOptional、offsetOptional、antiquantScaleOptional、antiquantOffsetOptional、perTokenScaleOptional、activationInputOptional、activationQuantScaleOptional、activationQuantOffsetOptional、actType、activationFeatureOutOptional
       - 不为空的参数支持的数据类型组合要满足下表
