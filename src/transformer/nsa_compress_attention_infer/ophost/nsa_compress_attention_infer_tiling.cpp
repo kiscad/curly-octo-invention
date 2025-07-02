@@ -353,14 +353,10 @@ ge::graphStatus NCAITiling::CalcTilingKey()
     auto qDtype = ncaiContext_->query.desc->GetDataType();
     auto kDtype = ncaiContext_->key.desc->GetDataType();
 
-    uint32_t qDtypeKey = 0;
-    uint32_t kvDtypeKey = 0;
     switch (qDtype) {
         case ge::DataType::DT_FLOAT16:
-            qDtypeKey = 0U;
             break;
         case ge::DataType::DT_BF16:
-            qDtypeKey = 1U;
             break;
         default:
             OPS_LOG_E(ncaiContext_->opName, "does not support qDtype");
@@ -368,17 +364,14 @@ ge::graphStatus NCAITiling::CalcTilingKey()
     }
     switch (kDtype) {
         case ge::DataType::DT_FLOAT16:
-            kvDtypeKey = 0U;
             break;
         case ge::DataType::DT_BF16:
-            kvDtypeKey = 1U;
             break;
         default:
             OPS_LOG_E(ncaiContext_->opName, "does not support kvDtype");
             return ge::GRAPH_FAILED;
     }
-    // 目前4bit，从高到低kvDtypeKey(2bit)，qDtypeKey(2bit)
-    uint32_t tilingKey = (kvDtypeKey << 2) + qDtypeKey;
+    uint32_t tilingKey = 0;
     ncaiContext_->tilingKey = tilingKey;
     return ge::GRAPH_SUCCESS;
 }
