@@ -91,6 +91,15 @@ public:
     __aicore__ inline void CopyUB2L1(FagRunInfo &runInfo, LocalTensor<T1> &dstTensor, LocalTensor<T1> &srcTensor);
     __aicore__ inline void SyncALLCores();
     __aicore__ inline void GetSeqQlenKvlenByBidx(int64_t bIdx, int64_t &actualSeqQlen, int64_t &actualSeqKvlen);
+    __aicore__ inline void MulsCast(const LocalTensor<T1> &dstTensor, const LocalTensor<T2> &srcTensor,
+                                    uint32_t srcM, float scaleValue, uint32_t realN);
+    __aicore__ static constexpr CubeFormat GetC2CubeFormat(TPosition pos) {
+        if (pos == TPosition::VECCALC) {
+            return CubeFormat::ND_ALIGN;
+        } else {
+            return CubeFormat::ND;
+        }
+    };
 
     constexpr static uint32_t CUBE_BASEM = (uint32_t)s1TemplateType;
     constexpr static uint32_t CUBE_BASEN = (uint32_t)s2TemplateType;
@@ -141,7 +150,7 @@ public:
     using biasType1 = MatmulType<TPosition::GM, CubeFormat::ND, float>;
     using aType2 = MatmulType<TPosition::TSCM, CubeFormat::NZ, T1, true, LayoutMode::NONE, true, TPosition::VECOUT>;
     using bType2 = MatmulType<TPosition::GM, CubeFormat::ND, T1, true, LayoutMode::NONE, true>;
-    using cType2Dqk = MatmulType<GetC2Position(dTemplateType), CubeFormat::ND, T2>;
+    using cType2Dqk = MatmulType<GetC2Position(dTemplateType), GetC2CubeFormat(GetC2Position(dTemplateType)), T2>;
     using cType2Dv = MatmulType<TPosition::GM, CubeFormat::ND, T1>;
     using biasType2 = MatmulType<TPosition::GM, CubeFormat::ND, float>;
     constexpr static auto MM1_TILING_CFG_SAMEAB = GetMatmulApiTiling<aType1, bType1, cType1, biasType1>(MM1_CFG_SAMEAB);
@@ -567,6 +576,63 @@ FlashAttentionScoreGradUs1s2Bbn2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>::Set
 }
 
 FAG_FUNCTION_TEMPLATE
+__aicore__ inline void
+FlashAttentionScoreGradUs1s2Bbn2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>::MulsCast(const LocalTensor<T1> &dstTensor, 
+                                                                                    const LocalTensor<T2> &srcTensor,
+                                                                                    uint32_t srcM, float scaleValue, uint32_t realN)
+{
+    uint64_t srcLocalInt = srcTensor.GetPhyAddr();
+    uint64_t dstLocalInt = dstTensor.GetPhyAddr();
+    uint32_t realNAlign16 = AlignTo16(realN);
+
+    if (realN <= (uint32_t)DTemplateType::Aligned128) {
+        uint32_t OneN = realN / 2;
+        uint32_t ZeroN = realN - OneN;
+        __VEC_SCOPE__
+        {
+            static constexpr AscendC::MicroAPI::CastTrait castTraitFp322Fp16Zero = {
+                AscendC::MicroAPI::RegLayout::ZERO,
+                AscendC::MicroAPI::SatMode::SAT,
+                AscendC::MicroAPI::MaskMergeMode::ZEROING,
+                AscendC::RoundMode::CAST_ROUND,
+            };
+            static constexpr AscendC::MicroAPI::CastTrait castTraitFp322Fp16One = {
+                AscendC::MicroAPI::RegLayout::ONE,
+                AscendC::MicroAPI::SatMode::SAT,
+                AscendC::MicroAPI::MaskMergeMode::ZEROING,
+                AscendC::RoundMode::CAST_ROUND,
+            };
+            RegTensor<T2> vregSrcZero;
+            RegTensor<T2> vregSrcOne;
+            RegTensor<T2> vregMulsZero;
+            RegTensor<T2> vregMulsOne;
+            RegTensor<T1> vregCastZero;
+            RegTensor<T1> vregCastOne;
+            RegTensor<T1> vregCast;
+
+            MaskReg pregFullExeT2 = CreateMask<T2, MaskPattern::ALL>();
+            MaskReg pregFullExeT1 = CreateMask<T1, MaskPattern::ALL>();
+            MaskReg pregTailExeZero = UpdateMask<T2>(ZeroN);
+            MaskReg pregTailExeOne = UpdateMask<T2>(OneN);
+            MaskReg pregTailExeT1 = UpdateMask<T1>(realN);
+
+            for (uint16_t m = 0; m < static_cast<uint16_t>(srcM); m++) {
+                DataCopy<T2, MicroAPI::PostLiteral::POST_MODE_UPDATE, MicroAPI::LoadDist::DIST_DINTLV_B32>(
+                    vregSrcZero, vregSrcOne, ((__ubuf__ T2 *&)srcLocalInt), realNAlign16);
+                Muls(vregMulsZero, vregSrcZero, scaleValue, pregTailExeZero);
+                Muls(vregMulsOne, vregSrcOne, scaleValue, pregTailExeOne);
+                Cast<T1, T2, castTraitFp322Fp16Zero>(vregCastZero, vregMulsZero, pregTailExeZero);
+                Cast<T1, T2, castTraitFp322Fp16One>(vregCastOne, vregMulsOne, pregTailExeOne);
+                Or((RegTensor<uint16_t> &)vregCast, (RegTensor<uint16_t> &)vregCastZero,
+                    (RegTensor<uint16_t> &)vregCastOne, pregTailExeT1);
+                DataCopy<T1, MicroAPI::PostLiteral::POST_MODE_UPDATE>(
+                    ((__ubuf__ T1 *&)dstLocalInt), vregCast, realNAlign16, pregTailExeT1);
+            }
+        }
+    }
+}
+
+FAG_FUNCTION_TEMPLATE
 __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>::Process()
 {
     if (tilingData->s1s2BNGS1S2BlockNumList.blockEnds[cBlockIdx] == 0) {
@@ -931,10 +997,9 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2StaticRegbase<FAG_FUNCTIO
         mm1ResInQue[runInfo.commonRunInfo.taskIdMod2].EnQue(mm1ResQueInTensor);
         mm1ResInQue[runInfo.commonRunInfo.taskIdMod2].DeQue<T2>();
 
-        uint32_t data_size = runInfo.commonRunInfo.halfS1RealSize * runInfo.dAlign16;
-        Muls(mm1ResQueInTensor, mm1ResQueInTensor, (float)constInfo.scaleValue, data_size);
         LocalTensor<T1> dqCastTensor = pOutQue.AllocTensor<T1>();
-        Cast(dqCastTensor, mm1ResQueInTensor, RoundMode::CAST_ROUND, data_size);
+        MulsCast(dqCastTensor, mm1ResQueInTensor, runInfo.commonRunInfo.halfS1RealSize,
+            (float)constInfo.scaleValue, constInfo.commonConstInfo.dSize);
         pOutQue.EnQue(dqCastTensor);
         pOutQue.DeQue<T1>();
 
@@ -1083,10 +1148,9 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2StaticRegbase<FAG_FUNCTIO
             dsScm.FreeTensor(dsScmTensordq);
             return;
         }
-        uint32_t data_size = runInfo.halfS2RealSize * runInfo.dAlign16;
-        Muls(mm2ResQueInTensor, mm2ResQueInTensor, (float)constInfo.scaleValue, data_size);
         LocalTensor<T1> dkCastTensor = pOutQue.AllocTensor<T1>();
-        Cast(dkCastTensor, mm2ResQueInTensor, RoundMode::CAST_ROUND, data_size);
+        MulsCast(dkCastTensor, mm2ResQueInTensor, runInfo.halfS2RealSize,
+            (float)constInfo.scaleValue, constInfo.commonConstInfo.dSize);
         pOutQue.EnQue(dkCastTensor);
         pOutQue.DeQue<T1>();
 

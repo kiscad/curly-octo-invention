@@ -137,7 +137,7 @@ __aicore__ inline void FlashAttentionScoreGradS1S2BNGS1S2PreRegbase<T1, T2, IS_T
             }
         }
     }
-    if (isDropBoolMode) {
+    if (TilingData->s1s2BNGS1S2BaseParams.dropMaskOuter && isDropBoolMode) {
         maskWorkSpaceGm.SetGlobalBuffer((__gm__ uint8_t *)workspace + TilingData->postTilingData.dropMaskGmOffset);
 
         pipe->InitBuffer(helpQue, 1, HELP_LEN);
@@ -177,7 +177,7 @@ __aicore__ inline void FlashAttentionScoreGradS1S2BNGS1S2PreRegbase<T1, T2, IS_T
             }
         }
 
-        if (!isDropBoolMode) {
+        if (!(TilingData->s1s2BNGS1S2BaseParams.dropMaskOuter && isDropBoolMode)) {
             return;
         }
 
