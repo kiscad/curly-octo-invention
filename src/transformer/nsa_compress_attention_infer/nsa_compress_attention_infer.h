@@ -1349,7 +1349,7 @@ template <typename NCAIType>
 __aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::TopkCopyIn(DataCopyParams &splitCopyintopkParams)
 {
     PipeBarrier<PIPE_V>();
-    AscendC::Duplicate<float>(topkInputbufTensor, static_cast<float>(0), alignedTok32);
+    AscendC::Duplicate<float>(topkInputbufTensor, static_cast<float>(0), BASE_TOPK_ELEM_NUM_OFFSET);
     PipeBarrier<PIPE_V>();
     DataCopyPadParams padParams{true, 0, topkRightPadding, 0};
     DataCopyPad(topkInputbufTensor, topKInGm[topkInputGmOffset], splitCopyintopkParams, padParams);
