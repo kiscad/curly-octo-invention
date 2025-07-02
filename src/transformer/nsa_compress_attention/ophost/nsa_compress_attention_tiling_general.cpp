@@ -175,7 +175,6 @@ protected:
     int64_t inputDtypeBytes;
     int64_t calcTypeSize;
 
-    DtypeEnum tilingKeyDType;
     LayoutType tilingKeyLayout;
 
     int64_t bSize;
@@ -352,7 +351,6 @@ void NsaCompressAttentionTilingBase::Reset()
     inputDtypeBytes = ge::GetSizeByDataType(inputDtype);
     calcTypeSize = inputDtypeBytes;
 
-    tilingKeyDType = DtypeEnum::FLOAT16;
     tilingKeyLayout = LayoutType::LAYOUT_BNSD;
 
     bSize = 0LL;
@@ -397,19 +395,16 @@ bool NsaCompressAttentionTilingBase::AnalyzeDtype()
         case ge::DT_FLOAT16:
             bmmDtype = matmul_tiling::DataType::DT_FLOAT16;
             bmm1OutDtype = matmul_tiling::DataType::DT_FLOAT;
-            tilingKeyDType = DtypeEnum::FLOAT16;
             calcTypeSize = ge::GetSizeByDataType(ge::DT_FLOAT);
             break;
         case ge::DT_FLOAT:
             bmmDtype = matmul_tiling::DataType::DT_FLOAT;
             bmm1OutDtype = matmul_tiling::DataType::DT_FLOAT;
-            tilingKeyDType = DtypeEnum::FLOAT32;
             calcTypeSize = ge::GetSizeByDataType(inputDtype);
             break;
         case ge::DT_BF16:
             bmmDtype = matmul_tiling::DataType::DT_BF16;
             bmm1OutDtype = matmul_tiling::DataType::DT_FLOAT;
-            tilingKeyDType = DtypeEnum::BFLOAT16;
             calcTypeSize = ge::GetSizeByDataType(ge::DT_FLOAT);
             break;
         default:
@@ -849,7 +844,7 @@ protected:
 
     uint64_t GetTilingKey() const override
     {
-        return GET_TILINGKEY(tilingKeyDType, tilingKeyLayout, SparseEnum::ANY, hasAttenMask, hasTopkMask);
+        return GET_TILINGKEY(tilingKeyLayout, SparseEnum::ANY, hasAttenMask, hasTopkMask);
     }
 
     bool IsCapable() override

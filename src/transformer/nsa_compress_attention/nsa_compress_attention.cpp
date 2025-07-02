@@ -72,19 +72,19 @@ nsa_compress_attention(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_
     TPipe tPipe;
 
 #if (ORIG_DTYPE_QUERY == DT_FLOAT16)             // 0
-    if (TILING_KEY_IS(10000000000000000240UL)) { // VarLen FLOAT16 No-AttenMask No-TopkMask
+    if (TILING_KEY_IS(10000000000000000024UL)) { // VarLen No-AttenMask No-TopkMask
         INVOKE_NSA_GENERAL_OP_IMPL_VAR_LEN_SAMEAB(NsaCompressAttentionVarLenScoreSameAB, LayOutTypeEnum::LAYOUT_TND,
                                                  false, false, half, float);
         return;
-    } else if (TILING_KEY_IS(10000000000000010240UL)) { // VarLen FLOAT16 No-AttenMask Has-TopkMask
+    } else if (TILING_KEY_IS(10000000000000001024UL)) { // VarLen No-AttenMask Has-TopkMask
         INVOKE_NSA_GENERAL_OP_IMPL_VAR_LEN_SAMEAB(NsaCompressAttentionVarLenScoreSameAB, LayOutTypeEnum::LAYOUT_TND,
                                                  false, true, half, float);
         return;
-    } else if (TILING_KEY_IS(10000000000000001240UL)) { // VarLen FLOAT16 Has-AttenMask No-TopkMask
+    } else if (TILING_KEY_IS(10000000000000000124UL)) { // VarLen Has-AttenMask No-TopkMask
         INVOKE_NSA_GENERAL_OP_IMPL_VAR_LEN_SAMEAB(NsaCompressAttentionVarLenScoreSameAB, LayOutTypeEnum::LAYOUT_TND,
                                                  true, false, half, float);
         return;
-    } else if (TILING_KEY_IS(10000000000000011240UL)) { // VarLen FLOAT16 Has-AttenMask Has-TopkMask
+    } else if (TILING_KEY_IS(10000000000000001124UL)) { // VarLen Has-AttenMask Has-TopkMask
         INVOKE_NSA_GENERAL_OP_IMPL_VAR_LEN_SAMEAB(NsaCompressAttentionVarLenScoreSameAB, LayOutTypeEnum::LAYOUT_TND,
                                                  true, true, half, float);
         return;
@@ -92,19 +92,19 @@ nsa_compress_attention(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_
 #endif
 
 #if (ORIG_DTYPE_QUERY == DT_BF16)             // 2
-    if (TILING_KEY_IS(10000000000000000242UL)) { // VarLen BF16 No-AttenMask No-TopkMask
+    if (TILING_KEY_IS(10000000000000000024UL)) { // VarLen No-AttenMask No-TopkMask
         INVOKE_NSA_GENERAL_OP_IMPL_VAR_LEN_SAMEAB(NsaCompressAttentionVarLenScoreSameAB, LayOutTypeEnum::LAYOUT_TND,
                                                  false, false, bfloat16_t, float);
         return;
-    } else if (TILING_KEY_IS(10000000000000010242UL)) { // VarLen BF16 No-AttenMask Has-TopkMask
+    } else if (TILING_KEY_IS(10000000000000001024UL)) { // VarLen No-AttenMask Has-TopkMask
         INVOKE_NSA_GENERAL_OP_IMPL_VAR_LEN_SAMEAB(NsaCompressAttentionVarLenScoreSameAB, LayOutTypeEnum::LAYOUT_TND,
                                                  false, true, bfloat16_t, float);
         return;
-    } else if (TILING_KEY_IS(10000000000000001242UL)) { // VarLen BF16 Has-AttenMask No-TopkMask
+    } else if (TILING_KEY_IS(10000000000000000124UL)) { // VarLen Has-AttenMask No-TopkMask
         INVOKE_NSA_GENERAL_OP_IMPL_VAR_LEN_SAMEAB(NsaCompressAttentionVarLenScoreSameAB, LayOutTypeEnum::LAYOUT_TND,
                                                  true, false, bfloat16_t, float);
         return;
-    } else if (TILING_KEY_IS(10000000000000011242UL)) { // VarLen BF16 Has-AttenMask Has-TopkMask
+    } else if (TILING_KEY_IS(10000000000000001124UL)) { // VarLen Has-AttenMask Has-TopkMask
         INVOKE_NSA_GENERAL_OP_IMPL_VAR_LEN_SAMEAB(NsaCompressAttentionVarLenScoreSameAB, LayOutTypeEnum::LAYOUT_TND,
                                                  true, true, bfloat16_t, float);
         return;
