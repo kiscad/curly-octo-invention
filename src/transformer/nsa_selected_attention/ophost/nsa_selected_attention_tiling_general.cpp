@@ -25,8 +25,6 @@ namespace NSA {
 const int64_t FRACTAL_NUM = 16L;
 const int64_t ONE = 1;
 const size_t ATTENTION_MASK_INPUT_INDEX = 4UL;
-constexpr uint32_t FLOAT16_BASE_TILING_KEY = 10;
-constexpr uint32_t BFLOAT16_BASE_TILING_KEY = 20;
 const size_t ACTUAL_SEQ_LENGTH_INPUT_INDEX = 5UL;
 const size_t ACTUAL_SEQ_LENGTH_KV_INPUT_INDEX = 6UL;
 const size_t ATTEN_OUT_INDEX = 2UL;
@@ -546,11 +544,6 @@ bool NsaSelectedAttentionTiling::SetBmm2TilingInput(matmul_tiling::MatmulApiTili
 uint64_t NsaSelectedAttentionTiling::GetTilingKey() const
 {
     uint64_t tilingKey = 0;
-    if (inputDtype == ge::DT_BF16) {
-        tilingKey = BFLOAT16_BASE_TILING_KEY;
-    } else if (inputDtype == ge::DT_FLOAT16) {
-        tilingKey = FLOAT16_BASE_TILING_KEY;
-    }
     if (sparseMode != NO_MASK) {
         tilingKey += 1U;
     }

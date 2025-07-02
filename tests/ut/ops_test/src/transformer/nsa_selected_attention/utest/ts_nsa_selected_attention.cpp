@@ -122,7 +122,7 @@ TEST_F(Ts_NsaSelectedAttention, case_fp16_case0)
                    {256, 256, 256, 256},          /* ActualSeqQLenList */
                    {256, 256, 256, 256},          /* ActualSeqKvLenList */
                    ge::GRAPH_SUCCESS,             /* expResult*/
-                   11                             /* tilingKey */
+                   1                             /* tilingKey */
     );
 }
 
@@ -134,7 +134,7 @@ TEST_F(Ts_NsaSelectedAttention, case_bf16_case1)
                    {512, 512},                 /* ActualSeqQLenList */
                    {512, 512},                 /* ActualSeqKvLenList */
                    ge::GRAPH_SUCCESS,          /* expResult*/
-                   21                          /* tilingKey */
+                   1                          /* tilingKey */
     );
 }
 
@@ -146,7 +146,7 @@ TEST_F(Ts_NsaSelectedAttention, case_fp16_case2)
                    {256, 256, 256, 256},          /* ActualSeqQLenList */
                    {256, 256, 256, 256},          /* ActualSeqKvLenList */
                    ge::GRAPH_SUCCESS,             /* expResult*/
-                   10                             /* tilingKey */
+                   0                             /* tilingKey */
     );
 }
 
@@ -158,7 +158,7 @@ TEST_F(Ts_NsaSelectedAttention, case_bf16_case3)
                    {512, 512},                 /* ActualSeqQLenList */
                    {512, 512},                 /* ActualSeqKvLenList */
                    ge::GRAPH_SUCCESS,          /* expResult*/
-                   20                          /* tilingKey */
+                   0                          /* tilingKey */
     );
 }
 
@@ -170,7 +170,7 @@ TEST_F(Ts_NsaSelectedAttention, case_BNSD_fail)
                    {512, 512},                 /* ActualSeqQLenList */
                    {512, 512},                 /* ActualSeqKvLenList */
                    ge::GRAPH_FAILED,          /* expResult*/
-                   20                          /* tilingKey */
+                   0                          /* tilingKey */
     );
 }
 
@@ -182,7 +182,7 @@ TEST_F(Ts_NsaSelectedAttention, case_BSND_fail)
                    {512, 512},                 /* ActualSeqQLenList */
                    {512, 512},                 /* ActualSeqKvLenList */
                    ge::GRAPH_FAILED,          /* expResult*/
-                   20                          /* tilingKey */
+                   0                          /* tilingKey */
     );
 }
 
@@ -194,7 +194,7 @@ TEST_F(Ts_NsaSelectedAttention, case_SBH_fail)
                    {512, 512},                 /* ActualSeqQLenList */
                    {512, 512},                 /* ActualSeqKvLenList */
                    ge::GRAPH_FAILED,          /* expResult*/
-                   20                          /* tilingKey */
+                   0                          /* tilingKey */
     );
 }
 
@@ -206,7 +206,7 @@ TEST_F(Ts_NsaSelectedAttention, case_INVALID_fail)
                    {512, 512},                 /* ActualSeqQLenList */
                    {512, 512},                 /* ActualSeqKvLenList */
                    ge::GRAPH_FAILED,          /* expResult*/
-                   20                          /* tilingKey */
+                   0                          /* tilingKey */
     );
 }
 
@@ -218,6 +218,6 @@ TEST_F(Ts_NsaSelectedAttention, case_AttenMask_nullptr)
                    {512, 512},                 /* ActualSeqQLenList */
                    {512, 512},                 /* ActualSeqKvLenList */
                    ge::GRAPH_SUCCESS,          /* expResult*/
-                   20                          /* tilingKey */
+                   0                          /* tilingKey */
     );
 }
