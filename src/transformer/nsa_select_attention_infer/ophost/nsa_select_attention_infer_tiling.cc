@@ -626,29 +626,6 @@ ge::graphStatus NsaSelectTiling::GenTilingKey()
 {
     uint32_t layoutVal = 0U;
     uint32_t inputQVal = 0U;
-    switch (inputLayout_) {
-        case NsaLayout::BSND:
-            layoutVal = 0;
-            break;
-        case NsaLayout::BSH:
-            layoutVal = 10;
-            break;
-        default:
-            OPS_LOG_E(context_->opName, "not support inputLayout%u", inputLayout_);
-            return ge::GRAPH_FAILED;
-    }
-    switch (inputQType_) {
-        case ge::DT_FLOAT16:
-            inputQVal = 0;
-            break;
-        case ge::DT_BF16:
-            inputQVal = 1U;
-            break;
-        default:
-            OPS_LOG_E(context_->opName, "not support inputQType%d", inputQType_);
-            return ge::GRAPH_FAILED;
-    }
-
     context_->tilingKey = layoutVal + inputQVal;
 
     OPS_LOG_D(context_->opName, "Nsa select tilingKey: %lu", context_->tilingKey);

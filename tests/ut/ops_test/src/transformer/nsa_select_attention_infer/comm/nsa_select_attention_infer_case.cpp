@@ -71,12 +71,26 @@ extern "C" ge::graphStatus TilingNsaSelectAttentionInferStub(gert::TilingContext
 
 bool NsaSelectAttentionInferCase::InitParam()
 {
-    query = Tensor("query", {mParam.batchSize, mParam.qSeqSize, mParam.headSize, mParam.headDim}, "4", mParam.optionalDataType,
-        ge::FORMAT_ND);
-    key = Tensor("key", {mParam.maxBlockNumPerBatch, mParam.blockSize, mParam.headSize, mParam.headDim}, "4", mParam.optionalDataType,
-        ge::FORMAT_ND);
-    value = Tensor("value", {mParam.maxBlockNumPerBatch, mParam.blockSize, mParam.headSizeV, mParam.headDimV}, "4", mParam.optionalDataType,
-        ge::FORMAT_ND);
+    if (mParam.inputLayout == "BSND") {
+        query = Tensor("query", {mParam.batchSize, mParam.qSeqSize, mParam.headSize, mParam.headDim}, "4", mParam.optionalDataType,
+            ge::FORMAT_ND);
+        key = Tensor("key", {mParam.maxBlockNumPerBatch, mParam.blockSize, mParam.headSize, mParam.headDim}, "4", mParam.optionalDataType,
+            ge::FORMAT_ND);
+        value = Tensor("value", {mParam.maxBlockNumPerBatch, mParam.blockSize, mParam.headSizeV, mParam.headDimV}, "4", mParam.optionalDataType,
+            ge::FORMAT_ND);
+        attentionOut = Tensor("attentionOut", {mParam.batchSize, mParam.qSeqSize, mParam.headSize, mParam.headDimV}, "4",
+            mParam.optionalDataType, ge::FORMAT_ND);
+    } else {
+        query = Tensor("query", {mParam.batchSize, mParam.qSeqSize, mParam.headSize * mParam.headDim}, "3", mParam.optionalDataType,
+            ge::FORMAT_ND);
+        key = Tensor("key", {mParam.maxBlockNumPerBatch, mParam.blockSize, mParam.headSize * mParam.headDim}, "3", mParam.optionalDataType,
+            ge::FORMAT_ND);
+        value = Tensor("value", {mParam.maxBlockNumPerBatch, mParam.blockSize, mParam.headSizeV * mParam.headDimV}, "3", mParam.optionalDataType,
+            ge::FORMAT_ND);
+        attentionOut = Tensor("attentionOut", {mParam.batchSize, mParam.qSeqSize, mParam.headSize * mParam.headDimV}, "3",
+            mParam.optionalDataType, ge::FORMAT_ND);
+    }
+    
     topkIndices = Tensor("topkIndices", {mParam.batchSize, mParam.headSizeV, mParam.selectedBlockCount}, "3", ge::DT_INT32,
         ge::FORMAT_ND);
     attenMask = Tensor("attenMask", {mParam.batchSize}, "1", ge::DT_BOOL, ge::FORMAT_ND); // not used now
@@ -88,7 +102,6 @@ bool NsaSelectAttentionInferCase::InitParam()
     } else {
         LOG_ERR("Currently, actualKvSeqLengths must not be empty.");
     }
-
 
     for (int batchId = 0; batchId < mParam.batchSize; batchId++) {
         for (int headSizeId = 0; headSizeId < mParam.headSizeV; headSizeId++) {
@@ -110,8 +123,6 @@ bool NsaSelectAttentionInferCase::InitParam()
     if (!InitTensor(blocktable, blocktableData)) {
         return false;
     }
-    attentionOut = Tensor("attentionOut", {mParam.batchSize, mParam.qSeqSize, mParam.headSize, mParam.headDimV}, "4",
-        mParam.optionalDataType, ge::FORMAT_ND);
     return true;
 }
 

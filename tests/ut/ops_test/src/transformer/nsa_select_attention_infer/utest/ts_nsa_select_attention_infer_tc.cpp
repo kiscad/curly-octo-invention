@@ -41,10 +41,9 @@ void InitAndRunNormalCase(int64_t batchSize, int64_t qSeqSize, int64_t headSize,
                         std::string inputLayout, ge::DataType optionalDataType, std::vector<int64_t> actKvSeqLens,
                         ge::graphStatus result, int64_t tilingKey)
 {  
-NsaSelectAttentionInferCase cs = InitNormalCase(batchSize, qSeqSize, headSize, headDim,
-    maxBlockNumPerBatch, blockSize, seqSize, headDimV, headSizeV,
-                selectedBlockSize, selectedBlockCount, sparseMode, scaleValue,
-    inputLayout, optionalDataType, actKvSeqLens, result, tilingKey);
+    NsaSelectAttentionInferCase cs = InitNormalCase(batchSize, qSeqSize, headSize, headDim,
+        maxBlockNumPerBatch, blockSize, seqSize, headDimV, headSizeV, selectedBlockSize, selectedBlockCount, sparseMode, scaleValue,
+        inputLayout, optionalDataType, actKvSeqLens, result, tilingKey);
     if (result == ge::GRAPH_SUCCESS) {
         ASSERT_TRUE(cs.Run());
     } else {
@@ -52,16 +51,37 @@ NsaSelectAttentionInferCase cs = InitNormalCase(batchSize, qSeqSize, headSize, h
     }
 }
 
-TEST_F(Ts_NsaSelectAttentionInfer, nsa_select_attention_infer_base_1)
+TEST_F(Ts_NsaSelectAttentionInfer, nsa_select_attention_infer_base_bsnd_single_batch_fp16)
 {   
 std::vector<int64_t> kvSeqlenData(1, 256);
 InitAndRunNormalCase(1, 1, 1, 192, 2, 128, 256, 128, 1, 272, 1, 0, 1.0f, "BSND",  ge::DT_FLOAT16, {256},
                         ge::GRAPH_SUCCESS, 0);
 }
 
-TEST_F(Ts_NsaSelectAttentionInfer, nsa_select_attention_infer_base_2)
+TEST_F(Ts_NsaSelectAttentionInfer, nsa_select_attention_infer_base_basnd_multi_batch_fp16)
 {   
 std::vector<int64_t> kvSeqlenData(30, 256);
 InitAndRunNormalCase(30, 1, 1, 192, 2, 128, 256, 128, 1, 128, 2, 0, 1.0f, "BSND",  ge::DT_FLOAT16, kvSeqlenData,
+                        ge::GRAPH_SUCCESS, 0);
+}
+
+TEST_F(Ts_NsaSelectAttentionInfer, nsa_select_attention_infer_base_basnd_multi_batch_bf16)
+{   
+std::vector<int64_t> kvSeqlenData(30, 256);
+InitAndRunNormalCase(30, 1, 1, 192, 2, 128, 256, 128, 1, 128, 2, 0, 1.0f, "BSND",  ge::DT_BF16, kvSeqlenData,
+                        ge::GRAPH_SUCCESS, 0);
+}
+
+TEST_F(Ts_NsaSelectAttentionInfer, nsa_select_attention_infer_base_bsh_single_batch_fp16)
+{   
+std::vector<int64_t> kvSeqlenData(1, 256);
+InitAndRunNormalCase(1, 1, 1, 192, 2, 128, 256, 128, 1, 272, 1, 0, 1.0f, "BSH",  ge::DT_FLOAT16, {256},
+                        ge::GRAPH_SUCCESS, 0);
+}
+
+TEST_F(Ts_NsaSelectAttentionInfer, nsa_select_attention_infer_base_bsh_multi_batch_bf16)
+{   
+std::vector<int64_t> kvSeqlenData(30, 256);
+InitAndRunNormalCase(30, 1, 1, 192, 2, 128, 256, 128, 1, 128, 2, 0, 1.0f, "BSH",  ge::DT_BF16, kvSeqlenData,
                         ge::GRAPH_SUCCESS, 0);
 }

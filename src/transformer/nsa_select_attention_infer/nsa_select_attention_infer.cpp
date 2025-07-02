@@ -41,17 +41,16 @@ nsa_select_attention_infer(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ ui
 {
     TPipe tPipe;
     __gm__ uint8_t *user = GetUserWorkspace(workspace);
-    if (TILING_KEY_IS(0)) {
-        INVOKE_NSA_NO_KFC_OP_IMPL(NsaSelectAttentionInfer, half, half, half, half, false, false,
-                                    LAYOUT::BSND);
-    } else if (TILING_KEY_IS(1)) {
-        INVOKE_NSA_NO_KFC_OP_IMPL(NsaSelectAttentionInfer, bfloat16_t, bfloat16_t, bfloat16_t, bfloat16_t, false, false,
-                                    LAYOUT::BSND);
-    } else  if (TILING_KEY_IS(10)) {
-        INVOKE_NSA_NO_KFC_OP_IMPL(NsaSelectAttentionInfer, half, half, half, half, false, false,
-                                    LAYOUT::BSH);
-    } else if (TILING_KEY_IS(11)) {
-        INVOKE_NSA_NO_KFC_OP_IMPL(NsaSelectAttentionInfer, bfloat16_t, bfloat16_t, bfloat16_t, bfloat16_t, false, false,
-                                    LAYOUT::BSH);
-    }
+    #if (ORIG_DTYPE_QUERY == DT_FLOAT16)
+        if (TILING_KEY_IS(0)) {
+            INVOKE_NSA_NO_KFC_OP_IMPL(NsaSelectAttentionInfer, half, half, half, half, false, false,
+                LAYOUT::BSND);
+        }
+    #endif
+    #if (ORIG_DTYPE_QUERY == DT_BF16)
+        if (TILING_KEY_IS(0)) {
+            INVOKE_NSA_NO_KFC_OP_IMPL(NsaSelectAttentionInfer, bfloat16_t, bfloat16_t, bfloat16_t, bfloat16_t, false, false,
+                LAYOUT::BSND);
+        }
+    #endif
 }

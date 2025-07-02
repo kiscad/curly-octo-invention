@@ -20,7 +20,7 @@
  #include <fstream>
  #include <sys/stat.h>
  #include "acl/acl.h"
- #include "/home/data/wy672349/pr516_debug/cann-ops-adv-dev-Nsa/src/transformer/nsa_select_attention_infer/ophost/aclnn_nsa_select_attention_infer.h"
+ #include "aclnnop/aclnn_nsa_select_attention_infer.h"
  
  
  #define CHECK_RET(cond, return_expr)                                                                                   \
