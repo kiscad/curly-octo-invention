@@ -28,7 +28,7 @@ const auto Tc_NsaCompressWithCache_Kernel_Case = ::testing::Values(
     NsaCompressWithCacheCase("NsaCompressWithCache_Case_0", true, "",            /* CaseName, Enable, DebugInfo */
                              OpInfo(ControlInfo(true, true),                     /* RunTiling, RunKernel */
                                     ExpectInfo(true,                             /* ExpectSuccess */
-                                               5,                                /* ExpectTilingKey */
+                                               2,                                /* ExpectTilingKey */
                                                2)),                              /* ExpectTilingBlockDim */
                              NsaCompressWithCacheParam(4, 8, 192,                /* batchSize, headNum, headDim */
                                                        ge::DataType::DT_FLOAT16, /* Dtype */
@@ -43,7 +43,7 @@ const auto Tc_NsaCompressWithCache_Kernel_Case = ::testing::Values(
     NsaCompressWithCacheCase("NsaCompressWithCache_Case_1", true, "",         /* CaseName, Enable, DebugInfo */
                              OpInfo(ControlInfo(true, true),                  /* RunTiling, RunKernel */
                                     ExpectInfo(true,                          /* ExpectSuccess */
-                                               4,                             /* ExpectTilingKey */
+                                               2,                             /* ExpectTilingKey */
                                                2)),                           /* ExpectTilingBlockDim */
                              NsaCompressWithCacheParam(4, 8, 192,             /* batchSize, headNum, headDim */
                                                        ge::DataType::DT_BF16, /* Dtype */
@@ -58,7 +58,7 @@ const auto Tc_NsaCompressWithCache_Kernel_Case = ::testing::Values(
     NsaCompressWithCacheCase("NsaCompressWithCache_Case_2", true, "",            /* CaseName, Enable, DebugInfo */
                              OpInfo(ControlInfo(true, true),                     /* RunTiling, RunKernel */
                                     ExpectInfo(true,                             /* ExpectSuccess */
-                                               3,                                /* ExpectTilingKey */
+                                               1,                                /* ExpectTilingKey */
                                                8)),                              /* ExpectTilingBlockDim */
                              NsaCompressWithCacheParam(4, 32, 192,               /* batchSize, headNum, headDim */
                                                        ge::DataType::DT_FLOAT16, /* Dtype */
@@ -73,7 +73,7 @@ const auto Tc_NsaCompressWithCache_Kernel_Case = ::testing::Values(
     NsaCompressWithCacheCase("NsaCompressWithCache_Case_3", true, "",         /* CaseName, Enable, DebugInfo */
                              OpInfo(ControlInfo(true, true),                  /* RunTiling, RunKernel */
                                     ExpectInfo(true,                          /* ExpectSuccess */
-                                               2,                             /* ExpectTilingKey */
+                                               1,                             /* ExpectTilingKey */
                                                8)),                           /* ExpectTilingBlockDim */
                              NsaCompressWithCacheParam(4, 32, 192,            /* batchSize, headNum, headDim */
                                                        ge::DataType::DT_BF16, /* Dtype */
@@ -88,7 +88,7 @@ const auto Tc_NsaCompressWithCache_Kernel_Case = ::testing::Values(
     NsaCompressWithCacheCase("NsaCompressWithCache_Case_4", true, "",            /* CaseName, Enable, DebugInfo */
                              OpInfo(ControlInfo(true, true),                     /* RunTiling, RunKernel */
                                     ExpectInfo(true,                             /* ExpectSuccess */
-                                               1,                                /* ExpectTilingKey */
+                                               0,                                /* ExpectTilingKey */
                                                37)),                             /* ExpectTilingBlockDim */
                              NsaCompressWithCacheParam(4, 37, 256,               /* batchSize, headNum, headDim */
                                                        ge::DataType::DT_FLOAT16, /* Dtype */
@@ -118,7 +118,7 @@ const auto Tc_NsaCompressWithCache_Kernel_Case = ::testing::Values(
     NsaCompressWithCacheCase("NsaCompressWithCache_Case_6", true, "",            /* CaseName, Enable, DebugInfo */
                              OpInfo(ControlInfo(true, true),                     /* RunTiling, RunKernel */
                                     ExpectInfo(true,                             /* ExpectSuccess */
-                                               15,                               /* ExpectTilingKey */
+                                               2,                               /* ExpectTilingKey */
                                                2)),                              /* ExpectTilingBlockDim */
                              NsaCompressWithCacheParam(4, 1, 192,                /* batchSize, headNum, headDim */
                                                        ge::DataType::DT_FLOAT16, /* Dtype */
@@ -133,7 +133,7 @@ const auto Tc_NsaCompressWithCache_Kernel_Case = ::testing::Values(
     NsaCompressWithCacheCase("NsaCompressWithCache_Case_7", true, "",         /* CaseName, Enable, DebugInfo */
                              OpInfo(ControlInfo(true, true),                  /* RunTiling, RunKernel */
                                     ExpectInfo(true,                          /* ExpectSuccess */
-                                               14,                            /* ExpectTilingKey */
+                                               2,                            /* ExpectTilingKey */
                                                2)),                           /* ExpectTilingBlockDim */
                              NsaCompressWithCacheParam(4, 1, 192,             /* batchSize, headNum, headDim */
                                                        ge::DataType::DT_BF16, /* Dtype */
@@ -148,7 +148,7 @@ const auto Tc_NsaCompressWithCache_Kernel_Case = ::testing::Values(
     NsaCompressWithCacheCase("NsaCompressWithCache_Case_8", true, "",            /* CaseName, Enable, DebugInfo */
                              OpInfo(ControlInfo(true, true),                     /* RunTiling, RunKernel */
                                     ExpectInfo(true,                             /* ExpectSuccess */
-                                               11,                               /* ExpectTilingKey */
+                                               0,                               /* ExpectTilingKey */
                                                26)),                             /* ExpectTilingBlockDim */
                              NsaCompressWithCacheParam(4, 13, 256,               /* batchSize, headNum, headDim */
                                                        ge::DataType::DT_FLOAT16, /* Dtype */
@@ -163,7 +163,7 @@ const auto Tc_NsaCompressWithCache_Kernel_Case = ::testing::Values(
     NsaCompressWithCacheCase("NsaCompressWithCache_Case_9", true, "",         /* CaseName, Enable, DebugInfo */
                              OpInfo(ControlInfo(true, true),                  /* RunTiling, RunKernel */
                                     ExpectInfo(true,                          /* ExpectSuccess */
-                                               10,                            /* ExpectTilingKey */
+                                               0,                            /* ExpectTilingKey */
                                                26)),                          /* ExpectTilingBlockDim */
                              NsaCompressWithCacheParam(4, 13, 256,            /* batchSize, headNum, headDim */
                                                        ge::DataType::DT_BF16, /* Dtype */
@@ -178,7 +178,7 @@ const auto Tc_NsaCompressWithCache_Kernel_Case = ::testing::Values(
     NsaCompressWithCacheCase("NsaCompressWithCache_Case_10", true, "",           /* CaseName, Enable, DebugInfo */
                              OpInfo(ControlInfo(true, true),                     /* RunTiling, RunKernel */
                                     ExpectInfo(true,                             /* ExpectSuccess */
-                                               13,                               /* ExpectTilingKey */
+                                               1,                               /* ExpectTilingKey */
                                                16)),                             /* ExpectTilingBlockDim */
                              NsaCompressWithCacheParam(4, 64, 96,                /* batchSize, headNum, headDim */
                                                        ge::DataType::DT_FLOAT16, /* Dtype */
@@ -193,7 +193,7 @@ const auto Tc_NsaCompressWithCache_Kernel_Case = ::testing::Values(
     NsaCompressWithCacheCase("NsaCompressWithCache_Case_11", true, "",        /* CaseName, Enable, DebugInfo */
                              OpInfo(ControlInfo(true, true),                  /* RunTiling, RunKernel */
                                     ExpectInfo(true,                          /* ExpectSuccess */
-                                               12,                            /* ExpectTilingKey */
+                                               1,                            /* ExpectTilingKey */
                                                16)),                          /* ExpectTilingBlockDim */
                              NsaCompressWithCacheParam(4, 64, 96,             /* batchSize, headNum, headDim */
                                                        ge::DataType::DT_BF16, /* Dtype */
@@ -209,7 +209,7 @@ const auto Tc_NsaCompressWithCache_Kernel_Case = ::testing::Values(
         "NsaCompressWithCache_Case_12", true, "", /* CaseName, Enable, DebugInfo */
         OpInfo(ControlInfo(true, true),           /* RunTiling, RunKernel */
                ExpectInfo(true,                   /* ExpectSuccess */
-                          5,                      /* ExpectTilingKey */
+                          2,                      /* ExpectTilingKey */
                           48)),                   /* ExpectTilingBlockDim */
         NsaCompressWithCacheParam(
             64, 8, 192,               /* batchSize, headNum, headDim */
@@ -229,7 +229,7 @@ const auto Tc_NsaCompressWithCache_Kernel_Case = ::testing::Values(
         "NsaCompressWithCache_Case_13", true, "", /* CaseName, Enable, DebugInfo */
         OpInfo(ControlInfo(true, true),           /* RunTiling, RunKernel */
                ExpectInfo(true,                   /* ExpectSuccess */
-                          4,                      /* ExpectTilingKey */
+                          2,                      /* ExpectTilingKey */
                           48)),                   /* ExpectTilingBlockDim */
         NsaCompressWithCacheParam(
             64, 8, 192,            /* batchSize, headNum, headDim */
@@ -249,7 +249,7 @@ const auto Tc_NsaCompressWithCache_Kernel_Case = ::testing::Values(
         "NsaCompressWithCache_Case_14", true, "", /* CaseName, Enable, DebugInfo */
         OpInfo(ControlInfo(true, true),           /* RunTiling, RunKernel */
                ExpectInfo(true,                   /* ExpectSuccess */
-                          3,                      /* ExpectTilingKey */
+                          1,                      /* ExpectTilingKey */
                           48)),                   /* ExpectTilingBlockDim */
         NsaCompressWithCacheParam(
             32, 32, 192,              /* batchSize, headNum, headDim */
@@ -269,7 +269,7 @@ const auto Tc_NsaCompressWithCache_Kernel_Case = ::testing::Values(
         "NsaCompressWithCache_Case_15", true, "", /* CaseName, Enable, DebugInfo */
         OpInfo(ControlInfo(true, true),           /* RunTiling, RunKernel */
                ExpectInfo(true,                   /* ExpectSuccess */
-                          2,                      /* ExpectTilingKey */
+                          1,                      /* ExpectTilingKey */
                           48)),                   /* ExpectTilingBlockDim */
         NsaCompressWithCacheParam(
             32, 32, 192,           /* batchSize, headNum, headDim */
@@ -288,7 +288,7 @@ const auto Tc_NsaCompressWithCache_Kernel_Case = ::testing::Values(
     NsaCompressWithCacheCase("NsaCompressWithCache_Case_16", true, "",           /* CaseName, Enable, DebugInfo */
                              OpInfo(ControlInfo(true, true),                     /* RunTiling, RunKernel */
                                     ExpectInfo(true,                             /* ExpectSuccess */
-                                               1,                                /* ExpectTilingKey */
+                                               0,                                /* ExpectTilingKey */
                                                48)),                             /* ExpectTilingBlockDim */
                              NsaCompressWithCacheParam(2, 37, 256,               /* batchSize, headNum, headDim */
                                                        ge::DataType::DT_FLOAT16, /* Dtype */
@@ -319,7 +319,7 @@ const auto Tc_NsaCompressWithCache_Kernel_Case = ::testing::Values(
         "NsaCompressWithCache_Case_18", true, "", /* CaseName, Enable, DebugInfo */
         OpInfo(ControlInfo(true, true),           /* RunTiling, RunKernel */
                ExpectInfo(true,                   /* ExpectSuccess */
-                          15,                     /* ExpectTilingKey */
+                          2,                     /* ExpectTilingKey */
                           48)),                   /* ExpectTilingBlockDim */
         NsaCompressWithCacheParam(
             64, 1, 192,               /* batchSize, headNum, headDim */
@@ -339,7 +339,7 @@ const auto Tc_NsaCompressWithCache_Kernel_Case = ::testing::Values(
         "NsaCompressWithCache_Case_19", true, "", /* CaseName, Enable, DebugInfo */
         OpInfo(ControlInfo(true, true),           /* RunTiling, RunKernel */
                ExpectInfo(true,                   /* ExpectSuccess */
-                          14,                     /* ExpectTilingKey */
+                          2,                     /* ExpectTilingKey */
                           48)),                   /* ExpectTilingBlockDim */
         NsaCompressWithCacheParam(
             64, 1, 192,            /* batchSize, headNum, headDim */
@@ -358,7 +358,7 @@ const auto Tc_NsaCompressWithCache_Kernel_Case = ::testing::Values(
     NsaCompressWithCacheCase("NsaCompressWithCache_Case_20", true, "",           /* CaseName, Enable, DebugInfo */
                              OpInfo(ControlInfo(true, true),                     /* RunTiling, RunKernel */
                                     ExpectInfo(true,                             /* ExpectSuccess */
-                                               11,                               /* ExpectTilingKey */
+                                               0,                               /* ExpectTilingKey */
                                                48)),                             /* ExpectTilingBlockDim */
                              NsaCompressWithCacheParam(4, 13, 256,               /* batchSize, headNum, headDim */
                                                        ge::DataType::DT_FLOAT16, /* Dtype */
@@ -373,7 +373,7 @@ const auto Tc_NsaCompressWithCache_Kernel_Case = ::testing::Values(
     NsaCompressWithCacheCase("NsaCompressWithCache_Case_21", true, "",        /* CaseName, Enable, DebugInfo */
                              OpInfo(ControlInfo(true, true),                  /* RunTiling, RunKernel */
                                     ExpectInfo(true,                          /* ExpectSuccess */
-                                               10,                            /* ExpectTilingKey */
+                                               0,                            /* ExpectTilingKey */
                                                48)),                          /* ExpectTilingBlockDim */
                              NsaCompressWithCacheParam(4, 13, 256,            /* batchSize, headNum, headDim */
                                                        ge::DataType::DT_BF16, /* Dtype */
@@ -389,7 +389,7 @@ const auto Tc_NsaCompressWithCache_Kernel_Case = ::testing::Values(
         "NsaCompressWithCache_Case_22", true, "", /* CaseName, Enable, DebugInfo */
         OpInfo(ControlInfo(true, true),           /* RunTiling, RunKernel */
                ExpectInfo(true,                   /* ExpectSuccess */
-                          13,                     /* ExpectTilingKey */
+                          1,                     /* ExpectTilingKey */
                           48)),                   /* ExpectTilingBlockDim */
         NsaCompressWithCacheParam(
             32, 64, 96,               /* batchSize, headNum, headDim */
@@ -407,7 +407,7 @@ const auto Tc_NsaCompressWithCache_Kernel_Case = ::testing::Values(
         "NsaCompressWithCache_Case_23", true, "", /* CaseName, Enable, DebugInfo */
         OpInfo(ControlInfo(true, true),           /* RunTiling, RunKernel */
                ExpectInfo(true,                   /* ExpectSuccess */
-                          12,                     /* ExpectTilingKey */
+                          1,                     /* ExpectTilingKey */
                           48)),                   /* ExpectTilingBlockDim */
         NsaCompressWithCacheParam(
             32, 64, 96,            /* batchSize, headNum, headDim */
@@ -424,7 +424,7 @@ const auto Tc_NsaCompressWithCache_Kernel_Case = ::testing::Values(
     NsaCompressWithCacheCase("NsaCompressWithCache_Case_24", true, "",        /* CaseName, Enable, DebugInfo */
                              OpInfo(ControlInfo(true, true),                  /* RunTiling, RunKernel */
                                     ExpectInfo(true,                          /* ExpectSuccess */
-                                               2,                             /* ExpectTilingKey */
+                                               1,                             /* ExpectTilingKey */
                                                1)),                           /* ExpectTilingBlockDim */
                              NsaCompressWithCacheParam(4, 32, 192,            /* batchSize, headNum, headDim */
                                                        ge::DataType::DT_BF16, /* Dtype */

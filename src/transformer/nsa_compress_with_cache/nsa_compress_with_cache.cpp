@@ -26,7 +26,7 @@ constexpr uint32_t NUM_2 = 2;
         op.Process();                                                                                                  \
     } while (0)
 
-template <typename T, uint32_t buf_num>
+template <typename T>
 class KernelNsaCompressWithCacheBase {
 public:
     __aicore__ inline KernelNsaCompressWithCacheBase()
@@ -57,9 +57,9 @@ protected:
         uint32_t inQueueSize = tilingData->kvCacheSizePerCore > tilingData->weightSize ?
                                    tilingData->kvCacheSizePerCore :
                                    tilingData->weightSize;
-        this->pipe.InitBuffer(this->inQueue, buf_num, inQueueSize * sizeof(T));
-        this->pipe.InitBuffer(this->outQueue, buf_num, this->tilingData->compressKvCacheSizePerCore * sizeof(T));
-        this->pipe.InitBuffer(this->kvCalcBuf, buf_num * kvCalcBufSize * sizeof(float));
+        this->pipe.InitBuffer(this->inQueue, this->tilingData->bufferNum, inQueueSize * sizeof(T));
+        this->pipe.InitBuffer(this->outQueue, this->tilingData->bufferNum, this->tilingData->compressKvCacheSizePerCore * sizeof(T));
+        this->pipe.InitBuffer(this->kvCalcBuf, this->tilingData->bufferNum * kvCalcBufSize * sizeof(float));
     }
 
     __aicore__ inline void InitActSeqLen()
@@ -91,7 +91,7 @@ protected:
 
     __aicore__ inline void InitOffset(uint32_t idx)
     {
-        pingPongIdx = idx % buf_num;
+        pingPongIdx = idx % this->tilingData->bufferNum;
         uint32_t totalHeadIdx = coreStartHeadIdx + idx * tilingData->headsNumPerCore;
         uint32_t compressBatchIdx = totalHeadIdx / tilingData->headNum;
         headIdx = totalHeadIdx - compressBatchIdx * tilingData->headNum;
@@ -234,8 +234,8 @@ protected:
     const NsaCompressWithCacheTilingData *__restrict tilingData;
 }; // namespace NsaCompressWithCacheBasetemplate<typenameT>class KernelNsaCompressWithCacheBase
 
-template <typename T, uint32_t buf_num>
-class KernelNsaCompressWithCacheDoubleBroadcast : public KernelNsaCompressWithCacheBase<T, buf_num> {
+template <typename T>
+class KernelNsaCompressWithCacheDoubleBroadcast : public KernelNsaCompressWithCacheBase<T> {
 public:
     __aicore__ inline KernelNsaCompressWithCacheDoubleBroadcast()
     {
@@ -266,9 +266,9 @@ public:
             this->tilingData->tokenNumPerTile * this->tilingData->headsNumPerCore * this->firstBroadCastSize;
 
         this->pipe.InitBuffer(this->castWeightBuf, (this->castWeightLen) * sizeof(float));
-        this->pipe.InitBuffer(this->firstBroadCastWeightBuf, buf_num * (this->firstBroadcastWeightLen) * sizeof(float));
-        this->pipe.InitBuffer(this->tileWeightBuf, buf_num * (this->tileWeightLen) * sizeof(float));
-        this->pipe.InitBuffer(this->broadcastWeightBuf, buf_num * (this->broadcastWeightLen) * sizeof(float));
+        this->pipe.InitBuffer(this->firstBroadCastWeightBuf, this->tilingData->bufferNum * (this->firstBroadcastWeightLen) * sizeof(float));
+        this->pipe.InitBuffer(this->tileWeightBuf, this->tilingData->bufferNum * (this->tileWeightLen) * sizeof(float));
+        this->pipe.InitBuffer(this->broadcastWeightBuf, this->tilingData->bufferNum * (this->broadcastWeightLen) * sizeof(float));
 
         this->InitActSeqLen();
     }
@@ -329,8 +329,8 @@ protected:
     AscendC::TBuf<AscendC::TPosition::VECCALC> tileWeightBuf;
 };
 
-template <typename T, uint32_t buf_num>
-class KernelNsaCompressWithCacheTileBroadcast : public KernelNsaCompressWithCacheBase<T, buf_num> {
+template <typename T>
+class KernelNsaCompressWithCacheTileBroadcast : public KernelNsaCompressWithCacheBase<T> {
 public:
     __aicore__ inline KernelNsaCompressWithCacheTileBroadcast()
     {
@@ -348,8 +348,8 @@ public:
 
         this->tileWeightLen = this->tiledweightShape[0];
         this->pipe.InitBuffer(this->castWeightBuf, this->tilingData->weightSize * sizeof(float));
-        this->pipe.InitBuffer(this->broadcastWeightBuf, buf_num * this->tilingData->weightSizePerCore * sizeof(float));
-        this->pipe.InitBuffer(this->tileWeightBuf, buf_num * this->tileWeightLen * sizeof(float));
+        this->pipe.InitBuffer(this->broadcastWeightBuf, this->tilingData->bufferNum * this->tilingData->weightSizePerCore * sizeof(float));
+        this->pipe.InitBuffer(this->tileWeightBuf, this->tilingData->bufferNum * this->tileWeightLen * sizeof(float));
         this->InitActSeqLen();
     }
 
@@ -397,8 +397,8 @@ protected:
     AscendC::TBuf<AscendC::TPosition::VECCALC> tileWeightBuf;
 };
 
-template <typename T, uint32_t buf_num>
-class KernelNsaCompressWithCacheFullBroadcast : public KernelNsaCompressWithCacheBase<T, buf_num> {
+template <typename T>
+class KernelNsaCompressWithCacheFullBroadcast : public KernelNsaCompressWithCacheBase<T> {
 public:
     __aicore__ inline KernelNsaCompressWithCacheFullBroadcast()
     {
@@ -418,7 +418,7 @@ public:
 
         this->pipe.InitBuffer(this->castWeightBuf,
                               this->tilingData->compressBlockSize * this->tilingData->headNum * sizeof(float));
-        this->pipe.InitBuffer(this->broadcastWeightBuf, buf_num * this->tilingData->weightSizePerCore * sizeof(float));
+        this->pipe.InitBuffer(this->broadcastWeightBuf, this->tilingData->bufferNum * this->tilingData->weightSizePerCore * sizeof(float));
 
         this->InitActSeqLen();
     }
@@ -465,29 +465,22 @@ extern "C" __global__ __aicore__ void nsa_compress_with_cache(GM_ADDR input, GM_
     if (tiling_data.isEmpty) {
         return;
     }
+#if (ORIG_DTYPE_INPUT == DT_FLOAT16)
     if (TILING_KEY_IS(0)) {
-        INVOKE_NCWC_GENERAL_OP_IMPL(NsaCompressWithCacheBase::KernelNsaCompressWithCacheDoubleBroadcast, bfloat16_t, 1);
+        INVOKE_NCWC_GENERAL_OP_IMPL(NsaCompressWithCacheBase::KernelNsaCompressWithCacheDoubleBroadcast, half);
     } else if (TILING_KEY_IS(1)) {
-        INVOKE_NCWC_GENERAL_OP_IMPL(NsaCompressWithCacheBase::KernelNsaCompressWithCacheDoubleBroadcast, half, 1);
+        INVOKE_NCWC_GENERAL_OP_IMPL(NsaCompressWithCacheBase::KernelNsaCompressWithCacheTileBroadcast, half);
     } else if (TILING_KEY_IS(2)) {
-        INVOKE_NCWC_GENERAL_OP_IMPL(NsaCompressWithCacheBase::KernelNsaCompressWithCacheTileBroadcast, bfloat16_t, 1);
-    } else if (TILING_KEY_IS(3)) {
-        INVOKE_NCWC_GENERAL_OP_IMPL(NsaCompressWithCacheBase::KernelNsaCompressWithCacheTileBroadcast, half, 1);
-    } else if (TILING_KEY_IS(4)) {
-        INVOKE_NCWC_GENERAL_OP_IMPL(NsaCompressWithCacheBase::KernelNsaCompressWithCacheFullBroadcast, bfloat16_t, 1);
-    } else if (TILING_KEY_IS(5)) {
-        INVOKE_NCWC_GENERAL_OP_IMPL(NsaCompressWithCacheBase::KernelNsaCompressWithCacheFullBroadcast, half, 1);
-    } else if (TILING_KEY_IS(10)) {
-        INVOKE_NCWC_GENERAL_OP_IMPL(NsaCompressWithCacheBase::KernelNsaCompressWithCacheDoubleBroadcast, bfloat16_t, 2);
-    } else if (TILING_KEY_IS(11)) {
-        INVOKE_NCWC_GENERAL_OP_IMPL(NsaCompressWithCacheBase::KernelNsaCompressWithCacheDoubleBroadcast, half, 2);
-    } else if (TILING_KEY_IS(12)) {
-        INVOKE_NCWC_GENERAL_OP_IMPL(NsaCompressWithCacheBase::KernelNsaCompressWithCacheTileBroadcast, bfloat16_t, 2);
-    } else if (TILING_KEY_IS(13)) {
-        INVOKE_NCWC_GENERAL_OP_IMPL(NsaCompressWithCacheBase::KernelNsaCompressWithCacheTileBroadcast, half, 2);
-    } else if (TILING_KEY_IS(14)) {
-        INVOKE_NCWC_GENERAL_OP_IMPL(NsaCompressWithCacheBase::KernelNsaCompressWithCacheFullBroadcast, bfloat16_t, 2);
-    } else if (TILING_KEY_IS(15)) {
-        INVOKE_NCWC_GENERAL_OP_IMPL(NsaCompressWithCacheBase::KernelNsaCompressWithCacheFullBroadcast, half, 2);
+        INVOKE_NCWC_GENERAL_OP_IMPL(NsaCompressWithCacheBase::KernelNsaCompressWithCacheFullBroadcast, half);
     }
+#endif
+#if (ORIG_DTYPE_INPUT == DT_BF16)
+    if (TILING_KEY_IS(0)) {
+        INVOKE_NCWC_GENERAL_OP_IMPL(NsaCompressWithCacheBase::KernelNsaCompressWithCacheDoubleBroadcast, bfloat16_t);
+    } else if (TILING_KEY_IS(1)) {
+        INVOKE_NCWC_GENERAL_OP_IMPL(NsaCompressWithCacheBase::KernelNsaCompressWithCacheTileBroadcast, bfloat16_t);
+    } else if (TILING_KEY_IS(2)) {
+        INVOKE_NCWC_GENERAL_OP_IMPL(NsaCompressWithCacheBase::KernelNsaCompressWithCacheFullBroadcast, bfloat16_t);
+    }
+#endif
 }

@@ -54,7 +54,6 @@ static const size_t SAL_BIT_8 = 8UL;
 static const size_t SAL_BIT_16 = 16UL;
 
 static const size_t NUM_2 = 2UL;
-static const size_t BUF_NUM_OFFSET = 10UL;
 
 class NsaCompressWithCacheTiling : public TilingBaseClass {
 public:
@@ -325,11 +324,11 @@ protected:
     ge::graphStatus getHeadsNumPerCore()
     {
         headsNumPerCore = 0;
-        isDoublebuffer = 0;
+        bufferNum = 1;
         if (GetFullBroadcastByteSize(1) < ubSize) {
             headsNumPerCore = headNum;
             if (GetFullBroadcastByteSize(NUM_2) < ubSize) {
-                isDoublebuffer = 1;
+                bufferNum = NUM_2;
             }
             weightInitFlag = WEIGHT_INIT_FLAG_FULL_BROADCAST;
         } else {
@@ -338,22 +337,22 @@ protected:
                 weightInitFlag = WEIGHT_INIT_FLAG_TILE_BROADCAST;
                 headsNumPerCore = FP32_NUM_PER_UB_BLOCK;
                 if (GetDoubleBroadcastByteSize(SAL_BIT_8, NUM_2) < ubSize) {
-                    isDoublebuffer = 1;
+                    bufferNum = NUM_2;
                 }
             } else if (headNum % SAL_BIT_4 == 0 && GetDoubleBroadcastByteSize(SAL_BIT_4, 1) < ubSize) {
                 headsNumPerCore = SAL_BIT_4;
                 if (GetDoubleBroadcastByteSize(SAL_BIT_4, NUM_2) < ubSize) {
-                    isDoublebuffer = 1;
+                    bufferNum = NUM_2;
                 }
             } else if (headNum % SAL_BIT_2 == 0 && GetDoubleBroadcastByteSize(SAL_BIT_2, 1) < ubSize) {
                 headsNumPerCore = SAL_BIT_2;
                 if (GetDoubleBroadcastByteSize(SAL_BIT_2, NUM_2) < ubSize) {
-                    isDoublebuffer = 1;
+                    bufferNum = NUM_2;
                 }
             } else if (headNum % SAL_BIT_1 == 0 && GetDoubleBroadcastByteSize(SAL_BIT_1, 1) < ubSize) {
                 headsNumPerCore = SAL_BIT_1;
                 if (GetDoubleBroadcastByteSize(SAL_BIT_1, NUM_2) < ubSize) {
-                    isDoublebuffer = 1;
+                    bufferNum = NUM_2;
                 }
             } else {
                 headsNumPerCore = 0;
@@ -386,6 +385,7 @@ protected:
         tilingData.set_alignReduceSize(alignReduceSize);
         tilingData.set_tokenNumPerTile(TOKEN_NUM_PER_TILE);
         tilingData.set_tokenRepeatCount(tokenRepeatCount);
+        tilingData.set_bufferNum(bufferNum);
     }
 
     bool IsCapable() override
@@ -428,7 +428,7 @@ protected:
         isEmpty = false;
         if (compressBatchSize == 0) {
             isEmpty = true;
-            isDoublebuffer = false;
+            bufferNum = 1;
             tilingData.set_isEmpty(isEmpty);
             blockDim = 1;
             weightInitFlag = WEIGHT_INIT_FLAG_TILE_BROADCAST;
@@ -482,14 +482,7 @@ protected:
     // 5、计算TilingKey
     uint64_t GetTilingKey() const override
     {
-        uint32_t is_fp16 = 0;
-        const auto *kvDesc = context_->GetRequiredInputDesc(INPUT_INDEX_INPUT);
-        OPS_LOG_E_IF_NULL(context_, kvDesc, return ge::GRAPH_FAILED);
-        auto kvDtype = kvDesc->GetDataType();
-        if (kvDtype == ge::DT_FLOAT16) {
-            is_fp16 = 1;
-        }
-        return isDoublebuffer * BUF_NUM_OFFSET + weightInitFlag * NUM_2 + is_fp16;
+        return weightInitFlag;
     };
     // 6、计算Workspace 大小
     ge::graphStatus GetWorkspaceSize() override
@@ -534,7 +527,7 @@ protected:
     uint32_t totalOutSeqLen;
     uint32_t outTokenNum;
     uint32_t isEmpty;
-    uint32_t isDoublebuffer;
+    uint32_t bufferNum;
     uint32_t alignReduceSize;
     uint32_t headsNumPerCore;
     uint32_t coresNumPerCompress;

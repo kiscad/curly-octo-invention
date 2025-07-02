@@ -42,7 +42,7 @@ TILING_DATA_FIELD_DEF(uint32_t, isEmpty);                       // 输入是否�
 TILING_DATA_FIELD_DEF(uint32_t, alignReduceSize);               // compressBlockSize对齐到2的幂次值
 TILING_DATA_FIELD_DEF(uint32_t, tokenNumPerTile);               // 核内循环一次压缩多少个token
 TILING_DATA_FIELD_DEF(uint32_t, tokenRepeatCount);              // 需要循环多少次才能压缩完compressBlockSize个token
-TILING_DATA_FIELD_DEF(uint32_t, buffNum);                       // buffer数量
+TILING_DATA_FIELD_DEF(uint32_t, bufferNum);                     // buffer数量
 TILING_DATA_FIELD_DEF(uint32_t, alignHolder);                   // 输入是否为空
 TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, coreStartBatchIdxList); // 每个核从哪个batch开始遍历seq_len
 TILING_DATA_FIELD_DEF_ARR(uint32_t, 50, coreStartHeadIdxList);  // 每个核心处理的起始head_idx
