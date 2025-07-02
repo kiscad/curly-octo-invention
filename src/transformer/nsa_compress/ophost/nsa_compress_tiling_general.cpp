@@ -367,11 +367,7 @@ protected:
     // 5、计算TilingKey
     uint64_t GetTilingKey() const override
     {
-        uint32_t is_fp16 = 0u;
-        if (inputDtype == ge::DT_FLOAT16) {
-            is_fp16 = 1u;
-        }
-        return is_fp16;
+        return 0;
     };
     // 6、计算Workspace 大小
     ge::graphStatus GetWorkspaceSize() override

@@ -36,16 +36,20 @@ extern "C" __global__ __aicore__ void nsa_compress(__gm__ uint8_t *input, __gm__
     if (tiling_data.PerCoreOutputNum[blockId] == 0 || tiling_data.PerCoreHeadNum[blockId] == 0) {
         return;
     }
-
+#if (ORIG_DTYPE_INPUT == DT_BF16)
     if (TILING_KEY_IS(0)) {
         KernelNASCompress<bfloat16_t> op;
         op.Init(input, weight, actSeqLenOptional, output, tiling_data, &pipe);
         op.Process();
-    } else if (TILING_KEY_IS(1)) {
+    }
+#endif
+#if (ORIG_DTYPE_INPUT == DT_FLOAT16)
+    if (TILING_KEY_IS(0)) {
         KernelNASCompress<half> op;
         op.Init(input, weight, actSeqLenOptional, output, tiling_data, &pipe);
         op.Process();
     }
+#endif
 }
 
 } // namespace NASCompress
