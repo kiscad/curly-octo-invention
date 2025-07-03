@@ -117,7 +117,7 @@ public:
     __aicore__ inline void Reset() {}
 
 private:
-    int32_t baseBlockSize_;
+    int32_t baseBlockSize_{0};
 };
 
 template <typename IMPL, class INPUT_TYPE, const auto &MM_CFG>

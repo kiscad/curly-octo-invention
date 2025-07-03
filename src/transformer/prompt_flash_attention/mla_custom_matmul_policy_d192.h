@@ -201,9 +201,9 @@ public:
 
 private:
     int32_t baseBlockSize{0};
-    __gm__ SrcT *srcGlobalAddr_;
-    int64_t singleHeight_;
-    int64_t singleWidth_;
+    __gm__ SrcT *srcGlobalAddr_{nullptr};
+    int64_t singleHeight_{0};
+    int64_t singleWidth_{0};
     int64_t offsetA[8] = {0};
     int64_t offsetB[16] = {0};
     int64_t cacheBaseBlockNum = 0;

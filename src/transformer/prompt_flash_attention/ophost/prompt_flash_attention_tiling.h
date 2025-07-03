@@ -706,12 +706,12 @@ protected:
     ge::DataType intputValueType{ge::DT_FLOAT16};
     ge::DataType pseShiftElemType{ge::DT_FLOAT16};
     uint32_t dataTypeSize = FLOAT32SIZE;
-    uint32_t coreNum;
-    uint32_t aivNum;
-    uint32_t aicNum;
-    uint32_t typeByteNum;
-    uint32_t outputTypeByteNum;
-    uint32_t softmaxTypeByteNum;
+    uint32_t coreNum = 0;
+    uint32_t aivNum = 0;
+    uint32_t aicNum = 0;
+    uint32_t typeByteNum = 0;
+    uint32_t outputTypeByteNum = 0;
+    uint32_t softmaxTypeByteNum = 0;
     uint32_t pseShiftTypeByteNum = 0;
     uint32_t pseShiftElemSize = 0;
     uint32_t pseMaskMaxSize = 0;
@@ -740,24 +740,24 @@ protected:
     size_t defaultSysWorkspaceSize;
     matmul_tiling::PlatformInfo ascendPlatformInfo;
 
-    int64_t alignedS1;
-    int64_t alignedS2;
-    int64_t alignedD;
+    int64_t alignedS1 = 0;
+    int64_t alignedS2 = 0;
+    int64_t alignedD = 0;
 
-    int64_t s1BasicBlock;
-    int64_t s2BasicBlock;
-    int64_t s1BasicBlockBest;
-    int64_t s1VecBasicBlock;
-    int64_t dBasicBlock;
+    int64_t s1BasicBlock = 0;
+    int64_t s2BasicBlock = 0;
+    int64_t s1BasicBlockBest = 0;
+    int64_t s1VecBasicBlock = 0;
+    int64_t dBasicBlock = 0;
     int64_t batchBasic = 1LL;
-    int64_t nRatio;
+    int64_t nRatio = 0;
 
-    int64_t s1Size;
-    int64_t s2Size;
-    int64_t dSize;
-    int64_t valueDSize;
-    int64_t s1SparseValidSize;
-    int64_t s2SparseValidSize;
+    int64_t s1Size = 0;
+    int64_t s2Size = 0;
+    int64_t dSize = 0;
+    int64_t valueDSize = 0;
+    int64_t s1SparseValidSize = 0;
+    int64_t s2SparseValidSize = 0;
 
     int64_t apiMaxUBSize = 0;
 
@@ -765,28 +765,28 @@ protected:
     bool mlaRunFlag_ = false;
 
     // TND新增
-    int64_t realT1Size;
-    int64_t realT2Size;
+    int64_t realT1Size = 0;
+    int64_t realT2Size = 0;
     std::array<int64_t, MAX_VAR_LEN_SEQ_LEN> actualSeqLenData;
     std::array<int64_t, MAX_VAR_LEN_SEQ_LEN> actualSeqLenKvData;
-    int64_t accumS1;
-    int64_t accumS2;
-    int64_t bandIndex;
+    int64_t accumS1 = 0;
+    int64_t accumS2 = 0;
+    int64_t bandIndex = 0;
 
-    int64_t bSize;
-    int64_t gSize;
-    int64_t n1Size;
-    int64_t n2Size;
-    int64_t s1StrideSize; // query Shape S inner axes, for bmm1
-    int64_t s2StrideSize; // key Shape S inner axes, for bmm1
-    int64_t maxS1Val;
-    int64_t maxS2Val;
+    int64_t bSize = 0;
+    int64_t gSize = 0;
+    int64_t n1Size = 0;
+    int64_t n2Size = 0;
+    int64_t s1StrideSize = 0; // query Shape S inner axes, for bmm1
+    int64_t s2StrideSize = 0; // key Shape S inner axes, for bmm1
+    int64_t maxS1Val = 0;
+    int64_t maxS2Val = 0;
 
-    int64_t h1;
-    int64_t h2;
+    int64_t h1 = 0;
+    int64_t h2 = 0;
 
     int64_t s2sizeLimitMax = 1024;
-    int64_t accumS1BlockNum;
+    int64_t accumS1BlockNum = 0;
 
     bool isSameAB = true;
     PromptFlashAttentionBaseApiTilingData baseApiTilingData;

@@ -189,10 +189,10 @@ public:
 
 private:
     int32_t baseBlockSize{0};
-    __gm__ SrcT *srcGlobalAddr_;
-    int64_t singleHeight_;
-    int64_t singleWidth_;
-    int64_t orgWidth_;
+    __gm__ SrcT *srcGlobalAddr_{nullptr};
+    int64_t singleHeight_{0};
+    int64_t singleWidth_{0};
+    int64_t orgWidth_{0};
     int64_t offsetA[8] = {0};
     int64_t offsetB[16] = {0};
     int64_t cacheBaseBlockNum = 0;
@@ -266,7 +266,7 @@ public:
     __aicore__ inline void Reset() {}
 
 private:
-    int32_t baseBlockSize_;
+    int32_t baseBlockSize_{0};
 };
 
 template <const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>

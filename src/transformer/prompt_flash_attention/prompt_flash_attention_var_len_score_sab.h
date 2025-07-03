@@ -50,14 +50,14 @@ protected:
 
     __aicore__ inline void GetS2LoopRange();
     // Unpack 用参数
-    GM_ADDR actualSeqQlenAddr;
-    GM_ADDR actualSeqKvlenAddr;
-    GM_ADDR prefixNAddr;
-    uint64_t s1OuterSizeAcc;
-    uint64_t s1SizeAcc;
-    uint64_t s2SizeAcc;
-    uint64_t attenB1SSOffset;
-    uint64_t softmaxPingPongCnt = 0;
+    GM_ADDR actualSeqQlenAddr{nullptr};
+    GM_ADDR actualSeqKvlenAddr{nullptr};
+    GM_ADDR prefixNAddr{nullptr};
+    uint64_t s1OuterSizeAcc{0};
+    uint64_t s1SizeAcc{0};
+    uint64_t s2SizeAcc{0};
+    uint64_t attenB1SSOffset{0};
+    uint64_t softmaxPingPongCnt{0};
     GlobalTensor<int64_t> qListGm;
     GlobalTensor<int64_t> kvListGm;
 };
