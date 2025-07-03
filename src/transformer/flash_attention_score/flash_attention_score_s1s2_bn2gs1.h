@@ -302,6 +302,7 @@ protected:
     AttenMaskComputeMode attenMaskComputeMode = AttenMaskComputeMode::NORMAL_MODE;
 
     int32_t blockIdx;
+    int64_t totalOffset;
     const FlashAttentionScoreGeneralTilingData *__restrict tilingData;
 
     int64_t boIdx;
@@ -373,7 +374,11 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
                                                         const FlashAttentionScoreGeneralTilingData *__restrict tiling,
                                                         TPipe *tPipe)
 {
-    this->blockIdx = GetBlockIdx();
+    if ASCEND_IS_AIV {
+        this->blockIdx = GetBlockIdx();  
+    } else {
+        this->blockIdx = GetBlockIdx() * 2;
+    }
     this->pipe = tPipe;
     this->SetTiling(tiling);
 
@@ -427,7 +432,7 @@ FlashAttentionScoreS1s2Bn2gs1<implMode, layOutType, hasPse, hasAtten, hasDrop, I
         bmm1AndVec1Ratio = GM_DOUBLE_BUFFER + 2;
     }
 
-    int64_t totalOffset = mmNRatioOffset * bmm1AndVec1Ratio + mm2Offset * 2 * GM_DOUBLE_BUFFER;
+    totalOffset = mmNRatioOffset * bmm1AndVec1Ratio + mm2Offset * 2 * GM_DOUBLE_BUFFER;
     int64_t pseInnerAlibiSize = this->tilingData->coreParams.pseAlibiBaseS1 *
                                 this->tilingData->coreParams.pseAlibiBaseS2 * sizeof(half);
     int64_t pseAlibiOffset =  CeilDiv(pseInnerAlibiSize, 512) * 512;

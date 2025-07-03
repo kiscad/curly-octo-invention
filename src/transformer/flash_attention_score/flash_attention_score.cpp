@@ -125,9 +125,19 @@ using namespace AscendC;
 #define INVOKE_FA_GENERAL_OP_IMPL_VAR_LEN(templateClass, ...)                                                          \
     do {                                                                                                               \
         templateClass<__VA_ARGS__> op;                                                                                 \
-        COPY_TILING_DATA(tiling);                                                                                      \
-        REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.bmm1, bmm1tiling, op.bmm1Nz, bmm1tiling, op.bmm2,           \
-                          bmm2tiling);                                                                                 \
+        GET_TILING_DATA_MEMBER(FlashAttentionScoreGeneralTilingData, inputParams, inputParamsVar, tiling);             \
+        if (inputParamsVar.needL1Carry) {                                                                              \
+            COPY_TILING_DATA_SAMEAB(tiling);                                                                           \
+            __gm__ uint8_t *user = GetUserWorkspace(workspace);                                                        \
+            op.UnpackInit(query, queryRope, key, keyRope, value, pse, dropMask, paddingMask, prefix, attenMask,        \
+                          actualSeqLengths, actualSeqLengthsKv,                                                        \
+                          softmaxMax, softmaxSum, softmaxOut, attentionOut, user, tilingData, &tPipe);                 \
+            op.ProcessL1Carry();                                                                                       \
+        } else {                                                                                                       \
+            COPY_TILING_DATA(tiling);                                                                                  \
+            REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.bmm1, bmm1tiling, op.bmm1Nz, bmm1tiling, op.bmm2,       \
+                              bmm2tiling);                                                                             \
+        }                                                                                                              \
     } while (0)
 
 #define INVOKE_FA_GENERAL_OP_IMPL_VAR_LEN_SAMEAB(templateClass, ...)                                                   \
@@ -344,7 +354,11 @@ using namespace AscendC;
         op.UnpackInit(query, queryRope, key, keyRope, value, pse, dropMask, paddingMask, prefix, attenMask,            \
                       actualSeqLengths,                                                                                \
                       actualSeqLengthsKv, softmaxMax, softmaxSum, softmaxOut, attentionOut, user, tilingData, &tPipe); \
-        op.Process();                                                                                                  \
+        if (tilingData->inputParams.needL1Carry) {                                                                     \
+            op.ProcessL1Carry();                                                                                       \
+        } else {                                                                                                       \
+            op.Process();                                                                                              \
+        }                                                                                                              \
     } while (0)
 
 #define INVOKE_FA_GENERAL_OP_IMPL_VAR_LEN_SAMEAB(templateClass, ...)                                                   \
