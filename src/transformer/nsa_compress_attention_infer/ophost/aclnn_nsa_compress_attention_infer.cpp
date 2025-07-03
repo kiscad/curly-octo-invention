@@ -102,7 +102,28 @@ static bool nsaCompressAttentionInferCheckDataType(
     return true;
 }
 
-aclnnStatus nsaCompressAttentionInferCheckNsaParam(const aclTensor *query, const aclTensor *key, const aclTensor *value,
+aclnnStatus nsaCompressAttentionInferValidateParam(
+    const aclTensor *query,
+    const aclTensor *key,
+    const aclTensor *value,
+    const aclTensor *blockTableOptional,
+    const aclTensor *output,
+    const aclTensor *topKOutput,
+    char *layoutOptional,
+    uint64_t *workspaceSize)
+{
+    Shape qShape = query->GetViewShape();
+    auto batchSize = qShape[0];
+    if (batchSize > 10000U || batchSize < 1U ) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "batchSize %ld not in  [1, 10000], please check", batchSize);
+        return ACLNN_ERR_PARAM_INVALID;
+    }
+    CHECK_RET(nsaCompressAttentionInferCheckDataType(query, key, value, blockTableOptional, output, topKOutput),
+        ACLNN_ERR_PARAM_INVALID);
+    return ACLNN_SUCCESS;
+}
+
+aclnnStatus nsaCompressAttentionInferCheckTensorNull(const aclTensor *query, const aclTensor *key, const aclTensor *value,
     const aclTensor *blockTableOptional,
     const aclIntArray *actualCmpKvSeqLenOptional,
     const char *layoutOptional,
@@ -120,14 +141,6 @@ aclnnStatus nsaCompressAttentionInferCheckNsaParam(const aclTensor *query, const
     CHECK_RET(output != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     CHECK_RET(topKOutput != nullptr, ACLNN_ERR_PARAM_NULLPTR);
     CHECK_RET(workspaceSize != nullptr, ACLNN_ERR_PARAM_NULLPTR);
-    CHECK_RET(nsaCompressAttentionInferCheckDataType(query, key, value, blockTableOptional, output, topKOutput),
-        ACLNN_ERR_PARAM_INVALID);
-    Shape qShape = query->GetViewShape();
-    auto batchSize = qShape[0];
-    if (batchSize > 10000U || batchSize < 1U ) {
-        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "batchSize %ld not in  [1, 10000], please check", batchSize);
-        return ACLNN_ERR_PARAM_INVALID;
-    }
     return ACLNN_SUCCESS;
 }
 
@@ -157,9 +170,11 @@ aclnnStatus aclnnNsaCompressAttentionInferGetWorkspaceSize(
     uint64_t *workspaceSize,
     aclOpExecutor **executor)
 {
-    CHECK_RET(nsaCompressAttentionInferCheckNsaParam(query, key, value, blockTableOptional,
+    CHECK_RET(nsaCompressAttentionInferCheckTensorNull(query, key, value, blockTableOptional,
         actualCmpKvSeqLenOptional, layoutOptional, output, topKOutput, 
-    workspaceSize) == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
+    workspaceSize) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_NULLPTR);
+    CHECK_RET(nsaCompressAttentionInferValidateParam(query, key, value, blockTableOptional,
+        output, topKOutput, layoutOptional, workspaceSize) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID);
     L2_DFX_PHASE_1(aclnnNsaCompressAttentionInfer,
                     DFX_IN(query, key, value, attentionMaskOptional, blockTableOptional, actualQSeqLenOptional,
                     actualCmpKvSeqLenOptional, actualSelKvSeqLenOptional, topKMaskOptional, numHeads, numKeyValueHeads,
