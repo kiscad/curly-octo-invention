@@ -59,19 +59,19 @@ nsa_selected_attention_grad(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ u
 {
 #if (ORIG_DTYPE_QUERY == DT_FLOAT16)
     if (TILING_KEY_IS(0)) {
-        INVOKE_SELECTED_ATTENTION_IMPL(half, true);
+        INVOKE_SELECTED_ATTENTION_IMPL(half, false);
         return;
     } else if (TILING_KEY_IS(1)) {
-        INVOKE_SELECTED_ATTENTION_IMPL(half, false);
+        INVOKE_SELECTED_ATTENTION_IMPL(half, true);
         return;
     }
 #endif
 #if (ORIG_DTYPE_QUERY == DT_BF16)
     if (TILING_KEY_IS(0)) {
-        INVOKE_SELECTED_ATTENTION_IMPL(bfloat16_t, true);
+        INVOKE_SELECTED_ATTENTION_IMPL(bfloat16_t, false);
         return;
     } else if (TILING_KEY_IS(1)) {
-        INVOKE_SELECTED_ATTENTION_IMPL(bfloat16_t, false);
+        INVOKE_SELECTED_ATTENTION_IMPL(bfloat16_t, true);
         return;
     }
 #endif
