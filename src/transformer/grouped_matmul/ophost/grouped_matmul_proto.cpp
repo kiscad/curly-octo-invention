@@ -601,7 +601,9 @@ static ge::graphStatus CheckA8W4AsymQuantParams(gert::InferShapeContext* context
     int64_t e = weightShape->GetDim(0);
     int64_t k = xShape->GetDim(1);
     int64_t n = weightShape->GetDim(GMM_A8W4_OFFSET_DIM_NUM - 1);
-
+    OPS_CHECK(IsGmmAntiQuantEmpty(context) != GRAPH_SUCCESS,
+              OPS_LOG_E(context->GetNodeName(), "antiquant inputs is not empty!"),
+              return GRAPH_FAILED);
     // The optional values of {k,n} for A8W4 are {{7168,4096}, {2048,7168}}
     OPS_CHECK(!((k == GMM_A8W4_K1 && n == GMM_A8W4_N1) || (k == GMM_A8W4_K2 || n == GMM_A8W4_N2)),
               OPS_LOG_E(context->GetNodeName(), "(k,n) currently only supports shapes of (7168,4096) or (2048,7168)"),

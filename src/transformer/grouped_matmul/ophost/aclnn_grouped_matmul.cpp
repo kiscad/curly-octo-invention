@@ -830,30 +830,7 @@ static aclnnStatus CheckFunctionQuantParams(const gmm::GroupedMatmulParams &gmmP
              "CheckGroupedMatmulQuant failed.");
   return ACLNN_SUCCESS;
 }
-static aclnnStatus CheckA8W4AsymQuantParams(const gmm::GroupedMatmulParams &gmmParams) {
-  DataType yDtype = (*gmmParams.y)[0]->GetDataType();
-  CHECK_COND(yDtype == DataType::DT_FLOAT16, ACLNN_ERR_PARAM_INVALID,
-               "GMM Asymmetric Quant: output y dtype should be float16, current dtype is %s.",
-               op::ToString(yDtype).GetString());
-  DataType offsetDtype = (*gmmParams.offsetOptional)[0]->GetDataType();
-  CHECK_COND(offsetDtype == DataType::DT_FLOAT, ACLNN_ERR_PARAM_INVALID,
-               "GMM Asymmetric Quant: offset dtype does not match with required dtype float32, current dtype is %s.",
-               op::ToString(offsetDtype).GetString());
-  CHECK_COND(gmmParams.biasOptional != nullptr, ACLNN_ERR_PARAM_INVALID,
-               "GMM Asymmetric Quant: bias must not be null");
-  CHECK_COND(gmmParams.scaleOptional != nullptr, ACLNN_ERR_PARAM_INVALID,
-               "GMM Asymmetric Quant: scale must not be null");
-  CHECK_COND(gmmParams.perTokenScaleOptional != nullptr, ACLNN_ERR_PARAM_INVALID,
-               "GMM Asymmetric Quant: perTokenScale must not be null");
-  DataType biasDtype = (*gmmParams.biasOptional)[0]->GetDataType();
-  CHECK_COND(biasDtype == DataType::DT_FLOAT, ACLNN_ERR_PARAM_INVALID,
-               "GMM Asymmetric Quant: bias dtype does not match with required dtype float32, current dtype is %s.",
-               op::ToString(biasDtype).GetString());
-  DataType scaleDtype = (*gmmParams.scaleOptional)[0]->GetDataType();
-  CHECK_COND(scaleDtype == DataType::DT_UINT64, ACLNN_ERR_PARAM_INVALID,
-               "GMM Asymmetric Quant: scale dtype does not match with required dtype uint64, current dtype is %s.",
-               op::ToString(scaleDtype).GetString());
-
+static aclnnStatus CheckA8W4AsymQuantParamsRelationship(const gmm::GroupedMatmulParams &gmmParams) {
   const op::Shape &xShape = (*gmmParams.x)[0]->GetViewShape();
   const op::Shape &weightShape = (*gmmParams.weight)[0]->GetViewShape();
   const op::Shape &biasShape = (*gmmParams.biasOptional)[0]->GetViewShape();
@@ -881,6 +858,40 @@ static aclnnStatus CheckA8W4AsymQuantParams(const gmm::GroupedMatmulParams &gmmP
       && perTokenScaleShape.GetDim(BIAS_DIM_A8W4 - 1) == 1, ACLNN_ERR_PARAM_INVALID,
       "GMM Asymmetric Quant: perTokenScale shape is invalid, must be (m, 1), the current shape is (%lu, %lu)",
       perTokenScaleShape.GetDim(0), perTokenScaleShape.GetDim(1));
+  return ACLNN_SUCCESS;
+}
+static aclnnStatus CheckA8W4AsymQuantParams(const gmm::GroupedMatmulParams &gmmParams) {
+  DataType yDtype = (*gmmParams.y)[0]->GetDataType();
+  CHECK_COND(yDtype == DataType::DT_FLOAT16, ACLNN_ERR_PARAM_INVALID,
+               "GMM Asymmetric Quant: output y dtype should be float16, current dtype is %s.",
+               op::ToString(yDtype).GetString());
+  DataType offsetDtype = (*gmmParams.offsetOptional)[0]->GetDataType();
+  CHECK_COND(offsetDtype == DataType::DT_FLOAT, ACLNN_ERR_PARAM_INVALID,
+               "GMM Asymmetric Quant: offset dtype does not match with required dtype float32, current dtype is %s.",
+               op::ToString(offsetDtype).GetString());
+  CHECK_COND(gmmParams.biasOptional != nullptr, ACLNN_ERR_PARAM_INVALID,
+               "GMM Asymmetric Quant: bias must not be null");
+  CHECK_COND(gmmParams.scaleOptional != nullptr, ACLNN_ERR_PARAM_INVALID,
+               "GMM Asymmetric Quant: scale must not be null");
+  CHECK_COND(gmmParams.perTokenScaleOptional != nullptr, ACLNN_ERR_PARAM_INVALID,
+               "GMM Asymmetric Quant: perTokenScale must not be null");
+  DataType biasDtype = (*gmmParams.biasOptional)[0]->GetDataType();
+  CHECK_COND(biasDtype == DataType::DT_FLOAT, ACLNN_ERR_PARAM_INVALID,
+               "GMM Asymmetric Quant: bias dtype does not match with required dtype float32, current dtype is %s.",
+               op::ToString(biasDtype).GetString());
+  DataType scaleDtype = (*gmmParams.scaleOptional)[0]->GetDataType();
+  CHECK_COND(scaleDtype == DataType::DT_UINT64, ACLNN_ERR_PARAM_INVALID,
+               "GMM Asymmetric Quant: scale dtype does not match with required dtype uint64, current dtype is %s.",
+               op::ToString(scaleDtype).GetString());
+  DataType perTokenScaleDtype = (*gmmParams.perTokenScaleOptional)[0]->GetDataType();
+  CHECK_COND(perTokenScaleDtype == DataType::DT_FLOAT, ACLNN_ERR_PARAM_INVALID,
+               "GMM Asymmetric Quant: perTokenScale dtype does not match with required dtype float32, current dtype is %s.",
+               op::ToString(perTokenScaleDtype).GetString());
+  CHECK_COND(gmmParams.antiquantScaleOptional == nullptr, ACLNN_ERR_PARAM_INVALID,
+            "GMM Asymmetric Quant: antiquantScale must be nullptr.");
+  CHECK_COND(gmmParams.antiquantOffsetOptional == nullptr, ACLNN_ERR_PARAM_INVALID,
+            "GMM Asymmetric Quant: antiquantOffset must be nullptr.");
+  CHECK_COND(CheckA8W4AsymQuantParamsRelationship(gmmParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID, "CheckA8W4AsymQuantParamsRelationship failed.");
   return ACLNN_SUCCESS;
 }
 
