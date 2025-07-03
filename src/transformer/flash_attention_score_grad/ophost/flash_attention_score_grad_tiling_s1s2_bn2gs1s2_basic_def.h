@@ -9,13 +9,11 @@
  */
 
 /*!
- * \file flash_attention_score_grad_tiling_mla_def.h
+ * \file flash_attention_score_grad_tiling_s1s2_bn2gs1s2_basic_def.h
  * \brief
  */
 
 #pragma once
-
-#include <cstdint>
 #include <register/tilingdata_base.h>
 #include <tiling/tiling_api.h>
 

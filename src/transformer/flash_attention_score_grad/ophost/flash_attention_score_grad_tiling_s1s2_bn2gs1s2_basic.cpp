@@ -9,10 +9,10 @@
  */
 
 /*!
- * \file flash_attention_score_grad_tiling_mla.cpp
+ * \file flash_attention_score_grad_tiling_s1s2_bn2gs1s2_basic.cpp
  * \brief
  */
-#include "flash_attention_score_grad_tiling_mla.h"
+#include "flash_attention_score_grad_tiling_s1s2_bn2gs1s2_basic.h"
 #include <register/op_impl_registry.h>
 #include "tiling/data_copy_transpose_tiling.h"
 #include "tiling/tiling_templates_registry.h"

@@ -34,7 +34,7 @@ using namespace AscendC;
 #include "flash_attention_score_grad_ngs1s2_bn.h"
 #include "flash_attention_score_grad_bngs1s2_b.h"
 #include "flash_attention_score_grad_s1s2_bn2gs1s2_sab.h"
-#include "flash_attention_score_grad_mla.h"
+#include "flash_attention_score_grad_s1s2_bn2gs1s2_basic.h"
 
 constexpr MatmulConfig MM_CFG_EXCEED = GetNormalConfig(true);
 constexpr MatmulConfig MM_CFG_NORMAL = GetNormalConfig(false);

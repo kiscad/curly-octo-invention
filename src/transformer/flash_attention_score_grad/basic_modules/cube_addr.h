@@ -20,7 +20,6 @@
 using namespace AscendC;
 
 class CubeAddrNew {
-
 public:
     constexpr static uint32_t SPARSEMODE_3 = 3;
 
@@ -55,9 +54,9 @@ public:
     int32_t roundId;
 
     int32_t overFlag = 1;
-    int32_t lastBatchSum = 0; 
+    int32_t lastBatchSum = 0;
 
-    struct CubeAddrInfo * globalCubeAddr;
+    struct CubeAddrInfo *globalCubeAddr;
 
     __gm__ uint8_t *actual_seq_qlen_addr;
     __gm__ uint8_t *actual_seq_kvlen_addr;
@@ -67,32 +66,38 @@ public:
     __gm__ uint8_t *dy_gm_addr;
     __gm__ uint8_t *user_gm_addr;
 
-    __aicore__ uint64_t getSeqRealLength(int32_t sIdx, int32_t len, int32_t s_block_num, int32_t s_tail) {
+    __aicore__ uint64_t getSeqRealLength(int32_t sIdx, int32_t len, int32_t s_block_num, int32_t s_tail)
+    {
         if (s_tail > 0 && (sIdx + len == s_block_num)) {
             return (len - 1) * 128 + s_tail;
         } else {
             return len * 128;
         }
     }
-    
-    __aicore__ int64_t getTotalLen(int32_t i) {
+
+    __aicore__ int64_t getTotalLen(int32_t i)
+    {
         int64_t actualTotalSeqQlen = ((__gm__ int64_t *)actual_seq_qlen_addr)[i];
         return actualTotalSeqQlen;
     }
 
-    __aicore__ uint64_t getLeftAddr(int32_t batchIdx, int32_t headNumIdx, int32_t s1, int32_t s1Idx, int32_t headDim) {
+    __aicore__ uint64_t getLeftAddr(int32_t batchIdx, int32_t headNumIdx, int32_t s1, int32_t s1Idx, int32_t headDim)
+    {
         return lastBatchSum * headNum * headDim + (s1Idx * 128 * headNum + headNumIdx) * headDim;
     }
 
-    __aicore__ uint64_t getRightAddr(int32_t batchIdx, int32_t headNumIdx, int32_t s2, int32_t s2Idx, int32_t headDim) {
+    __aicore__ uint64_t getRightAddr(int32_t batchIdx, int32_t headNumIdx, int32_t s2, int32_t s2Idx, int32_t headDim)
+    {
         return lastBatchSum * n2 * headDim + (s2Idx * 128 * n2 + (headNumIdx / g)) * headDim;
     }
 
-    __aicore__ uint64_t getOutAddr(int32_t workspacePos) {
+    __aicore__ uint64_t getOutAddr(int32_t workspacePos)
+    {
         return workspacePos * 128 * 128;
     }
 
-    __aicore__ int32_t addr_mapping(struct CubeAddrInfo * cubeAddrInfo) {
+    __aicore__ int32_t addr_mapping(struct CubeAddrInfo *cubeAddrInfo)
+    {
         globalCubeAddr = cubeAddrInfo;
         globalCubeAddr->blockLength = 0;
 
@@ -113,7 +118,8 @@ public:
                     globalCubeAddr->addrInfo[index].left = getLeftAddr(batchIdx, headNumIdx, s1, s1Idx, headDim);
                     globalCubeAddr->addrInfo[index].right = getRightAddr(batchIdx, headNumIdx, s2, s2Idx, headDim);
                     globalCubeAddr->addrInfo[index].out = getOutAddr(blockNum);
-                    globalCubeAddr->addrInfo[index].ky = getSeqRealLength(s1Idx, s1GuardInterval, s1BlockNum, s1TailLength);
+                    globalCubeAddr->addrInfo[index].ky =
+                        getSeqRealLength(s1Idx, s1GuardInterval, s1BlockNum, s1TailLength);
                     globalCubeAddr->addrInfo[index].kx = getSeqRealLength(s2Idx, guardLen, s2BlockNum, s2TailLength);
                     globalCubeAddr->addrInfo[index].lowerLeft = 1;
                     if (sparseMode == 0) {
@@ -121,7 +127,7 @@ public:
                     } else if (sparseMode == SPARSEMODE_3) {
                         globalCubeAddr->addrInfo[index].upperRight = (s1GuardInterval % 2);
                     }
-                    globalCubeAddr->blockLength ++;
+                    globalCubeAddr->blockLength++;
                 }
                 if (sparseMode == 0) {
                     blockNum += s1GuardInterval * guardLen;
@@ -140,11 +146,12 @@ public:
                     globalCubeAddr->addrInfo[index].left = getLeftAddr(batchIdx, headNumIdx, s1, s1Idx, headDim);
                     globalCubeAddr->addrInfo[index].right = getRightAddr(batchIdx, headNumIdx, s2, s2Idx, headDim);
                     globalCubeAddr->addrInfo[index].out = getOutAddr(blockNum);
-                    globalCubeAddr->addrInfo[index].ky = getSeqRealLength(s1Idx, s1GuardInterval, s1BlockNum, s1TailLength);
+                    globalCubeAddr->addrInfo[index].ky =
+                        getSeqRealLength(s1Idx, s1GuardInterval, s1BlockNum, s1TailLength);
                     globalCubeAddr->addrInfo[index].kx = getSeqRealLength(s2Idx, realLen, s2BlockNum, s2TailLength);
                     globalCubeAddr->addrInfo[index].lowerLeft = 1;
                     globalCubeAddr->addrInfo[index].upperRight = 1;
-                    globalCubeAddr->blockLength ++;
+                    globalCubeAddr->blockLength++;
                 }
                 blockNum += s1GuardInterval * realLen;
                 s2Idx += realLen;
@@ -187,19 +194,22 @@ public:
         return overFlag;
     }
 
-    __aicore__ int64_t getSeqLen(int32_t i) {
+    __aicore__ int64_t getSeqLen(int32_t i)
+    {
         int64_t actualSeqQlen;
         if (i == 0) {
             actualSeqQlen = ((__gm__ int64_t *)actual_seq_qlen_addr)[0];
         } else {
-            actualSeqQlen = ((__gm__ int64_t *)actual_seq_qlen_addr)[i] - ((__gm__ int64_t *)actual_seq_qlen_addr)[i - 1];
+            actualSeqQlen =
+                ((__gm__ int64_t *)actual_seq_qlen_addr)[i] - ((__gm__ int64_t *)actual_seq_qlen_addr)[i - 1];
         }
         return actualSeqQlen;
     }
 
-    __aicore__ void init(int32_t batchIn, int32_t headNumIn, int32_t gIn, int32_t headDimIn, uint32_t coreIdx, 
-        __gm__ uint8_t *actual_seq_qlen, __gm__ uint8_t *actual_seq_kvlen, uint32_t totalCoreNum,
-        uint32_t sparseModeIn) {
+    __aicore__ void init(int32_t batchIn, int32_t headNumIn, int32_t gIn, int32_t headDimIn, uint32_t coreIdx,
+                         __gm__ uint8_t *actual_seq_qlen, __gm__ uint8_t *actual_seq_kvlen, uint32_t totalCoreNum,
+                         uint32_t sparseModeIn)
+    {
         batch = batchIn;
         headNum = headNumIn;
         g = gIn;
@@ -217,7 +227,7 @@ public:
         batchIdx = 0;
         headNumIdx = 0;
         s1Idx = 0;
-        s2Idx = 0;        
+        s2Idx = 0;
         s1 = getSeqLen(batchIdx);
         s2 = getSeqLen(batchIdx);
         s1BlockNum = (s1 + 127) / 128;

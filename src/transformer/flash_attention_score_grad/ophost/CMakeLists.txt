@@ -41,7 +41,7 @@ target_sources(optiling PRIVATE
         flash_attention_score_grad_tiling_s1s2_bn2gs1s2.cpp
         flash_attention_score_grad_tiling_s1s2_bn2gs1s2_sab.cpp
         flash_attention_score_grad_tiling_unpadded_attension.cpp
-        flash_attention_score_grad_tiling_mla.cpp
+        flash_attention_score_grad_tiling_s1s2_bn2gs1s2_basic.cpp
         ../regbase/op_host/flash_attention_score_grad_tiling_common_regbase.cpp
         ../regbase/op_host/flash_attention_score_grad_tiling_s1s2_bn2gs1s2_regbase.cpp
 )

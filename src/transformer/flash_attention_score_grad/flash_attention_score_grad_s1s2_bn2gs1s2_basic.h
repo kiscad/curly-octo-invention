@@ -9,41 +9,41 @@
  */
 
 /*!
- * \file flash_attention_score_grad_mla.h
+ * \file flash_attention_score_grad_s1s2_bn2gs1s2.h
  * \brief
  */
 
-#ifndef _FLASH_ATTENTION_SCORE_GRAD_MLA_H_
-#define _FLASH_ATTENTION_SCORE_GRAD_MLA_H_
+#ifndef _FLASH_ATTENTION_SCORE_GRAD_S1S2_BN2GS1S2_BASIC_H_
+#define _FLASH_ATTENTION_SCORE_GRAD_S1S2_BN2GS1S2_BASIC_H_
 
 #include "kernel_operator.h"
-#include "common_header.h"
-#include "cubeAddrNew.h"
-#include "vectorAddrNew.h"
-#include "cube_op.h"
-#include "vec_pre.h"
-#include "vec_sfmg.h"
-#include "vec_post.h"
+#include "./basic_modules/common_header.h"
+#include "./basic_modules/cube_addr.h"
+#include "./basic_modules/cube_op.h"
+#include "./basic_modules/vec_pre.h"
+#include "./basic_modules/vec_sfmg.h"
+#include "./basic_modules/vec_post.h"
+#include "./basic_modules/vec_addr.h"
 
-template <typename IN_TYPE, class TILING_TYPE>
-class FlashAttentionScoreGradMla {
+template <typename IN_TYPE, class TILING_TYPE> class FlashAttentionScoreGradMla {
 public:
     __aicore__ inline FlashAttentionScoreGradMla(){};
-    __aicore__ inline void Init(GM_ADDR softmax_max, GM_ADDR softmax_sum, GM_ADDR atten_mask,
-        GM_ADDR actual_seq_qlen, GM_ADDR actual_seq_kvlen, GM_ADDR  workspace,
-        const TILING_TYPE *__restrict ordTilingData, TPipe *pipe_in);
+    __aicore__ inline void Init(GM_ADDR softmax_max, GM_ADDR softmax_sum, GM_ADDR atten_mask, GM_ADDR actual_seq_qlen,
+                                GM_ADDR actual_seq_kvlen, GM_ADDR workspace,
+                                const TILING_TYPE *__restrict ordTilingData, TPipe *pipe_in);
     __aicore__ inline void Process(GM_ADDR query, GM_ADDR key, GM_ADDR value, GM_ADDR dy, GM_ADDR atten_mask,
-        GM_ADDR softmax_max, GM_ADDR softmax_sum, GM_ADDR attention_in, GM_ADDR dq, GM_ADDR dk, GM_ADDR dv,
-        GM_ADDR user, const TILING_TYPE *tilingData);
+                                   GM_ADDR softmax_max, GM_ADDR softmax_sum, GM_ADDR attention_in, GM_ADDR dq,
+                                   GM_ADDR dk, GM_ADDR dv, GM_ADDR user, const TILING_TYPE *tilingData);
     __aicore__ inline void GetSeqQlenKvlenByBidx(int64_t bIdx, int64_t &actualSeqQlen, int64_t &actualSeqKvlen);
     __aicore__ inline void CopyInAttenMaskBool(LocalTensor<uint8_t> &dstTensor, int64_t attenMaskOffset,
-        uint32_t s1Extend, uint32_t s2Extend);
+                                               uint32_t s1Extend, uint32_t s2Extend);
     __aicore__ inline void CalcAttenMaskBool(LocalTensor<float> &dstTensor, LocalTensor<uint8_t> srcTensor,
-        uint32_t s1Extend, uint32_t s2SrcExtend, uint32_t s2MaskExtend = BASE_BLOCK_LENGTH, uint8_t maskType = 0);
+                                             uint32_t s1Extend, uint32_t s2SrcExtend,
+                                             uint32_t s2MaskExtend = BASE_BLOCK_LENGTH, uint8_t maskType = 0);
     __aicore__ inline void CopyInSoftMax(LocalTensor<float> &dstTensor, uint32_t s1Extend, uint32_t softMaxOffset);
-    __aicore__ inline void CalcSoftMax(LocalTensor<float>& dstTensor, LocalTensor<float>& src0Tensor, 
-        LocalTensor<float>& src1Tensor, uint32_t s1Extend, uint32_t s2Extend, uint32_t s2ExtendAlign,
-        const SoftMaxTiling& tiling);
+    __aicore__ inline void CalcSoftMax(LocalTensor<float> &dstTensor, LocalTensor<float> &src0Tensor,
+                                       LocalTensor<float> &src1Tensor, uint32_t s1Extend, uint32_t s2Extend,
+                                       uint32_t s2ExtendAlign, const SoftMaxTiling &tiling);
     __aicore__ inline void SubGrapA(int64_t curIdx, const VecBlockInfo &blockInfo, event_t mte2WaitMte3A);
     __aicore__ inline void SubGrapB(int64_t curIdx, const VecBlockInfo &blockInfo, event_t mte2WaitMte3B);
     __aicore__ inline void vec_op(const VecAddrInfo &addrs);
@@ -82,13 +82,13 @@ protected:
     constexpr static int64_t SFMG_UB_SIZE = 8 * 1024;
     constexpr static int64_t TOTAL_SIZE = 189 * 1024;
 
-    constexpr static  uint32_t AttenMaskDimS2 = 2048;
+    constexpr static uint32_t AttenMaskDimS2 = 2048;
 
     uint32_t blockIdx;
     uint32_t cubeBlockIdx;
     uint32_t subIdx;
     uint32_t sparseMode;
-        
+
     int32_t taskId = 0;
     int32_t pingpongIdx = 0;
     int32_t blockLen = 0;
@@ -107,17 +107,17 @@ protected:
     int32_t s2VecSize;
     constexpr static int32_t S1_CUBESIZE = BASE_BLOCK_LENGTH;
     constexpr static int32_t S2_CUBESIZE = BASE_BLOCK_LENGTH;
-    
+
     int32_t s1Extend;
     int32_t s2Extend;
     int32_t s2ExtendAlign;
     int32_t s1CubeExtend;
     int32_t s2CubeExtend;
-    
+
     int32_t curS1Idx;
     int32_t curS2Idx;
 
-    // offset 
+    // offset
     int32_t sfmgOffset = 0;
 
     int64_t copyInOffset = 0;
@@ -138,9 +138,9 @@ protected:
 };
 
 template <typename IN_TYPE, class TILING_TYPE>
-__aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::Init(GM_ADDR softmax_max, GM_ADDR softmax_sum,
-    GM_ADDR atten_mask, GM_ADDR actual_seq_qlen, GM_ADDR actual_seq_kvlen, GM_ADDR  workspace,
-    const TILING_TYPE *__restrict ordTilingData, TPipe *pipe_in)
+__aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::Init(
+    GM_ADDR softmax_max, GM_ADDR softmax_sum, GM_ADDR atten_mask, GM_ADDR actual_seq_qlen, GM_ADDR actual_seq_kvlen,
+    GM_ADDR workspace, const TILING_TYPE *__restrict ordTilingData, TPipe *pipe_in)
 {
     // ub分配
     tilingData = ordTilingData;
@@ -163,13 +163,13 @@ __aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::Init(GM
     actual_seq_qlen_addr = actual_seq_qlen;
     actual_seq_kvlen_addr = actual_seq_kvlen;
     if (*(__gm__ int64_t *)actual_seq_qlen == 0) {
-        actual_seq_qlen_addr = (__gm__ uint8_t *)((__gm__ int64_t *) actual_seq_qlen_addr + 1);
-        actual_seq_kvlen_addr = (__gm__ uint8_t *)((__gm__ int64_t *) actual_seq_kvlen_addr + 1);
+        actual_seq_qlen_addr = (__gm__ uint8_t *)((__gm__ int64_t *)actual_seq_qlen_addr + 1);
+        actual_seq_kvlen_addr = (__gm__ uint8_t *)((__gm__ int64_t *)actual_seq_kvlen_addr + 1);
         batch--;
     }
 
     pipe->InitBuffer(unifiedBuffer, TOTAL_SIZE);
-    
+
     // global tensor
     softmaxMaxGm.SetGlobalBuffer((__gm__ float *)softmax_max);
     softmaxSumGm.SetGlobalBuffer((__gm__ float *)softmax_sum);
@@ -182,16 +182,18 @@ __aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::Init(GM
 }
 
 template <typename IN_TYPE, class TILING_TYPE>
-__aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::Process(GM_ADDR query, GM_ADDR key, GM_ADDR value, GM_ADDR dy, GM_ADDR atten_mask,
-        GM_ADDR softmax_max, GM_ADDR softmax_sum, GM_ADDR attention_in, GM_ADDR dq, GM_ADDR dk, GM_ADDR dv,
-        GM_ADDR user, const TILING_TYPE *tilingData)
+__aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::Process(
+    GM_ADDR query, GM_ADDR key, GM_ADDR value, GM_ADDR dy, GM_ADDR atten_mask, GM_ADDR softmax_max, GM_ADDR softmax_sum,
+    GM_ADDR attention_in, GM_ADDR dq, GM_ADDR dk, GM_ADDR dv, GM_ADDR user, const TILING_TYPE *tilingData)
 {
     if ASCEND_IS_AIC {
         AscendC::TPipe pipeCube;
         CUBE_OP::CubeOp<IN_TYPE> cubeOp;
-        cubeOp.Init(&pipeCube, headNum, tilingData->mlaTensorTilingData.n2, headDim, tilingData->mlaTensorTilingData.sparseMode);
+        cubeOp.Init(&pipeCube, headNum, tilingData->mlaTensorTilingData.n2, headDim,
+                    tilingData->mlaTensorTilingData.sparseMode);
         CubeAddrNew cubeaddr;
-        cubeaddr.init(batch, headNum, tilingData->mlaTensorTilingData.g, headDim, GetBlockIdx(), actual_seq_qlen_addr, actual_seq_kvlen_addr, mixCoreNum, tilingData->mlaTensorTilingData.sparseMode);
+        cubeaddr.init(batch, headNum, tilingData->mlaTensorTilingData.g, headDim, GetBlockIdx(), actual_seq_qlen_addr,
+                      actual_seq_kvlen_addr, mixCoreNum, tilingData->mlaTensorTilingData.sparseMode);
         int32_t taskId = 0;
         bool running = true;
         while (running) {
@@ -199,19 +201,30 @@ __aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::Process
             cubeaddr.addr_mapping(&cubeAddrInfo[taskId % 2]);
             if (cubeAddrInfo[taskId % 2].blockLength > 0) {
                 cubeOp.preset_flag();
-                cubeOp.cube1_matmul_op(cubeAddrInfo[taskId % 2], (__gm__ IN_TYPE*)query, (__gm__ IN_TYPE*)key, (__gm__ float*)(user + tilingData->mlaTensorTilingData.mm2WorkspaceOffset));
-                cubeOp.cube1_matmul_op(cubeAddrInfo[taskId % 2], (__gm__ IN_TYPE*)dy, (__gm__ IN_TYPE*)value, (__gm__ float*)(user + tilingData->mlaTensorTilingData.mm1WorkspaceOffset));
+                cubeOp.cube1_matmul_op(cubeAddrInfo[taskId % 2], (__gm__ IN_TYPE *)query, (__gm__ IN_TYPE *)key,
+                                       (__gm__ float *)(user + tilingData->mlaTensorTilingData.mm2WorkspaceOffset));
+                cubeOp.cube1_matmul_op(cubeAddrInfo[taskId % 2], (__gm__ IN_TYPE *)dy, (__gm__ IN_TYPE *)value,
+                                       (__gm__ float *)(user + tilingData->mlaTensorTilingData.mm1WorkspaceOffset));
                 cubeOp.clear_flag();
                 AscendC::CrossCoreSetFlag<2, PIPE_FIX>(CUBE2VEC);
             }
             if (taskId > 0 && cubeAddrInfo[(taskId - 1) % 2].blockLength > 0) {
                 AscendC::WaitEvent(VEC2CUBE);
                 cubeOp.preset_flag();
-                cubeOp.cube2_matmul_op(cubeAddrInfo[(taskId - 1) % 2], (__gm__ IN_TYPE*)(user + tilingData->mlaTensorTilingData.dsWorkspaceOffset), (__gm__ IN_TYPE*)key, (__gm__ float*)(user + tilingData->mlaTensorTilingData.dqWorkSpaceOffset));
+                cubeOp.cube2_matmul_op(cubeAddrInfo[(taskId - 1) % 2],
+                                       (__gm__ IN_TYPE *)(user + tilingData->mlaTensorTilingData.dsWorkspaceOffset),
+                                       (__gm__ IN_TYPE *)key,
+                                       (__gm__ float *)(user + tilingData->mlaTensorTilingData.dqWorkSpaceOffset));
                 cubeOp.clear_flag();
                 cubeOp.preset_flag();
-                cubeOp.cube3_matmul_op(cubeAddrInfo[(taskId - 1) % 2], (__gm__ IN_TYPE*)(user + tilingData->mlaTensorTilingData.dsWorkspaceOffset), (__gm__ IN_TYPE*)query, (__gm__ float*)(user + tilingData->mlaTensorTilingData.dkWorkSpaceOffset));
-                cubeOp.cube3_matmul_op(cubeAddrInfo[(taskId - 1) % 2], (__gm__ IN_TYPE*)(user + tilingData->mlaTensorTilingData.pWorkspaceOffset), (__gm__ IN_TYPE*)dy, (__gm__ float*)(user + tilingData->mlaTensorTilingData.dvWorkSpaceOffset));
+                cubeOp.cube3_matmul_op(cubeAddrInfo[(taskId - 1) % 2],
+                                       (__gm__ IN_TYPE *)(user + tilingData->mlaTensorTilingData.dsWorkspaceOffset),
+                                       (__gm__ IN_TYPE *)query,
+                                       (__gm__ float *)(user + tilingData->mlaTensorTilingData.dkWorkSpaceOffset));
+                cubeOp.cube3_matmul_op(cubeAddrInfo[(taskId - 1) % 2],
+                                       (__gm__ IN_TYPE *)(user + tilingData->mlaTensorTilingData.pWorkspaceOffset),
+                                       (__gm__ IN_TYPE *)dy,
+                                       (__gm__ float *)(user + tilingData->mlaTensorTilingData.dvWorkSpaceOffset));
                 cubeOp.clear_flag();
             }
             if (cubeAddrInfo[taskId % 2].blockLength == 0) {
@@ -229,26 +242,18 @@ __aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::Process
         opPre.Init(&pipePre, dq, dk, dv, user, tilingData);
         opPre.Process();
         pipePre.Destroy();
-        //vec ssoftmaxGrad
+        // vec ssoftmaxGrad
         AscendC::TPipe pipeSoftmaxGrad;
         VectorSoftmaxGrad<IN_TYPE, TILING_TYPE> opSoftmaxGrad;
         opSoftmaxGrad.Init(&pipeSoftmaxGrad, dy, attention_in, actual_seq_qlen_addr, user, batch, tilingData);
         opSoftmaxGrad.Process();
         pipeSoftmaxGrad.Destroy();
         AscendC::SyncAll();
-        
-        // vector process 
+
+        // vector process
         VectorAddrNew address_vector;
-        address_vector.init(
-            batch,
-            headNum,
-            tilingData->mlaTensorTilingData.g,
-            headDim,
-            GetBlockIdx() / 2,
-            actual_seq_qlen_addr,
-            actual_seq_kvlen_addr,
-            mixCoreNum,
-            sparseMode);
+        address_vector.init(batch, headNum, tilingData->mlaTensorTilingData.g, headDim, GetBlockIdx() / 2,
+                            actual_seq_qlen_addr, actual_seq_kvlen_addr, mixCoreNum, sparseMode);
         int32_t taskId = 0;
         bool running = true;
         while (running) {
@@ -276,7 +281,9 @@ __aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::Process
 }
 
 template <typename IN_TYPE, class TILING_TYPE>
-__aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::GetSeqQlenKvlenByBidx(int64_t bIdx, int64_t &actualSeqQlen, int64_t &actualSeqKvlen)
+__aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::GetSeqQlenKvlenByBidx(int64_t bIdx,
+                                                                                               int64_t &actualSeqQlen,
+                                                                                               int64_t &actualSeqKvlen)
 {
     if (unlikely(bIdx == 0)) {
         actualSeqQlen = ((__gm__ int64_t *)actual_seq_qlen_addr)[0];
@@ -292,9 +299,7 @@ __aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::GetSeqQ
 
 template <typename IN_TYPE, class TILING_TYPE>
 __aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::CopyInAttenMaskBool(
-    LocalTensor<uint8_t> &dstTensor,
-    int64_t attenMaskOffset,
-    uint32_t s1Extend, uint32_t s2Extend)
+    LocalTensor<uint8_t> &dstTensor, int64_t attenMaskOffset, uint32_t s1Extend, uint32_t s2Extend)
 {
     AscendC::DataCopyExtParams intriParams;
     intriParams.blockCount = s1Extend;
@@ -307,14 +312,11 @@ __aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::CopyInA
 
 template <typename IN_TYPE, class TILING_TYPE>
 __aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::CalcAttenMaskBool(
-    LocalTensor<float> &dstTensor,
-    LocalTensor<uint8_t> srcTensor,
-    uint32_t s1Extend,
-    uint32_t s2SrcExtend,
-    uint32_t s2MaskExtend,
-    uint8_t maskType)
+    LocalTensor<float> &dstTensor, LocalTensor<uint8_t> srcTensor, uint32_t s1Extend, uint32_t s2SrcExtend,
+    uint32_t s2MaskExtend, uint8_t maskType)
 {
-    LocalTensor<uint8_t> tmpUbBuffer = unifiedBuffer.GetWithOffset<uint8_t>(TMP_UB_SIZE / sizeof(uint8_t), TMP_UB_OFFSET);
+    LocalTensor<uint8_t> tmpUbBuffer =
+        unifiedBuffer.GetWithOffset<uint8_t>(TMP_UB_SIZE / sizeof(uint8_t), TMP_UB_OFFSET);
     float scalar;
     if constexpr (IsSameType<float, float>::value) {
         uint32_t tmp = 0xFF7FFFFF;
@@ -333,54 +335,60 @@ __aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::CalcAtt
 }
 
 template <typename IN_TYPE, class TILING_TYPE>
-__aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::CopyInSoftMax(LocalTensor<float> &dstTensor, uint32_t s1Extend,
-                                                            uint32_t softMaxOffset)
+__aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::CopyInSoftMax(LocalTensor<float> &dstTensor,
+                                                                                       uint32_t s1Extend,
+                                                                                       uint32_t softMaxOffset)
 {
     DataCopyPad(dstTensor, softmaxSumGm[softMaxOffset], {1, static_cast<uint16_t>(s1Extend * BLOCK_SIZE), 0, 0},
                 {false, 0, 0, 0});
-    DataCopyPad(dstTensor[64 * 8], softmaxMaxGm[softMaxOffset],
-                {1, static_cast<uint16_t>(s1Extend * BLOCK_SIZE), 0, 0}, {false, 0, 0, 0});
+    DataCopyPad(dstTensor[64 * 8], softmaxMaxGm[softMaxOffset], {1, static_cast<uint16_t>(s1Extend * BLOCK_SIZE), 0, 0},
+                {false, 0, 0, 0});
 }
 
 template <typename IN_TYPE, class TILING_TYPE>
-__aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::CalcSoftMax(LocalTensor<float>& dstTensor, LocalTensor<float>& src0Tensor, 
-                LocalTensor<float>& src1Tensor, uint32_t s1Extend, uint32_t s2Extend, uint32_t s2ExtendAlign, const SoftMaxTiling& tiling) {
+__aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::CalcSoftMax(
+    LocalTensor<float> &dstTensor, LocalTensor<float> &src0Tensor, LocalTensor<float> &src1Tensor, uint32_t s1Extend,
+    uint32_t s2Extend, uint32_t s2ExtendAlign, const SoftMaxTiling &tiling)
+{
     bool isBasicBlock = (s1Extend % 8 == 0) && (s2Extend % 64 == 0);
     if (isBasicBlock) {
-        LocalTensor<uint8_t> sharedTmp = unifiedBuffer.GetWithOffset<uint8_t>(TMP_UB_SIZE / sizeof(uint8_t), TMP_UB_OFFSET);
+        LocalTensor<uint8_t> sharedTmp =
+            unifiedBuffer.GetWithOffset<uint8_t>(TMP_UB_SIZE / sizeof(uint8_t), TMP_UB_OFFSET);
         uint32_t shapeArray1[2];
         shapeArray1[0] = s1Extend;
         shapeArray1[1] = s2Extend;
         dstTensor.SetShapeInfo(ShapeInfo(2, shapeArray1, AscendC::DataFormat::ND));
         src0Tensor.SetShapeInfo(ShapeInfo(2, shapeArray1, AscendC::DataFormat::ND));
-        SimpleSoftMax<float, false, true>(dstTensor, src1Tensor, src1Tensor[64 * 8], src0Tensor,
-                                    sharedTmp, tiling);
+        SimpleSoftMax<float, false, true>(dstTensor, src1Tensor, src1Tensor[64 * 8], src0Tensor, sharedTmp, tiling);
     } else {
-        LocalTensor<float> vecOutBuffer = unifiedBuffer.GetWithOffset<float>(TMP_UB_SIZE / sizeof(float), TMP_UB_OFFSET);
+        LocalTensor<float> vecOutBuffer =
+            unifiedBuffer.GetWithOffset<float>(TMP_UB_SIZE / sizeof(float), TMP_UB_OFFSET);
         uint32_t sub_block_count = (s2Extend + cal_repeat_num - 1) / cal_repeat_num;
-        for(uint32_t subIdx = 0; subIdx < sub_block_count; subIdx++) {
-            uint32_t subMaskCount = (subIdx == sub_block_count - 1) ? (s2Extend - subIdx * cal_repeat_num) : cal_repeat_num;
+        for (uint32_t subIdx = 0; subIdx < sub_block_count; subIdx++) {
+            uint32_t subMaskCount =
+                (subIdx == sub_block_count - 1) ? (s2Extend - subIdx * cal_repeat_num) : cal_repeat_num;
             Sub(dstTensor[subIdx * cal_repeat_num], src0Tensor[subIdx * cal_repeat_num], src1Tensor[64 * 8],
-                    subMaskCount, s1Extend,
-                    {static_cast<uint8_t>(1), static_cast<uint8_t>(1), 0,
-                    static_cast<uint8_t>(s2ExtendAlign / 8), static_cast<uint8_t>(s2ExtendAlign / 8), 1});
-            pipe_barrier(PIPE_V);
-            Exp(vecOutBuffer[subIdx * cal_repeat_num], dstTensor[subIdx * cal_repeat_num],
                 subMaskCount, s1Extend,
-                    {static_cast<uint8_t>(1), static_cast<uint8_t>(1),
-                    static_cast<uint8_t>(s2ExtendAlign / 8), static_cast<uint8_t>(s2ExtendAlign / 8)});
+                {static_cast<uint8_t>(1), static_cast<uint8_t>(1), 0, static_cast<uint8_t>(s2ExtendAlign / 8),
+                 static_cast<uint8_t>(s2ExtendAlign / 8), 1});
             pipe_barrier(PIPE_V);
-            Div(dstTensor[subIdx * cal_repeat_num], vecOutBuffer[subIdx * cal_repeat_num], src1Tensor,
-                    subMaskCount, s1Extend,
-                    {static_cast<uint8_t>(1), static_cast<uint8_t>(1), 0,
-                    static_cast<uint8_t>(s2ExtendAlign / 8), static_cast<uint8_t>(s2ExtendAlign / 8), 1});
+            Exp(vecOutBuffer[subIdx * cal_repeat_num], dstTensor[subIdx * cal_repeat_num], subMaskCount, s1Extend,
+                {static_cast<uint8_t>(1), static_cast<uint8_t>(1), static_cast<uint8_t>(s2ExtendAlign / 8),
+                 static_cast<uint8_t>(s2ExtendAlign / 8)});
+            pipe_barrier(PIPE_V);
+            Div(dstTensor[subIdx * cal_repeat_num], vecOutBuffer[subIdx * cal_repeat_num], src1Tensor, subMaskCount,
+                s1Extend,
+                {static_cast<uint8_t>(1), static_cast<uint8_t>(1), 0, static_cast<uint8_t>(s2ExtendAlign / 8),
+                 static_cast<uint8_t>(s2ExtendAlign / 8), 1});
             pipe_barrier(PIPE_V);
         }
     }
 }
 
 template <typename IN_TYPE, class TILING_TYPE>
-__aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::SubGrapA(int64_t curIdx, const VecBlockInfo &blockInfo, event_t mte2WaitMte3A)
+__aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::SubGrapA(int64_t curIdx,
+                                                                                  const VecBlockInfo &blockInfo,
+                                                                                  event_t mte2WaitMte3A)
 {
     uint32_t ubBufferOffset = 0;
     if (curIdx > 0) {
@@ -388,7 +396,7 @@ __aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::SubGrap
     }
     LocalTensor<float> vecInBuffer3 =
         unifiedBuffer.GetWithOffset<float>(8 * 1024 / sizeof(float), ubBufferOffset + T2BlockBegin);
-    
+
     CopyInSoftMax(vecInBuffer3, s1Extend, sfmgOffset);
     LocalTensor<float> vecClc2Buffer =
         unifiedBuffer.GetWithOffset<float>(32 * 1024 / sizeof(float), ubBufferOffset + T2Begin);
@@ -398,13 +406,14 @@ __aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::SubGrap
     wait_flag(PIPE_MTE2, PIPE_V, vWaitMte2);
     pipe_barrier(PIPE_V);
     Muls(vecClc2Buffer, vecClc2Buffer, scaleValue, s1Extend * s2ExtendAlign);
-        
+
     pipe_barrier(PIPE_V);
     if (sparseMode != 0) {
         LocalTensor<uint8_t> attenMaskUbuint8 =
             unifiedBuffer.GetWithOffset<uint8_t>(16 * 1024 / sizeof(uint8_t), ubBufferOffset + BoolBegin);
         if (blockInfo.S1Idx == blockInfo.S2Idx) {
-            CalcAttenMaskBool(vecClc2Buffer, attenMaskUbuint8[curS1Idx * s1VecSize * BASE_BLOCK_LENGTH], s1Extend, s2ExtendAlign, S2_CUBESIZE, 0);
+            CalcAttenMaskBool(vecClc2Buffer, attenMaskUbuint8[curS1Idx * s1VecSize * BASE_BLOCK_LENGTH], s1Extend,
+                              s2ExtendAlign, S2_CUBESIZE, 0);
         }
     }
     ///////////////////////////////////////////////////////////////
@@ -412,12 +421,14 @@ __aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::SubGrap
     ///////////////////////////////////////////////////////////////
     pipe_barrier(PIPE_V);
     LocalTensor<float> simpleSoftmaxResBuf = unifiedBuffer.GetWithOffset<float>(33 * 1024 / sizeof(float), DbBegin);
-    CalcSoftMax(simpleSoftmaxResBuf, vecClc2Buffer, vecInBuffer3, s1Extend, s2Extend, s2ExtendAlign, tilingData->mlaTensorTilingData.softmaxTilingData);
+    CalcSoftMax(simpleSoftmaxResBuf, vecClc2Buffer, vecInBuffer3, s1Extend, s2Extend, s2ExtendAlign,
+                tilingData->mlaTensorTilingData.softmaxTilingData);
     LocalTensor<float> vecDropBuffer = simpleSoftmaxResBuf;
     ///////////////////////////////////////////////////////////////
     // cast fp322bf16
     ///////////////////////////////////////////////////////////////
-    LocalTensor<IN_TYPE> vecCopyOutBuffer = unifiedBuffer.GetWithOffset<IN_TYPE>(17 * 1024 / sizeof(IN_TYPE), ubBufferOffset + T1Begin);
+    LocalTensor<IN_TYPE> vecCopyOutBuffer =
+        unifiedBuffer.GetWithOffset<IN_TYPE>(17 * 1024 / sizeof(IN_TYPE), ubBufferOffset + T1Begin);
     pipe_barrier(PIPE_V);
     Cast(vecCopyOutBuffer, vecDropBuffer, RoundMode::CAST_ROUND, s1Extend * s2ExtendAlign);
     event_t mte3WaitV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE3));
@@ -430,7 +441,9 @@ __aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::SubGrap
 }
 
 template <typename IN_TYPE, class TILING_TYPE>
-__aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::SubGrapB(int64_t curIdx, const VecBlockInfo &blockInfo, event_t mte2WaitMte3B)
+__aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::SubGrapB(int64_t curIdx,
+                                                                                  const VecBlockInfo &blockInfo,
+                                                                                  event_t mte2WaitMte3B)
 {
     uint32_t ubBufferOffset = DbBegin;
     if (curIdx > 0) {
@@ -439,8 +452,9 @@ __aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::SubGrap
     // copyIn sfmg
     LocalTensor<float> sfmgClc3 = unifiedBuffer.GetWithOffset<float>(SFMG_UB_SIZE / sizeof(float), SFMG_UB_OFFSET);
     DataCopy(sfmgClc3, sfmgWorkspaceGm[sfmgOffset], s1Extend * 8);
-    LocalTensor<float> vecClc1Buffer = unifiedBuffer.GetWithOffset<float>(33 * 1024 / sizeof(float), ubBufferOffset + T1Begin);
-    
+    LocalTensor<float> vecClc1Buffer =
+        unifiedBuffer.GetWithOffset<float>(33 * 1024 / sizeof(float), ubBufferOffset + T1Begin);
+
     // copyIn cube result
     DataCopyPad(vecClc1Buffer, mm1WorkspaceGm[copyInOffset], copyInParam, {false, 0, 0, 0});
     event_t vWaitMte2 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_V));
@@ -454,10 +468,10 @@ __aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::SubGrap
     for (uint32_t subIdx = 0; subIdx < sub_block_cout; subIdx++) {
         uint32_t subMaskCout =
             (subIdx == sub_block_cout - 1) ? (s2ExtendAlign - subIdx * cal_repeat_num) : cal_repeat_num;
-        Sub(vecClc1Buffer[subIdx * cal_repeat_num], vecClc1Buffer[subIdx * cal_repeat_num], sfmgClc3,
-            subMaskCout, s1Extend,
+        Sub(vecClc1Buffer[subIdx * cal_repeat_num], vecClc1Buffer[subIdx * cal_repeat_num], sfmgClc3, subMaskCout,
+            s1Extend,
             {static_cast<uint8_t>(1), static_cast<uint8_t>(1), 0, static_cast<uint8_t>(s2ExtendAlign / 8),
-            static_cast<uint8_t>(s2ExtendAlign / 8), 1});
+             static_cast<uint8_t>(s2ExtendAlign / 8), 1});
     }
     ///////////////////////////////////////////////////////////////
     // mul
@@ -466,7 +480,8 @@ __aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::SubGrap
     LocalTensor<float> simpleSoftmaxResBuf = unifiedBuffer.GetWithOffset<float>(32 * 1024 / sizeof(float), DbBegin);
     Mul(vecClc1Buffer, vecClc1Buffer, simpleSoftmaxResBuf, s1Extend * s2ExtendAlign);
     pipe_barrier(PIPE_V);
-    LocalTensor<IN_TYPE> vecCopyOutBuffer = unifiedBuffer.GetWithOffset<IN_TYPE>(17 * 1024 / sizeof(IN_TYPE), ubBufferOffset + T1Begin);
+    LocalTensor<IN_TYPE> vecCopyOutBuffer =
+        unifiedBuffer.GetWithOffset<IN_TYPE>(17 * 1024 / sizeof(IN_TYPE), ubBufferOffset + T1Begin);
     Cast(vecCopyOutBuffer, vecClc1Buffer, RoundMode::CAST_ROUND, s1Extend * s2ExtendAlign);
     event_t mte3WaitV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE3));
     set_flag(PIPE_V, PIPE_MTE3, mte3WaitV);
@@ -489,12 +504,11 @@ __aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::vec_op(
     wait_flag(PIPE_MTE3, PIPE_MTE2, mte2WaitMte3);
     if (taskId == 0 && sparseMode != 0) {
         LocalTensor<uint8_t> attenMaskUbuint8 =
-                unifiedBuffer.GetWithOffset<uint8_t>(16 * 1024 / sizeof(uint8_t), BoolBegin);
+            unifiedBuffer.GetWithOffset<uint8_t>(16 * 1024 / sizeof(uint8_t), BoolBegin);
         CopyInAttenMaskBool(attenMaskUbuint8, 0, BASE_BLOCK_LENGTH, BASE_BLOCK_LENGTH);
     }
     pipe_barrier(PIPE_V);
     for (uint32_t i = 0; i < blockLen; ++i) {
-        
         auto &blockInfo = addrs.VecBlkInfo[i];
         ///////////////////////////////////////////////////////////////
         // do scalar calculate
@@ -508,32 +522,25 @@ __aicore__ inline void FlashAttentionScoreGradMla<IN_TYPE, TILING_TYPE>::vec_op(
         s1Extend = subIdx ? s1CubeExtend - s1VecSize : s1VecSize;
         s2Extend = blockInfo.lengthx;
         s2ExtendAlign = (s2Extend + 15) / 16 * 16;
-        //offset
+        // offset
         sfmgOffset = 0;
         if (blockInfo.batchIdx > 0) {
             sfmgOffset = ((__gm__ int64_t *)actual_seq_qlen_addr)[blockInfo.batchIdx - 1] * n2 * g * 8;
         }
-        sfmgOffset += ((blockInfo.n2Idx * g + blockInfo.gIdx) * actualS1Len + blockInfo.S1Idx * S1_CUBESIZE + curS1Idx * s1VecSize) * 8;
-        
+        sfmgOffset += ((blockInfo.n2Idx * g + blockInfo.gIdx) * actualS1Len + blockInfo.S1Idx * S1_CUBESIZE +
+                       curS1Idx * s1VecSize) *
+                      8;
+
         // copyIn cube_workspace params
-        copyInOffset = 
-            cubeBlockIdx * cubeBaseMN * 2 + pingpongIdx * cubeBaseMN + blockInfo.offset + curS1Idx * s1VecSize * s2CubeExtend;
-        copyInParam = {
-            static_cast<uint16_t>(s1Extend),
-            static_cast<uint16_t>(s2ExtendAlign * sizeof(float)),
-            static_cast<uint16_t>((s2CubeExtend - s2ExtendAlign) * sizeof(float)), 
-            0
-        };
+        copyInOffset = cubeBlockIdx * cubeBaseMN * 2 + pingpongIdx * cubeBaseMN + blockInfo.offset +
+                       curS1Idx * s1VecSize * s2CubeExtend;
+        copyInParam = {static_cast<uint16_t>(s1Extend), static_cast<uint16_t>(s2ExtendAlign * sizeof(float)),
+                       static_cast<uint16_t>((s2CubeExtend - s2ExtendAlign) * sizeof(float)), 0};
         // copyOut cube_workspace params
-        copyOutOffset = 
-            (cubeBlockIdx * cubeBaseMN * 2 + pingpongIdx * cubeBaseMN + blockInfo.offset) +
-            (curS1Idx * s1VecSize * s2CubeExtend);
-        copyOutParam = {
-            static_cast<uint16_t>(s1Extend),
-            static_cast<uint16_t>(s2ExtendAlign * sizeof(IN_TYPE)),
-            0,
-            static_cast<uint16_t>((s2CubeExtend - s2ExtendAlign) * sizeof(IN_TYPE))
-        };
+        copyOutOffset = (cubeBlockIdx * cubeBaseMN * 2 + pingpongIdx * cubeBaseMN + blockInfo.offset) +
+                        (curS1Idx * s1VecSize * s2CubeExtend);
+        copyOutParam = {static_cast<uint16_t>(s1Extend), static_cast<uint16_t>(s2ExtendAlign * sizeof(IN_TYPE)), 0,
+                        static_cast<uint16_t>((s2CubeExtend - s2ExtendAlign) * sizeof(IN_TYPE))};
         ///////////////////////////////////////////////////////////////
         // do vector calculate
         ///////////////////////////////////////////////////////////////

@@ -9,7 +9,7 @@
  */
 
 /*!
- * \file flash_attention_score_grad_tiling_mla.h
+ * \file flash_attention_score_grad_tiling_s1s2_bn2gs1s2_basic.h
  * \brief
  */
 
@@ -17,7 +17,7 @@
 
 #include "tiling/tiling_base.h"
 #include "tiling/tiling_type.h"
-#include "flash_attention_score_grad_tiling_mla_def.h"
+#include "flash_attention_score_grad_tiling_s1s2_bn2gs1s2_basic_def.h"
 #include "flash_attention_score_grad_tiling_common.h"
 
 namespace optiling {

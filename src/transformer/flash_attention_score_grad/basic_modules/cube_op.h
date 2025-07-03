@@ -38,108 +38,59 @@ constexpr uint32_t NUM_0 = 0;
 using WORKSPACE_DTYPE = float;
 using WORKSPACE_DTYPE_DP = float;
 
-template <typename TYPE>
-class CubeOp {
+template <typename TYPE> class CubeOp {
 public:
-    __aicore__ inline CubeOp() {}
+    __aicore__ inline CubeOp()
+    {
+    }
 
-    __aicore__ inline void Init(TPipe* pipeIn, uint64_t qHeadNumIn, uint64_t kvHeadNumIn, uint64_t headDimIn,
-            uint32_t sparseModeIn);
-    
+    __aicore__ inline void Init(TPipe *pipeIn, uint64_t qHeadNumIn, uint64_t kvHeadNumIn, uint64_t headDimIn,
+                                uint32_t sparseModeIn);
+
     __aicore__ __inline__ void clear_flag();
 
     __aicore__ __inline__ void preset_flag();
 
-    __aicore__ inline __attribute__((always_inline)) void cube2_matmul_op_back(const CubeAddrInfo &addrs , __gm__ TYPE* left, __gm__ TYPE* right, __gm__ float* out);
+    __aicore__ inline __attribute__((always_inline)) void
+    cube2_matmul_op_back(const CubeAddrInfo &addrs, __gm__ TYPE *left, __gm__ TYPE *right, __gm__ float *out);
 
-    __aicore__ inline __attribute__((always_inline)) void cube2_matmul_op(const CubeAddrInfo &addrs , __gm__ TYPE* left, __gm__ TYPE* right, __gm__ float* out);
+    __aicore__ inline __attribute__((always_inline)) void cube2_matmul_op(const CubeAddrInfo &addrs, __gm__ TYPE *left,
+                                                                          __gm__ TYPE *right, __gm__ float *out);
 
-    __aicore__ inline __attribute__((always_inline)) void cube3_matmul_op(const CubeAddrInfo &addrs, __gm__ TYPE* left, __gm__ TYPE* right, __gm__ float* out);
+    __aicore__ inline __attribute__((always_inline)) void cube3_matmul_op(const CubeAddrInfo &addrs, __gm__ TYPE *left,
+                                                                          __gm__ TYPE *right, __gm__ float *out);
 
-    __aicore__ inline __attribute__((always_inline)) void cube1_matmul_op(const CubeAddrInfo &addrs, __gm__ TYPE* left, __gm__ TYPE* right, __gm__ float* out);
+    __aicore__ inline __attribute__((always_inline)) void cube1_matmul_op(const CubeAddrInfo &addrs, __gm__ TYPE *left,
+                                                                          __gm__ TYPE *right, __gm__ float *out);
 
 private:
-    __aicore__ __inline__ void cube1_base_matmul(LocalTensor<TYPE> *l1_a_tensor, LocalTensor<TYPE>* l1_b_tensor,
-        uint64_t gm_out_offset, int32_t ky, int32_t out_put_matrix_line_strid, bool upper_right_flag);
+    __aicore__ __inline__ void cube1_base_matmul(LocalTensor<TYPE> *l1_a_tensor, LocalTensor<TYPE> *l1_b_tensor,
+                                                 uint64_t gm_out_offset, int32_t ky, int32_t out_put_matrix_line_strid,
+                                                 bool upper_right_flag);
 
 public:
     AsdopsBuffer<ArchType::ASCEND_V220> asdopsBuf;
- 
-    AscendC::Nd2NzParams commonNd2NzParamsFp32_ {
-        1,
-        128,
-        BASE_BLOCK_LENGTH,
-        0,
-        BASE_BLOCK_LENGTH,
-        BASE_BLOCK_LENGTH,
-        1,
-        0
-    };
 
-    AscendC::MmadParams cube3MadParams {
-        BASE_BLOCK_LENGTH,
-        BASE_BLOCK_LENGTH,
-        BASE_BLOCK_LENGTH,
-        3,
-        false,
-        true
-    };
+    AscendC::Nd2NzParams commonNd2NzParamsFp32_{1, 128, BASE_BLOCK_LENGTH, 0, BASE_BLOCK_LENGTH, BASE_BLOCK_LENGTH,
+                                                1, 0};
 
-    AscendC::FixpipeParamsV220 cube3FixpipeParamsV220 {
-        BASE_BLOCK_LENGTH,
-        BASE_BLOCK_LENGTH,
-        BASE_BLOCK_LENGTH,
-        BASE_BLOCK_LENGTH,
-        false
-    };
+    AscendC::MmadParams cube3MadParams{BASE_BLOCK_LENGTH, BASE_BLOCK_LENGTH, BASE_BLOCK_LENGTH, 3, false, true};
 
-    AscendC::Nd2NzParams commonNd2NzParams {
-        1,
-        BASE_BLOCK_LENGTH,
-        BASE_BLOCK_LENGTH,
-        0,
-        BASE_BLOCK_LENGTH,
-        BASE_BLOCK_LENGTH,
-        1,
-        0
-    };
+    AscendC::FixpipeParamsV220 cube3FixpipeParamsV220{BASE_BLOCK_LENGTH, BASE_BLOCK_LENGTH, BASE_BLOCK_LENGTH,
+                                                      BASE_BLOCK_LENGTH, false};
 
-    AscendC::LoadData2dParams commonLoadData2dParamsTranspose {
-        0,
-        BASE_BLOCK_LENGTH,
-        BASE_BLOCK_LENGTH,
-        0,
-        0,
-        true,
-        0
-    };
+    AscendC::Nd2NzParams commonNd2NzParams{
+        1, BASE_BLOCK_LENGTH, BASE_BLOCK_LENGTH, 0, BASE_BLOCK_LENGTH, BASE_BLOCK_LENGTH, 1, 0};
 
-    AscendC::LoadData2dParams commonLoadData2dParamsNoTranspose {
-        0,
-        BASE_BLOCK_LENGTH,
-        BASE_BLOCK_LENGTH,
-        0,
-        0,
-        false,
-        0
-    };
+    AscendC::LoadData2dParams commonLoadData2dParamsTranspose{0, BASE_BLOCK_LENGTH, BASE_BLOCK_LENGTH, 0, 0, true, 0};
 
-    AscendC::MmadParams commonMadParams {
-        BASE_BLOCK_LENGTH,
-        BASE_BLOCK_LENGTH,
-        BASE_BLOCK_LENGTH,
-        3,
-        false,
-        true
-    };
+    AscendC::LoadData2dParams commonLoadData2dParamsNoTranspose{0, BASE_BLOCK_LENGTH, BASE_BLOCK_LENGTH, 0, 0, false,
+                                                                0};
 
-    AscendC::FixpipeParamsV220 commonFixpipeParamsV220 {
-        BASE_BLOCK_LENGTH,
-        BASE_BLOCK_LENGTH,
-        BASE_BLOCK_LENGTH,
-        BASE_BLOCK_LENGTH,
-        false
-    };
+    AscendC::MmadParams commonMadParams{BASE_BLOCK_LENGTH, BASE_BLOCK_LENGTH, BASE_BLOCK_LENGTH, 3, false, true};
+
+    AscendC::FixpipeParamsV220 commonFixpipeParamsV220{BASE_BLOCK_LENGTH, BASE_BLOCK_LENGTH, BASE_BLOCK_LENGTH,
+                                                       BASE_BLOCK_LENGTH, false};
 
     uint32_t cube1Cnt = 0;
     LocalTensor<TYPE> l1_a_ping_tensor;
@@ -182,7 +133,7 @@ public:
     uint64_t headDim;
     uint32_t sparseMode;
 
-    TPipe* pipe;
+    TPipe *pipe;
     TBuf<AscendC::TPosition::A1> L1Buffer;
     TBuf<AscendC::TPosition::CO1> L0CBuffer;
 
@@ -191,8 +142,7 @@ public:
     uint64_t globalBlockOffset = 0;
 };
 
-template <typename TYPE>
-__aicore__ __inline__ void CubeOp<TYPE>::preset_flag()
+template <typename TYPE> __aicore__ __inline__ void CubeOp<TYPE>::preset_flag()
 {
     SET_FLAG(MTE1, MTE2, EVENT_ID0);
     SET_FLAG(MTE1, MTE2, EVENT_ID1);
@@ -207,8 +157,7 @@ __aicore__ __inline__ void CubeOp<TYPE>::preset_flag()
     SET_FLAG(M, MTE1, EVENT_ID6);
 }
 
-template <typename TYPE>
-__aicore__ __inline__ void CubeOp<TYPE>::clear_flag()
+template <typename TYPE> __aicore__ __inline__ void CubeOp<TYPE>::clear_flag()
 {
     WAIT_FLAG(MTE1, MTE2, EVENT_ID0);
     WAIT_FLAG(MTE1, MTE2, EVENT_ID1);
@@ -224,10 +173,11 @@ __aicore__ __inline__ void CubeOp<TYPE>::clear_flag()
 }
 
 template <typename TYPE>
-__aicore__ inline __attribute__((always_inline)) void CubeOp<TYPE>::cube3_matmul_op(const CubeAddrInfo &addrs, __gm__ TYPE* left, __gm__ TYPE* right, __gm__ float* out)
+__aicore__ inline __attribute__((always_inline)) void
+CubeOp<TYPE>::cube3_matmul_op(const CubeAddrInfo &addrs, __gm__ TYPE *left, __gm__ TYPE *right, __gm__ float *out)
 {
     pingPongIdx = addrs.taskId % 2;
-    globalBlockOffset =  GetBlockIdx() * BLOCK_WORKSPACE * 2 + pingPongIdx * BLOCK_WORKSPACE;
+    globalBlockOffset = GetBlockIdx() * BLOCK_WORKSPACE * 2 + pingPongIdx * BLOCK_WORKSPACE;
 
     for (uint32_t i = 0; i < addrs.blockLength; ++i) {
         ping_pong_flag_l0_b_ = 0;
@@ -255,19 +205,20 @@ __aicore__ inline __attribute__((always_inline)) void CubeOp<TYPE>::cube3_matmul
         int32_t m_loop = CeilDiv(km, SIZE_128);
         int32_t n_loop = CeilDiv(kn, SIZE_128);
 
-        __gm__ TYPE* gm_a = left + (shapeInfo.out + globalBlockOffset);
-        __gm__ TYPE* gm_b = right + shapeInfo.left;
-        __gm__ float* gm_out = out + shapeInfo.right;
+        __gm__ TYPE *gm_a = left + (shapeInfo.out + globalBlockOffset);
+        __gm__ TYPE *gm_b = right + shapeInfo.left;
+        __gm__ float *gm_out = out + shapeInfo.right;
 
-        uint64_t left_offset = gm_a - (__gm__ TYPE*)0;
-        uint64_t right_offset = gm_b - (__gm__ TYPE*)0;
-        uint64_t out_offset = gm_out - (__gm__ float*)0;
+        uint64_t left_offset = gm_a - (__gm__ TYPE *)0;
+        uint64_t right_offset = gm_b - (__gm__ TYPE *)0;
+        uint64_t out_offset = gm_out - (__gm__ float *)0;
 
         bool lowerLeft = !shapeInfo.lowerLeft;
         bool upperRight = !shapeInfo.upperRight;
 
         LocalTensor<TYPE> *l1_b_buf_tensor = ping_pong_flag_l1_b_ ? &l1_b_pong_tensor : &l1_b_ping_tensor;
-        LocalTensor<TYPE> *l1_b_buf_tensor_dump = ping_pong_flag_l1_b_ ? &l1_b_pong_tensor_dump : &l1_b_ping_tensor_dump;
+        LocalTensor<TYPE> *l1_b_buf_tensor_dump =
+            ping_pong_flag_l1_b_ ? &l1_b_pong_tensor_dump : &l1_b_ping_tensor_dump;
 
         // move right matrix Q(ky, headDim) from GM to L1B
         WAIT_FLAG(MTE1, MTE2, ping_pong_flag_l1_b_);
@@ -279,7 +230,7 @@ __aicore__ inline __attribute__((always_inline)) void CubeOp<TYPE>::cube3_matmul
 
         SET_FLAG(MTE2, MTE1, ping_pong_flag_l1_b_);
         WAIT_FLAG(MTE2, MTE1, ping_pong_flag_l1_b_);
-        
+
         for (uint32_t n_loop_index = 0; n_loop_index < n_loop; n_loop_index++) {
             if (n_loop_index == 0) {
                 // only load once when n_loop_index == 0
@@ -293,12 +244,12 @@ __aicore__ inline __attribute__((always_inline)) void CubeOp<TYPE>::cube3_matmul
                     int32_t m_remain = (m_loop_index == m_loop - 1) ? l1_m_block_size_align_tail : 128;
                     int32_t l1_b_buf_offset = (m_loop_index == 0) ? 0 : 128 * 16;
                     int32_t l0_b_buf_offset = (m_loop_index == 0) ? 0 : 128 * 128;
- 
+
                     //         128 / 16, l1_m_size_align / 16, m_remain, l0_b_buf_offset, l1_b_buf_offset);
                     for (int32_t i = 0; i < m_remain / 16; i++) {
                         AscendC::LoadData((l0_b_ping_tensor)[l0_b_buf_offset + i * 128 * 16],
-                                        (*l1_b_buf_tensor)[l1_b_buf_offset + i * 16 * 16],
-                                        commonLoadData2dParamsTranspose);
+                                          (*l1_b_buf_tensor)[l1_b_buf_offset + i * 16 * 16],
+                                          commonLoadData2dParamsTranspose);
                     }
                     SET_FLAG(MTE1, M, ping_pong_flag_l0_b_ + 2);
                     WAIT_FLAG(MTE1, M, ping_pong_flag_l0_b_ + 2);
@@ -307,10 +258,10 @@ __aicore__ inline __attribute__((always_inline)) void CubeOp<TYPE>::cube3_matmul
             }
 
             for (uint32_t m_loop_index = 0; m_loop_index < m_loop; m_loop_index++) {
-                LocalTensor<TYPE>* l1_a_buf_tensor = ping_pong_flag_l1_a_ ? &l1_a_pong_tensor : &l1_a_ping_tensor;
-                LocalTensor<TYPE>* l0_a_buf_tensor = ping_pong_flag_l0_a_ ? &l0_a_pong_tensor : &l0_a_ping_tensor;
-                LocalTensor<TYPE>* l0_b_buf_tensor = m_loop_index ? &l0_b_pong_tensor : &l0_b_ping_tensor;
-                LocalTensor<float>* l0_c_buf_tensor = ping_pong_flag_l0_c_ ? &l0_c_pong_tensor : &l0_c_ping_tensor;   
+                LocalTensor<TYPE> *l1_a_buf_tensor = ping_pong_flag_l1_a_ ? &l1_a_pong_tensor : &l1_a_ping_tensor;
+                LocalTensor<TYPE> *l0_a_buf_tensor = ping_pong_flag_l0_a_ ? &l0_a_pong_tensor : &l0_a_ping_tensor;
+                LocalTensor<TYPE> *l0_b_buf_tensor = m_loop_index ? &l0_b_pong_tensor : &l0_b_ping_tensor;
+                LocalTensor<float> *l0_c_buf_tensor = ping_pong_flag_l0_c_ ? &l0_c_pong_tensor : &l0_c_ping_tensor;
 
                 uint32_t real_m = (m_loop_index == m_loop - 1) ? l1_m_block_size_tail : 128;
                 uint32_t real_n = (n_loop_index == n_loop - 1) ? l1_n_block_size_tail : 128;
@@ -324,13 +275,11 @@ __aicore__ inline __attribute__((always_inline)) void CubeOp<TYPE>::cube3_matmul
                 }
 
                 bool is_skip = false;
-                if (n_loop_index == (n_loop - 1) && m_loop_index == 0 && upperRight)
-                {
+                if (n_loop_index == (n_loop - 1) && m_loop_index == 0 && upperRight) {
                     is_skip = true;
                 }
 
-                if (n_loop_index == 0 && m_loop_index == (m_loop - 1) && lowerLeft)
-                {
+                if (n_loop_index == 0 && m_loop_index == (m_loop - 1) && lowerLeft) {
                     is_skip = true;
                 }
 
@@ -345,10 +294,14 @@ __aicore__ inline __attribute__((always_inline)) void CubeOp<TYPE>::cube3_matmul
                     commonNd2NzParams.dValue = real_n;
                     commonNd2NzParams.srcDValue = 128;
                     commonNd2NzParams.dstNzC0Stride = (m_loop_index == m_loop - 1) ? l1_m_block_size_align_tail : 128;
-                    AscendC::DataCopy(*l1_a_buf_tensor, temp_tensor_bf16[left_offset + (n_loop_index * m_loop + m_loop_index - skip_num) * SIZE_128 * SIZE_128], commonNd2NzParams);
+                    AscendC::DataCopy(*l1_a_buf_tensor,
+                                      temp_tensor_bf16[left_offset + (n_loop_index * m_loop + m_loop_index - skip_num) *
+                                                                         SIZE_128 * SIZE_128],
+                                      commonNd2NzParams);
                 }
 
-                LocalTensor<TYPE>* l1_a_buf_tensor_dump = ping_pong_flag_l1_a_ ? &l1_a_pong_tensor_dump : &l1_a_ping_tensor_dump;
+                LocalTensor<TYPE> *l1_a_buf_tensor_dump =
+                    ping_pong_flag_l1_a_ ? &l1_a_pong_tensor_dump : &l1_a_ping_tensor_dump;
 
                 SET_FLAG(MTE2, MTE1, ping_pong_flag_l1_a_ + 2);
                 WAIT_FLAG(MTE2, MTE1, ping_pong_flag_l1_a_ + 2);
@@ -364,7 +317,7 @@ __aicore__ inline __attribute__((always_inline)) void CubeOp<TYPE>::cube3_matmul
                     AscendC::LoadData((*l0_a_buf_tensor), (*l1_a_buf_tensor), commonLoadData2dParamsTranspose);
                 }
                 SET_FLAG(MTE1, MTE2, ping_pong_flag_l1_a_ + 2);
-                
+
                 SET_FLAG(MTE1, M, ping_pong_flag_l0_a_);
                 WAIT_FLAG(MTE1, M, ping_pong_flag_l0_a_);
 
@@ -381,21 +334,17 @@ __aicore__ inline __attribute__((always_inline)) void CubeOp<TYPE>::cube3_matmul
                     commonMadParams.unitFlag = unit_flag;
                     commonMadParams.cmatrixInitVal = init_c;
                     pipe_barrier(PIPE_M);
-                    AscendC::Mmad(
-                        *l0_c_buf_tensor,
-                        *l0_a_buf_tensor,
-                        *l0_b_buf_tensor,
-                        commonMadParams
-                    );
+                    AscendC::Mmad(*l0_c_buf_tensor, *l0_a_buf_tensor, *l0_b_buf_tensor, commonMadParams);
                 }
 
-                LocalTensor<float>* l0_c_buf_tensor_dump = ping_pong_flag_l0_c_ ? &l0_c_pong_tensor_dump : &l0_c_ping_tensor_dump;
+                LocalTensor<float> *l0_c_buf_tensor_dump =
+                    ping_pong_flag_l0_c_ ? &l0_c_pong_tensor_dump : &l0_c_ping_tensor_dump;
 
                 if (out_c && n_loop_index == n_loop - 1) {
                     SET_FLAG(M, MTE1, ping_pong_flag_l0_b_last + 2 + FLAG_SHIFT);
                     ping_pong_flag_l0_b_last = 1 - ping_pong_flag_l0_b_last;
                 }
-                
+
                 SET_FLAG(M, MTE1, ping_pong_flag_l0_a_ + FLAG_SHIFT);
 
                 if (!is_skip && out_c) {
@@ -405,10 +354,8 @@ __aicore__ inline __attribute__((always_inline)) void CubeOp<TYPE>::cube3_matmul
                     commonFixpipeParamsV220.dstStride = 128 * kvHeadNum;
                     AscendC::SetAtomicType<float>();
                     AscendC::Fixpipe<float, float, AscendC::CFG_ROW_MAJOR>(
-                        temp_tensor_fp32[out_offset + n_loop_index * 128 * kvHeadNum * headDim],
-                        *l0_c_buf_tensor,
-                        commonFixpipeParamsV220
-                    );
+                        temp_tensor_fp32[out_offset + n_loop_index * 128 * kvHeadNum * headDim], *l0_c_buf_tensor,
+                        commonFixpipeParamsV220);
 
                     AscendC::SetAtomicNone();
                 }
@@ -425,21 +372,22 @@ __aicore__ inline __attribute__((always_inline)) void CubeOp<TYPE>::cube3_matmul
 // pingpongl1a/pingpongl0a 在1 * n情况下，恒为0，在2 * n情况下，0-1跳动
 // pingpongl1b/pingpongl0b 在1 * n情况和2 * n下，随n进行n % 2
 template <typename TYPE>
-__aicore__ inline __attribute__((always_inline)) void CubeOp<TYPE>::cube2_matmul_op(const CubeAddrInfo &addrs, __gm__ TYPE* left, __gm__ TYPE* right, __gm__ float* out)
+__aicore__ inline __attribute__((always_inline)) void
+CubeOp<TYPE>::cube2_matmul_op(const CubeAddrInfo &addrs, __gm__ TYPE *left, __gm__ TYPE *right, __gm__ float *out)
 {
     pingPongIdx = addrs.taskId % 2;
-    globalBlockOffset =  GetBlockIdx() * BLOCK_WORKSPACE * 2 + pingPongIdx * BLOCK_WORKSPACE;
+    globalBlockOffset = GetBlockIdx() * BLOCK_WORKSPACE * 2 + pingPongIdx * BLOCK_WORKSPACE;
 
     for (uint32_t i = 0; i < addrs.blockLength; ++i) {
         auto &shapeInfo = addrs.addrInfo[i];
 
-        __gm__ TYPE* left_start_addr = left + (shapeInfo.out + globalBlockOffset);
-        __gm__ TYPE* right_start_addr = right + shapeInfo.right;
-        __gm__ float* result_gm = out + shapeInfo.left;
+        __gm__ TYPE *left_start_addr = left + (shapeInfo.out + globalBlockOffset);
+        __gm__ TYPE *right_start_addr = right + shapeInfo.right;
+        __gm__ float *result_gm = out + shapeInfo.left;
 
-        uint64_t left_offset = left_start_addr - (__gm__ TYPE*)0;
-        uint64_t right_offset = right_start_addr - (__gm__ TYPE*)0;
-        uint64_t out_offset = result_gm - (__gm__ float*)0;
+        uint64_t left_offset = left_start_addr - (__gm__ TYPE *)0;
+        uint64_t right_offset = right_start_addr - (__gm__ TYPE *)0;
+        uint64_t out_offset = result_gm - (__gm__ float *)0;
 
         // left matrix is (ky, kx)
         // right matrix is (kx, headDim)
@@ -469,23 +417,22 @@ __aicore__ inline __attribute__((always_inline)) void CubeOp<TYPE>::cube2_matmul
             bool l0_c_init_flag = (n_loop_index == 0);
 
             // load right matrix gm (kx, headDim)-> L1B
-            AscendC::LocalTensor<TYPE>* l1_b_buf_tensor = ping_pong_flag_l1_b_ ? &l1_b_pong_tensor : &l1_b_ping_tensor;
+            AscendC::LocalTensor<TYPE> *l1_b_buf_tensor = ping_pong_flag_l1_b_ ? &l1_b_pong_tensor : &l1_b_ping_tensor;
             wait_flag(PIPE_MTE1, PIPE_MTE2, ping_pong_flag_l1_b_);
             commonNd2NzParams.nValue = n_remain;
             commonNd2NzParams.dValue = headDim;
             commonNd2NzParams.srcDValue = kvHeadNum * headDim;
             commonNd2NzParams.dstNzC0Stride = n_remain_align;
-            AscendC::DataCopy(
-                *l1_b_buf_tensor,
-                temp_tensor_bf16[right_offset + n_loop_index * kvHeadNum * 128 * headDim],
-                commonNd2NzParams
-            );
+            AscendC::DataCopy(*l1_b_buf_tensor,
+                              temp_tensor_bf16[right_offset + n_loop_index * kvHeadNum * 128 * headDim],
+                              commonNd2NzParams);
             set_flag(PIPE_MTE2, PIPE_MTE1, ping_pong_flag_l1_b_);
 
             // Load Left_GM matrix A -> L1A
             ping_pong_flag_l1_a_ = 0;
             for (uint32_t m_loop_index = 0; m_loop_index < m_loop; m_loop_index++) {
-                AscendC::LocalTensor<TYPE>* l1_a_buf_tensor = ping_pong_flag_l1_a_ ? &l1_a_pong_tensor : &l1_a_ping_tensor;
+                AscendC::LocalTensor<TYPE> *l1_a_buf_tensor =
+                    ping_pong_flag_l1_a_ ? &l1_a_pong_tensor : &l1_a_ping_tensor;
                 int32_t m_remain = (m_loop_index == m_loop - 1) ? l1_m_block_size_tail : 128;
                 int32_t m_remain_align = (m_loop_index == m_loop - 1) ? l1_m_block_size_align_tail : 128;
                 bool is_skip = false;
@@ -493,36 +440,32 @@ __aicore__ inline __attribute__((always_inline)) void CubeOp<TYPE>::cube2_matmul
                 if (n_loop_index == n_loop - 1 && m_loop_index == 0 && upperRight) {
                     skip_num++;
                     is_skip = true;
-                } 
-                
+                }
+
                 wait_flag(PIPE_MTE1, PIPE_MTE2, ping_pong_flag_l1_a_ + 2);
                 if (!is_skip) {
                     commonNd2NzParams.nValue = m_remain;
                     commonNd2NzParams.dValue = n_remain;
                     commonNd2NzParams.srcDValue = 128;
-                    commonNd2NzParams.dstNzC0Stride = m_remain_align; 
+                    commonNd2NzParams.dstNzC0Stride = m_remain_align;
                     AscendC::DataCopy(
                         *l1_a_buf_tensor,
                         temp_tensor_bf16[left_offset + (m_loop * n_loop_index + m_loop_index - skip_num) * 128 * 128],
-                        commonNd2NzParams
-                    );
+                        commonNd2NzParams);
                 }
                 set_flag(PIPE_MTE2, PIPE_MTE1, ping_pong_flag_l1_a_ + 2);
                 ping_pong_flag_l1_a_ = 1 - ping_pong_flag_l1_a_;
             }
 
             // load L1B (n, headDim) -> L0B
-            AscendC::LocalTensor<TYPE>* l0_b_buf_tensor = ping_pong_flag_l0_b_ ? &l0_b_pong_tensor : &l0_b_ping_tensor;
+            AscendC::LocalTensor<TYPE> *l0_b_buf_tensor = ping_pong_flag_l0_b_ ? &l0_b_pong_tensor : &l0_b_ping_tensor;
             commonLoadData2dParamsTranspose.repeatTimes = headDim / 16;
             commonLoadData2dParamsTranspose.srcStride = n_remain_align / 16;
             wait_flag(PIPE_MTE2, PIPE_MTE1, ping_pong_flag_l1_b_);
             wait_flag(PIPE_M, PIPE_MTE1, ping_pong_flag_l0_b_ + 2 + FLAG_SHIFT);
             for (int32_t i = 0; i < n_remain_align / 16; i++) {
-                AscendC::LoadData(
-                    (*l0_b_buf_tensor)[i * 128 * 16],
-                    (*l1_b_buf_tensor)[i * 16 * 16],
-                    commonLoadData2dParamsTranspose
-                );
+                AscendC::LoadData((*l0_b_buf_tensor)[i * 128 * 16], (*l1_b_buf_tensor)[i * 16 * 16],
+                                  commonLoadData2dParamsTranspose);
             }
             set_flag(PIPE_MTE1, PIPE_M, ping_pong_flag_l0_b_ + 2);
             set_flag(PIPE_MTE1, PIPE_MTE2, ping_pong_flag_l1_b_);
@@ -532,9 +475,11 @@ __aicore__ inline __attribute__((always_inline)) void CubeOp<TYPE>::cube2_matmul
             wait_flag(PIPE_MTE1, PIPE_M, ping_pong_flag_l0_b_ + 2);
             // do m_loop times mad with l0B常驻
             for (uint32_t m_loop_index = 0; m_loop_index < m_loop; m_loop_index++) {
-                AscendC::LocalTensor<TYPE>* l1_a_buf_tensor = ping_pong_flag_l1_a_ ? &l1_a_pong_tensor : &l1_a_ping_tensor;
-                AscendC::LocalTensor<TYPE>* l0_a_buf_tensor = ping_pong_flag_l0_a_ ? &l0_a_pong_tensor : &l0_a_ping_tensor;
-                AscendC::LocalTensor<float>* l0_c_buf_tensor = m_loop_index ? &l0_c_pong_tensor : &l0_c_ping_tensor;
+                AscendC::LocalTensor<TYPE> *l1_a_buf_tensor =
+                    ping_pong_flag_l1_a_ ? &l1_a_pong_tensor : &l1_a_ping_tensor;
+                AscendC::LocalTensor<TYPE> *l0_a_buf_tensor =
+                    ping_pong_flag_l0_a_ ? &l0_a_pong_tensor : &l0_a_ping_tensor;
+                AscendC::LocalTensor<float> *l0_c_buf_tensor = m_loop_index ? &l0_c_pong_tensor : &l0_c_ping_tensor;
 
                 int32_t m_remain = (m_loop_index == m_loop - 1) ? l1_m_block_size_tail : 128;
                 int32_t m_remain_align = (m_loop_index == m_loop - 1) ? l1_m_block_size_align_tail : 128;
@@ -550,11 +495,8 @@ __aicore__ inline __attribute__((always_inline)) void CubeOp<TYPE>::cube2_matmul
                     commonLoadData2dParamsNoTranspose.repeatTimes = n_remain_align / SIZE_16;
                     commonLoadData2dParamsNoTranspose.srcStride = m_remain_align / SIZE_16;
                     for (int32_t i = 0; i < m_remain_align / SIZE_16; i++) {
-                        AscendC::LoadData(
-                            (*l0_a_buf_tensor)[i * n_remain_align * 16],
-                            (*l1_a_buf_tensor)[i * 16 * 16],
-                            commonLoadData2dParamsNoTranspose
-                        );
+                        AscendC::LoadData((*l0_a_buf_tensor)[i * n_remain_align * 16], (*l1_a_buf_tensor)[i * 16 * 16],
+                                          commonLoadData2dParamsNoTranspose);
                     }
                 }
                 set_flag(PIPE_MTE1, PIPE_M, ping_pong_flag_l0_a_);
@@ -568,18 +510,8 @@ __aicore__ inline __attribute__((always_inline)) void CubeOp<TYPE>::cube2_matmul
                 if (!is_skip) {
                     uint16_t m_modify = (m_remain == 1) ? 2 : m_remain;
                     AscendC::Mmad(
-                        *l0_c_buf_tensor, 
-                        *l0_a_buf_tensor, 
-                        *l0_b_buf_tensor, 
-                        AscendC::MmadParams(
-                            m_modify,
-                            headDim,
-                            n_remain,
-                            last_k ? 3 : 2,
-                            false,
-                            l0_c_init_flag
-                        )
-                    );
+                        *l0_c_buf_tensor, *l0_a_buf_tensor, *l0_b_buf_tensor,
+                        AscendC::MmadParams(m_modify, headDim, n_remain, last_k ? 3 : 2, false, l0_c_init_flag));
                 }
                 set_flag(PIPE_M, PIPE_MTE1, ping_pong_flag_l0_a_ + FLAG_SHIFT);
 
@@ -591,10 +523,8 @@ __aicore__ inline __attribute__((always_inline)) void CubeOp<TYPE>::cube2_matmul
                     commonFixpipeParamsV220.dstStride = qHeadNum * headDim;
                     AscendC::SetAtomicType<float>();
                     AscendC::Fixpipe<float, float, AscendC::CFG_ROW_MAJOR>(
-                        temp_tensor_fp32[out_offset + m_loop_index * qHeadNum * 128 * headDim], 
-                        *l0_c_buf_tensor,
-                        commonFixpipeParamsV220
-                    );
+                        temp_tensor_fp32[out_offset + m_loop_index * qHeadNum * 128 * headDim], *l0_c_buf_tensor,
+                        commonFixpipeParamsV220);
 
                     AscendC::SetAtomicNone();
                 }
@@ -610,9 +540,9 @@ __aicore__ inline __attribute__((always_inline)) void CubeOp<TYPE>::cube2_matmul
 }
 
 template <typename TYPE>
-__aicore__ __inline__ void CubeOp<TYPE>::cube1_base_matmul(
-    LocalTensor<TYPE> *l1_a_tensor, LocalTensor<TYPE> *l1_b_tensor,
-    uint64_t gm_out_offset, int32_t l1_m_size, int32_t l1_n_size, bool upper_right_flag)
+__aicore__ __inline__ void CubeOp<TYPE>::cube1_base_matmul(LocalTensor<TYPE> *l1_a_tensor,
+                                                           LocalTensor<TYPE> *l1_b_tensor, uint64_t gm_out_offset,
+                                                           int32_t l1_m_size, int32_t l1_n_size, bool upper_right_flag)
 {
     int32_t l1_m_size_ = l1_m_size;
     int32_t l1_n_size_ = l1_n_size;
@@ -627,33 +557,27 @@ __aicore__ __inline__ void CubeOp<TYPE>::cube1_base_matmul(
     int32_t m_mad_ = BASE_BLOCK_LENGTH;
     int32_t n_mad_ = BASE_BLOCK_LENGTH;
     int32_t k_mad_ = BASE_BLOCK_LENGTH;
-    
+
     int32_t dst_n_size_ = BASE_BLOCK_LENGTH;
 
     for (int n_offset = 0; n_offset < l1_n_size_; n_offset += BASE_BLOCK_LENGTH) {
         n_mad_ = Min((l1_n_size_ - n_offset), BASE_BLOCK_LENGTH);
         n0_ = RoundUp(n_mad_, C0_SIZE);
-        
-        LocalTensor<TYPE>* l0_b_tensor = ping_pong_flag_l0_b_ ? &l0_b_pong_tensor : &l0_b_ping_tensor;
+
+        LocalTensor<TYPE> *l0_b_tensor = ping_pong_flag_l0_b_ ? &l0_b_pong_tensor : &l0_b_ping_tensor;
 
         WAIT_FLAG(M, MTE1, 3 + ping_pong_flag_l0_b_ + 2);
         if (l1_n_size_ == BASE_BLOCK_LENGTH) {
             commonLoadData2dParamsNoTranspose.repeatTimes = k0_ * n0_ / SIZE_256;
             commonLoadData2dParamsNoTranspose.srcStride = 1;
-            AscendC::LoadData(
-                *l0_b_tensor,
-                *l1_b_tensor,
-                commonLoadData2dParamsNoTranspose
-            );
+            AscendC::LoadData(*l0_b_tensor, *l1_b_tensor, commonLoadData2dParamsNoTranspose);
         } else {
             commonLoadData2dParamsNoTranspose.repeatTimes = n0_ / SIZE_16;
             commonLoadData2dParamsNoTranspose.srcStride = 1;
             for (int i = 0; i < k0_ / SIZE_16; i++) {
-                AscendC::LoadData(
-                    (*l0_b_tensor)[i * n0_ * SIZE_16],
-                    (*l1_b_tensor)[i * l1_n_size_align_ * SIZE_16 + n_offset * SIZE_16],
-                    commonLoadData2dParamsNoTranspose
-                );
+                AscendC::LoadData((*l0_b_tensor)[i * n0_ * SIZE_16],
+                                  (*l1_b_tensor)[i * l1_n_size_align_ * SIZE_16 + n_offset * SIZE_16],
+                                  commonLoadData2dParamsNoTranspose);
             }
         }
 
@@ -665,8 +589,8 @@ __aicore__ __inline__ void CubeOp<TYPE>::cube1_base_matmul(
             m0_ = RoundUp(m_mad_, C0_SIZE);
 
             bool l0_skip_flag = (upper_right_flag && m_offset == 0);
-            LocalTensor<TYPE>* l0_a_tensor = ping_pong_flag_l0_a_ ? &l0_a_pong_tensor : &l0_a_ping_tensor;
-            LocalTensor<float>* l0_c_tensor = ping_pong_flag_l0_c_ ? &l0_c_pong_tensor : &l0_c_ping_tensor;
+            LocalTensor<TYPE> *l0_a_tensor = ping_pong_flag_l0_a_ ? &l0_a_pong_tensor : &l0_a_ping_tensor;
+            LocalTensor<float> *l0_c_tensor = ping_pong_flag_l0_c_ ? &l0_c_pong_tensor : &l0_c_ping_tensor;
             LocalTensor<float> &l0_c_tensor_dump = ping_pong_flag_l0_c_ ? l0_c_pong_tensor_dump : l0_c_ping_tensor_dump;
 
             WAIT_FLAG(M, MTE1, 3 + ping_pong_flag_l0_a_);
@@ -674,11 +598,9 @@ __aicore__ __inline__ void CubeOp<TYPE>::cube1_base_matmul(
                 commonLoadData2dParamsNoTranspose.repeatTimes = k0_ / SIZE_16;
                 commonLoadData2dParamsNoTranspose.srcStride = l1_m_size_align_ / SIZE_16;
                 for (int32_t i = 0; i < m0_ / SIZE_16; i++) {
-                    AscendC::LoadData(
-                        (*l0_a_tensor)[i * k0_ * SIZE_16],
-                        (*l1_a_tensor)[m_offset * SIZE_16 + i * SIZE_256],
-                        commonLoadData2dParamsNoTranspose
-                    );
+                    AscendC::LoadData((*l0_a_tensor)[i * k0_ * SIZE_16],
+                                      (*l1_a_tensor)[m_offset * SIZE_16 + i * SIZE_256],
+                                      commonLoadData2dParamsNoTranspose);
                 }
             }
             SET_FLAG(MTE1, M, ping_pong_flag_l0_a_);
@@ -691,14 +613,9 @@ __aicore__ __inline__ void CubeOp<TYPE>::cube1_base_matmul(
                 commonMadParams.k = k_mad_;
                 commonMadParams.unitFlag = 3;
                 commonMadParams.cmatrixInitVal = true;
-                AscendC::Mmad(
-                    *l0_c_tensor,
-                    *l0_a_tensor,
-                    *l0_b_tensor,
-                    commonMadParams
-                );
+                AscendC::Mmad(*l0_c_tensor, *l0_a_tensor, *l0_b_tensor, commonMadParams);
             }
-            SET_FLAG(M, MTE1, 3 +  ping_pong_flag_l0_a_);
+            SET_FLAG(M, MTE1, 3 + ping_pong_flag_l0_a_);
             auto out_offset = cube1Cnt * SIZE_LONG_BLOCK;
 
             if (!l0_skip_flag) {
@@ -707,11 +624,8 @@ __aicore__ __inline__ void CubeOp<TYPE>::cube1_base_matmul(
                 commonFixpipeParamsV220.nSize = n_mad_;
                 commonFixpipeParamsV220.srcStride = m0_;
                 commonFixpipeParamsV220.dstStride = dst_n_size_;
-                AscendC::Fixpipe<float, float, AscendC::CFG_ROW_MAJOR>(
-                    temp_tensor_fp32[gm_out_offset + out_offset], 
-                    *l0_c_tensor,
-                    commonFixpipeParamsV220
-                );
+                AscendC::Fixpipe<float, float, AscendC::CFG_ROW_MAJOR>(temp_tensor_fp32[gm_out_offset + out_offset],
+                                                                       *l0_c_tensor, commonFixpipeParamsV220);
                 cube1Cnt++;
             }
 
@@ -719,17 +633,17 @@ __aicore__ __inline__ void CubeOp<TYPE>::cube1_base_matmul(
             ping_pong_flag_l0_a_ = 1 - ping_pong_flag_l0_a_;
         }
 
-        SET_FLAG(M, MTE1, 3 +  ping_pong_flag_l0_b_ + 2);
+        SET_FLAG(M, MTE1, 3 + ping_pong_flag_l0_b_ + 2);
         ping_pong_flag_l0_b_ = 1 - ping_pong_flag_l0_b_;
     }
 }
 
 template <typename TYPE>
-__aicore__ inline __attribute__((always_inline)) 
-void CubeOp<TYPE>::cube1_matmul_op(const CubeAddrInfo &addrs, __gm__ TYPE* left, __gm__ TYPE* right, __gm__ float* out)
+__aicore__ inline __attribute__((always_inline)) void
+CubeOp<TYPE>::cube1_matmul_op(const CubeAddrInfo &addrs, __gm__ TYPE *left, __gm__ TYPE *right, __gm__ float *out)
 {
     pingPongIdx = addrs.taskId % 2;
-    globalBlockOffset =  GetBlockIdx() * BLOCK_WORKSPACE * 2 + pingPongIdx * BLOCK_WORKSPACE;
+    globalBlockOffset = GetBlockIdx() * BLOCK_WORKSPACE * 2 + pingPongIdx * BLOCK_WORKSPACE;
 
     for (uint32_t i = 0; i < addrs.blockLength; ++i) {
         cube1Cnt = 0;
@@ -753,9 +667,9 @@ void CubeOp<TYPE>::cube1_matmul_op(const CubeAddrInfo &addrs, __gm__ TYPE* left,
         auto gm_b = right + shapeInfo.right;
         auto gm_c = out + shapeInfo.out + globalBlockOffset;
 
-        uint64_t left_offset = gm_a - (__gm__ TYPE*)0;
-        uint64_t right_offset = gm_b - (__gm__ TYPE*)0;
-        uint64_t out_offset = gm_c - (__gm__ float*)0;
+        uint64_t left_offset = gm_a - (__gm__ TYPE *)0;
+        uint64_t right_offset = gm_b - (__gm__ TYPE *)0;
+        uint64_t out_offset = gm_c - (__gm__ float *)0;
 
         bool upperRight = !shapeInfo.upperRight;
         bool lowerLeft = !shapeInfo.lowerLeft;
@@ -765,20 +679,16 @@ void CubeOp<TYPE>::cube1_matmul_op(const CubeAddrInfo &addrs, __gm__ TYPE* left,
         commonNd2NzParams.srcDValue = l1_k_size_ * qHeadNum;
         commonNd2NzParams.dstNzC0Stride = l1_m_size_align_;
         for (int m_index = 0; m_index < m_loop; m_index++) {
-            LocalTensor<TYPE>* l1_a_tensor = ping_pong_flag_l1_a_ ? &l1_a_pong_tensor : &l1_a_ping_tensor;
+            LocalTensor<TYPE> *l1_a_tensor = ping_pong_flag_l1_a_ ? &l1_a_pong_tensor : &l1_a_ping_tensor;
             LocalTensor<TYPE> &l1_a_tensor_dump = ping_pong_flag_l1_a_ ? l1_a_pong_tensor_dump : l1_a_ping_tensor_dump;
 
             WAIT_FLAG(MTE1, MTE2, ping_pong_flag_l1_a_ + 2);
 
-            AscendC::DataCopy(
-                *l1_a_tensor,
-                temp_tensor_bf16[left_offset],
-                commonNd2NzParams
-            );
+            AscendC::DataCopy(*l1_a_tensor, temp_tensor_bf16[left_offset], commonNd2NzParams);
 
             SET_FLAG(MTE2, MTE1, ping_pong_flag_l1_a_ + 2);
             WAIT_FLAG(MTE2, MTE1, ping_pong_flag_l1_a_ + 2);
-            
+
             for (int n_index = 0; n_index < n_loop; n_index++) {
                 l1_n_size_ = (n_index == n_loop - 1) ? (kn - n_index * BASE_BLOCK_LENGTH) : BASE_BLOCK_LENGTH;
                 l1_n_size_align_ = RoundUp(l1_n_size_, C0_SIZE);
@@ -788,15 +698,15 @@ void CubeOp<TYPE>::cube1_matmul_op(const CubeAddrInfo &addrs, __gm__ TYPE* left,
                 commonNd2NzParams.dstNzC0Stride = l1_n_size_align_;
 
                 bool upper_right_flag = (upperRight && n_index == n_loop - 1);
-                LocalTensor<TYPE>* l1_b_tensor = ping_pong_flag_l1_b_ ? &l1_b_pong_tensor : &l1_b_ping_tensor;
-                LocalTensor<TYPE> &l1_b_tensor_dump = ping_pong_flag_l1_b_ ? l1_b_pong_tensor_dump : l1_b_ping_tensor_dump;
+                LocalTensor<TYPE> *l1_b_tensor = ping_pong_flag_l1_b_ ? &l1_b_pong_tensor : &l1_b_ping_tensor;
+                LocalTensor<TYPE> &l1_b_tensor_dump =
+                    ping_pong_flag_l1_b_ ? l1_b_pong_tensor_dump : l1_b_ping_tensor_dump;
                 WAIT_FLAG(MTE1, MTE2, ping_pong_flag_l1_b_);
 
                 AscendC::DataCopy(
                     *l1_b_tensor,
                     temp_tensor_bf16[right_offset + n_index * BASE_BLOCK_LENGTH * src_k_size_ * kvHeadNum],
-                    commonNd2NzParams
-                );
+                    commonNd2NzParams);
 
                 SET_FLAG(MTE2, MTE1, ping_pong_flag_l1_b_);
                 WAIT_FLAG(MTE2, MTE1, ping_pong_flag_l1_b_);
@@ -814,8 +724,8 @@ void CubeOp<TYPE>::cube1_matmul_op(const CubeAddrInfo &addrs, __gm__ TYPE* left,
 }
 
 template <typename TYPE>
-__aicore__ inline void CubeOp<TYPE>::Init(TPipe* pipeIn, uint64_t qHeadNumIn, uint64_t kvHeadNumIn, uint64_t headDimIn,
-        uint32_t sparseModeIn)
+__aicore__ inline void CubeOp<TYPE>::Init(TPipe *pipeIn, uint64_t qHeadNumIn, uint64_t kvHeadNumIn, uint64_t headDimIn,
+                                          uint32_t sparseModeIn)
 {
     pipe = pipeIn;
     pipe->InitBuffer(L1Buffer, HardwareInfo<ArchType::ASCEND_V220>::l1Size);
@@ -861,7 +771,7 @@ __aicore__ inline void CubeOp<TYPE>::Init(TPipe* pipeIn, uint64_t qHeadNumIn, ui
     commonFixpipeParamsV220.unitFlag = 3;
 }
 
-}  // namespace CUBE_OP
+} // namespace CUBE_OP
 // #endif  // __DAV_C220_CUBE__
 
-#endif  // __CUBEFORWARD_H__
+#endif // __CUBEFORWARD_H__

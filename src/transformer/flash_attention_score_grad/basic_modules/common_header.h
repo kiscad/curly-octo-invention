@@ -18,7 +18,6 @@
 
 #include <limits>
 #include <type_traits>
-#include <cstdint>
 #include "kernel_operator.h"
 #include "kernel_event.h"
 #include "kernel_tensor.h"
@@ -77,10 +76,13 @@ constexpr uint32_t CUBE2POST = 9;
 /////////////////////////////////////////////////////
 // hardware
 /////////////////////////////////////////////////////
-enum class ArchType { ASCEND_V220, ASCEND_V200, ASCEND_M200 };
+enum class ArchType {
+    ASCEND_V220,
+    ASCEND_V200,
+    ASCEND_M200
+};
 
-template <ArchType ArchTag>
-struct HardwareInfo {
+template <ArchType ArchTag> struct HardwareInfo {
     static uint32_t const l2BW = 5;
     static uint32_t const hbmBW = 1;
     static uint32_t const supportMix = 0;
@@ -101,20 +103,24 @@ struct HardwareInfo {
 /////////////////////////////////////////////////////
 // mem
 /////////////////////////////////////////////////////
-enum class BufferType { ASCEND_UB, ASCEND_CB, ASCEND_L0A, ASCEND_L0B, ASCEND_L0C, ASCEND_MAX };
+enum class BufferType {
+    ASCEND_UB,
+    ASCEND_CB,
+    ASCEND_L0A,
+    ASCEND_L0B,
+    ASCEND_L0C,
+    ASCEND_MAX
+};
 
-template <ArchType ArchTag>
-struct AsdopsBuffer {
+template <ArchType ArchTag> struct AsdopsBuffer {
 public:
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
     __aicore__ AsdopsBuffer()
     {
-        constexpr uint32_t bufferSize[(uint32_t)BufferType::ASCEND_MAX] = {HardwareInfo<ArchTag>::ubSize,
-                                                                           HardwareInfo<ArchTag>::l1Size,
-                                                                           HardwareInfo<ArchTag>::l0ASize,
-                                                                           HardwareInfo<ArchTag>::l0BSize,
-                                                                           HardwareInfo<ArchTag>::l0CSize};
+        constexpr uint32_t bufferSize[(uint32_t)BufferType::ASCEND_MAX] = {
+            HardwareInfo<ArchTag>::ubSize, HardwareInfo<ArchTag>::l1Size, HardwareInfo<ArchTag>::l0ASize,
+            HardwareInfo<ArchTag>::l0BSize, HardwareInfo<ArchTag>::l0CSize};
 #ifdef __DAV_C220_VEC__
         tensor[(uint32_t)BufferType::ASCEND_UB].InitBuffer(0, bufferSize[(uint32_t)BufferType::ASCEND_UB]);
         tensor[(uint32_t)BufferType::ASCEND_UB].address_.logicPos = static_cast<uint8_t>(AscendC::TPosition::VECIN);
@@ -155,8 +161,7 @@ public:
 /////////////////////////////////////////////////////
 // common function
 /////////////////////////////////////////////////////
-template <uint32_t ALIGN, typename T = uint32_t>
-inline __aicore__ T RoundUp(const T val)
+template <uint32_t ALIGN, typename T = uint32_t> inline __aicore__ T RoundUp(const T val)
 {
     static_assert(ALIGN != 0, "align must not be zero");
     static_assert(std::is_arithmetic<T>::value, "T must be an arithmetic type");
@@ -167,8 +172,7 @@ inline __aicore__ T RoundUp(const T val)
     return (val + align - 1) / align * align;
 }
 
-template <typename T>
-inline __aicore__ T RoundUp(const T val, const T align)
+template <typename T> inline __aicore__ T RoundUp(const T val, const T align)
 {
     static_assert(std::is_arithmetic<T>::value, "T must be an arithmetic type");
     if (align == 0 || val + align - 1 < val) {
@@ -177,8 +181,7 @@ inline __aicore__ T RoundUp(const T val, const T align)
     return (val + align - 1) / align * align;
 }
 
-template <uint32_t DIVISOR, typename T = uint32_t>
-inline __aicore__ T CeilDiv(const T dividend)
+template <uint32_t DIVISOR, typename T = uint32_t> inline __aicore__ T CeilDiv(const T dividend)
 {
     static_assert(DIVISOR != 0, "align must not be zero");
     static_assert(std::is_arithmetic<T>::value, "T must be an arithmetic type");
@@ -189,11 +192,9 @@ inline __aicore__ T CeilDiv(const T dividend)
     return (dividend + divisor - 1) / divisor;
 }
 
-template <typename T>
-constexpr T T_MAX = std::numeric_limits<T>::max();
+template <typename T> constexpr T T_MAX = std::numeric_limits<T>::max();
 
-template <typename T>
-inline __aicore__ T CeilDiv(const T dividend, const T divisor)
+template <typename T> inline __aicore__ T CeilDiv(const T dividend, const T divisor)
 {
     static_assert(std::is_arithmetic<T>::value, "T must be an arithmetic type");
     if (divisor == 0 || dividend + divisor - 1 < dividend) {
@@ -202,8 +203,7 @@ inline __aicore__ T CeilDiv(const T dividend, const T divisor)
     return (dividend + divisor - 1) / divisor;
 }
 
-template <typename T>
-__aicore__ inline T Min(const T lhs, const T rhs)
+template <typename T> __aicore__ inline T Min(const T lhs, const T rhs)
 {
     return lhs < rhs ? lhs : rhs;
 }
