@@ -53,6 +53,7 @@ constexpr int32_t SPLIT_M = 0;
 constexpr int32_t SPLIT_K = 2;
 constexpr uint64_t BLOCK_SIZE = 32UL;
 constexpr uint64_t ALIGN_DOWN_16 = 15UL;
+constexpr uint64_t PARTA_L1_SIZE = 256UL * 1024UL;
 
 enum class GMMTrans : std::uint8_t {
     NO_TRANS = 0,
@@ -97,7 +98,8 @@ protected:
     bool Init(const gert::TilingContext* context);
     bool CalBaseMMTiling(const gert::TilingContext* context, const GMMCompileInfo* compileInfoPtr);
     void FormulateBasicBlock(const GMMCompileInfo* compileInfoPtr, uint32_t remainCoreNum);
-    void CalL1Tiling(const GMMCompileInfo* compileInfoPtr);
+    void CalAswtL1Tiling(const GMMCompileInfo* compileInfoPtr);
+    bool CalL1Tiling(const gert::TilingContext* context, const GMMCompileInfo* compileInfoPtr);
     void CalcTailBasicBlock(const GMMCompileInfo* compileInfoPtr);
     bool SetCustomParam(gert::TilingContext *context);
     bool GetAttrs(const gert::TilingContext* context);

@@ -50,7 +50,7 @@ bool GroupedNoQuantMatmulTiling::CalBaseMMTiling(const gert::TilingContext* cont
     OPS_ERR_IF(baseM_ == 0,
                OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "baseM_ cannot be 0."),
                return false);
-    return true;
+    return CalL1Tiling(context, compileInfoPtr);
 }
 
 void GroupedNoQuantMatmulTiling::FormulateBasicBlock(const GMMCompileInfo* compileInfoPtr, uint32_t remainCoreNum)
@@ -99,7 +99,7 @@ void GroupedNoQuantMatmulTiling::FormulateBasicBlock(const GMMCompileInfo* compi
     usedCoreNum_ = std::min(static_cast<uint32_t>(mCnt * nCnt * groupNum_), compileInfoPtr->aicNum);
 }
 
-void GroupedNoQuantMatmulTiling::CalL1Tiling(const GMMCompileInfo* compileInfoPtr)
+void GroupedNoQuantMatmulTiling::CalAswtL1Tiling(const GMMCompileInfo* compileInfoPtr)
 {
     uint64_t totalL1Size = compileInfoPtr->l1Size + 256UL; // 256B为预留给rpc使用，单算子不涉及
     uint64_t reserveBTSize = hasBias_ ? BIAS_TABLE_NUM * DATA_SIZE_FP32 : 0UL;
@@ -125,6 +125,28 @@ void GroupedNoQuantMatmulTiling::CalL1Tiling(const GMMCompileInfo* compileInfoPt
     depthA1_ = stepKa_ * DB_SIZE; // depth % (stepKa * stepM) == 0
     depthB1_ = stepKb_ * DB_SIZE; // depth % (stepKb * stepN) == 0
     return;
+}
+
+bool GroupedNoQuantMatmulTiling::CalL1Tiling(const gert::TilingContext* context, const GMMCompileInfo* compileInfoPtr)
+{
+    uint64_t reserveBTSize = hasBias_ ? BIAS_TABLE_NUM * DATA_SIZE_FP32 : 0UL;
+    uint64_t totalL1Size = hasBias_ ? compileInfoPtr->l1Size - reserveBTSize : compileInfoPtr->l1Size;
+    uint64_t l1ASize = baseM_ > baseN_ ? PARTA_L1_SIZE : totalL1Size - PARTA_L1_SIZE;
+    uint64_t l1BSize = totalL1Size - l1ASize;
+    stepKa_ = l1ASize / NUM_TWO / baseM_ / baseK_ / GetSizeByDataType(xDType_); // 2: half of l1
+    stepKb_ = l1BSize / NUM_TWO / baseN_ / baseK_ / GetSizeByDataType(weightDtype_); // 2: half of l1
+
+    OPS_ERR_IF(stepKa_ == 0 || stepKb_ == 0,
+           OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "stepka or stepkb cannot be 0"),
+           return false);
+    if (stepKa_ >= stepKb_) {
+        stepKa_ = stepKa_ / stepKb_ * stepKb_;
+    } else {
+        stepKb_ = stepKb_ / stepKa_ * stepKa_;
+    }
+    depthA1_ = stepKa_ * DB_SIZE;
+    depthB1_ = stepKb_ * DB_SIZE;
+    return true;
 }
 
 void GroupedNoQuantMatmulTiling::CalcTailBasicBlock(const GMMCompileInfo* compileInfoPtr)
@@ -230,7 +252,7 @@ bool GroupedNoQuantMatmulTiling::CalMatMulTiling(const gert::TilingContext* cont
     if (groupNum_ == 1) {
         FormulateBasicBlock(compileInfoPtr, usedCoreNum_);
         CalcTailBasicBlock(compileInfoPtr);
-        CalL1Tiling(compileInfoPtr);
+        CalAswtL1Tiling(compileInfoPtr);
         return true;
     }
     if (groupType_ == SPLIT_M || groupType_ == NO_SPLIT) {

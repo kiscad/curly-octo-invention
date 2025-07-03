@@ -33,8 +33,8 @@ __aicore__ inline void GmmNoQuantAswt(GM_ADDR x, GM_ADDR weight, GM_ADDR bias, G
     GET_TILING_DATA_MEMBER(GMMNoQuantTilingData, mmTilingData, mmTilingData_, tiling);
     GET_TILING_DATA_MEMBER_ADDR(GMMNoQuantTilingData, gmmArray, gmmArrayAddr_, tiling);
     // 定义L1和L0的TileShape
-    using L1TileShape = AscendC::Shape<_128, _256, _256>;
-    using L0TileShape = AscendC::Shape<_128, _256, _64>;
+    using L1TileShape = AscendC::Shape<_0, _0, _0>;
+    using L0TileShape = AscendC::Shape<_0, _0, _0>;
     // 定义矩阵的类型和布局
     using AType = DTYPE_X;
     using BType = DTYPE_X;
@@ -136,14 +136,14 @@ __aicore__ inline void EmptyTensor(GM_ADDR groupListPtr, GM_ADDR y, GM_ADDR tili
             singleM = AlignUp<HALF_UB_BLOCK_UNIT_SIZE>(singleM);
             uint32_t cursingleM = singleM;
             if (singleM * coreIdx >= m) {
-                yBaseOffset += m * n;
+                yBaseOffset += static_cast<uint64_t>(m) * n;
                 continue;
             } else if (m - singleM * coreIdx < singleM) {
                 cursingleM = m - singleM * coreIdx;
             }
             InitOutput<T>(yGm[yBaseOffset + coreIdx * singleM * n], cursingleM * n, 0);
         }
-        yBaseOffset += m * n;
+        yBaseOffset += static_cast<uint64_t>(m) * n;
     }
 }
 
