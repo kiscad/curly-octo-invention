@@ -115,7 +115,7 @@
     
     - scaleValue（double，计算输入）：Host侧的double，公式中d开根号的倒数，代表缩放系数，作为计算流中Muls的scalar值，数据类型支持DOUBLE。数据类型与query的数据类型需满足数据类型推导规则。用户不特意指定时建议传入1.0。
     
-    - preTokens（int64\_t，计算输入）：Host侧的int，用于稀疏计算，表示attention需要和前几个Token计算关联，数据类型支持INT64。用户不特意指定时建议传入2147483647；Q_S为1时，仅支持BSH格式、BF16/FP16类型输入，表示以序列尾部为计数起始位置，attention需要和前几个Token计算关联。非page attention场景该参数无效，page attention场景下，该参数小于0时也不生效。
+    - preTokens（int64\_t，计算输入）：Host侧的int，用于稀疏计算，表示attention需要和前几个Token计算关联，数据类型支持INT64。用户不特意指定时建议传入2147483647，Q_S为1时该参数无效。
     
     - nextTokens（int64\_t，计算输入）：Host侧的int，用于稀疏计算，表示attention需要和后几个Token计算关联。数据类型支持INT64。用户不特意指定时建议传入2147483647，Q_S为1时该参数无效。
     
@@ -417,7 +417,6 @@
             -  昇腾910_95 AI处理器：支持Q为BF16/FP16、KV为INT4（INT32）的场景。
       -   page attention场景下，必须传入actualSeqLengthsKv。
       -   page attention场景下，blockTable必须为二维，第一维长度需等于B，第二维长度不能小于maxBlockNumPerSeq（maxBlockNumPerSeq为每个batch中最大actualSeqLengthsKv对应的block数量）。
-      -   page attention场景下，仅在QKV为BF16/FP16、inputLayout为BSH时，preTokens参数生效使能sliding特性，且支持K_D和V_D不相等；该场景下，不支持attenmask、pseShift、伪量化、prefix。
       -   page attention的使能场景下，以下场景输入S需要大于等于maxBlockNumPerSeq * blockSize。
           - 使能Attention mask，如mask shape为 \(B, 1, 1, S\)。
           - 使能pseShift，如pseShift shape为\(B, N, 1, S\)。
