@@ -33,6 +33,8 @@ __aicore__ inline void GatherSinCos(const GlobalTensor<T>& cosGm, const GlobalTe
                                     LocalTensor<O>& cosLocal, LocalTensor<O>& sinLocal) {
     int64_t offset = col * tokenIndex;
     int64_t curDataSize = col * curVecToken;
+    SetFlag<HardEvent::MTE3_MTE2>(EVENT_ID0);
+    WaitFlag<HardEvent::MTE3_MTE2>(EVENT_ID0);
     if constexpr (IsSameType<O, float>::value) {
         auto tmpUbBf16 = shareTmpUb.ReinterpretCast<bfloat16_t>();
         DataCopy(tmpUbBf16, cosGm[offset], curDataSize);

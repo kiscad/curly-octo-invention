@@ -1513,11 +1513,6 @@ __aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::MatmulQnPreDequantAndRopeQrSp
             outputOffsetRope += colQr;
         }
     }
-
-    if (!needQnDynamicQuant) {
-        SetFlag<HardEvent::MTE3_MTE2>(EVENT_ID1);
-        WaitFlag<HardEvent::MTE3_MTE2>(EVENT_ID1);
-    }
 }
 
 // 用于高吞吐dequant切N场景

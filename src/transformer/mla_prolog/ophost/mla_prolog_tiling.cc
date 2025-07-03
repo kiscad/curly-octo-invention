@@ -1224,14 +1224,17 @@ ge::graphStatus MlaPrologTiling::CheckShape()
     auto weightUkDim1 = context_->weightUk.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_1);
     auto weightUkDim2 = context_->weightUk.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_2);
     switch (weightUkDim0) {
-        case 8:
-        case 16:
-        case 32:
-        case 64:
-        case 128:
+        case 1:     // 1: TP128
+        case 2:     // 2: TP64
+        case 4:     // 4: TP32
+        case 8:     // 8: TP16
+        case 16:    // 16: TP8
+        case 32:    // 32: TP4
+        case 64:    // 64: TP2
+        case 128:   // 128: TP1
             break;
         default:
-            OPS_LOG_E(context_->opName, "N supports 8, 16, 32, 64, 128 only, got %ld", weightUkDim0);
+            OPS_LOG_E(context_->opName, "N supports 1, 2, 4, 8, 16, 32, 64, 128 only, got %ld", weightUkDim0);
             return ge::GRAPH_FAILED;
     }
     constexpr uint32_t FIXED_D { 128 };

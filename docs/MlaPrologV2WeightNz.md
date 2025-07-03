@@ -157,41 +157,52 @@
   - 返回361001（ACLNN_ERR_RUNTIME_ERROR）：API内存调用npu runtime的接口异常。
   - 返回561002 (ACLNN_ERR_INNER_TILING_ERROR) : tiling发生异常，入参的dtype类型或者shape错误。
   ```
-- **约束说明**
-  -  shape格式字段含义
-    ```
-        B：Batch 表示输入样本批量大小，取值范围：1~65536
-        S：Seq-Length 表示输入样本序列长度，取值范围：1~16
-        He：Head-Size 表示隐藏层的大小，取值固定为：7168
-        Hcq：q低秩矩阵维度，取值固定为：1536
-        N：Head-Num 表示多头数，取值范围：8、16、32、64、128
-        Hckv：kv低秩矩阵维度，取值固定为：512
-        D：qk不含位置编码维度，取值固定为：128
-        Dr：qk位置编码维度，取值固定为：64
-        Nkv：kv的head数，取值固定为：1
-        BlockNum：PagedAttention场景下的块数，取值为计算B*Skv/BlockSize的值后再向上取整，其中Skv表示kv的序列长度
-        BlockSize：PagedAttention场景下的块大小，取值范围：16、128
-        T：BS合轴后的大小，取值范围：1~1048576
-    ```
 
-  -  shape约束
-    ```
-      若tokenX的维度采用BS合轴，即(T, He)
-        ropeSin和ropeCos的shape为(T, Dr)
-        cacheIndex的shape为(T,)
-        dequantScaleXOptional的shape为(T, 1)
-        queryOut的shape为(T, N, Hckv)
-        queryRopeOut的shape为(T, N, Dr)
-        全量化场景下，dequantScaleQNopeOutOptional的shape为(T, N, 1)，其他场景下为(1)
+### aclnnMlaPrologV2WeightNz
 
-      若tokenX的维度不采用BS合轴，即(B, S, He)
-        ropeSin和ropeCos的shape为(B, S, Dr)
-        cacheIndex的shape为(B, S)
-        dequantScaleXOptional的shape为(B*S, 1)
-        queryOut的shape为(B, S, N, Hckv)
-        queryRopeOut的shape为(B, S, N, Dr)
-        全量化场景下，dequantScaleQNopeOutOptional的shape为(B*S, N, 1)，其他场景下为(1)
-  ```
+- **参数说明：**
+
+  * workspace（void\*，入参）：在Device侧申请的workspace内存地址。
+  * workspaceSize（uint64_t，入参）：在Device侧申请的workspace大小，由第一段接口aclnnMlaPrologV2WeightNzGetWorkspaceSize获取。
+  * executor（aclOpExecutor\*，入参）：op执行器，包含了算子计算流程。
+  * stream（aclrtStream，入参）：指定执行任务的AscendCL Stream流。
+
+- **返回值：**
+
+  aclnnStatus：返回状态码，具体参见[aclnn返回码](common/aclnn返回码.md)。
+
+## 约束说明
+-   该接口与PyTorch配合使用时，需要保证CANN相关包与PyTorch相关包的版本匹配。
+-   入参不支持传入空Tensor。
+-   shape格式字段含义
+    -  B：Batch 表示输入样本批量大小，取值范围：1~65536
+    -  S：Seq-Length 表示输入样本序列长度，取值范围：1~16
+    -  He：Head-Size 表示隐藏层的大小，取值固定为：7168
+    -  Hcq：q低秩矩阵维度，取值固定为：1536
+    -  N：Head-Num 表示多头数，取值范围：1、2、4、8、16、32、64、128
+    -  Hckv：kv低秩矩阵维度，取值固定为：512
+    -  D：qk不含位置编码维度，取值固定为：128
+    -  Dr：qk位置编码维度，取值固定为：64
+    -  Nkv：kv的head数，取值固定为：1
+    -  BlockNum：PagedAttention场景下的块数，取值为计算B*Skv/BlockSize的值后再向上取整，其中Skv表示kv的序列长度
+    -  BlockSize：PagedAttention场景下的块大小，取值范围：16、128
+    -  T：BS合轴后的大小，取值范围：1~1048576
+
+-   shape约束
+    -   若tokenX的维度采用BS合轴，即(T, He)
+        - ropeSin和ropeCos的shape为(T, Dr)
+        - cacheIndex的shape为(T,)
+        - dequantScaleXOptional的shape为(T, 1)
+        - queryOut的shape为(T, N, Hckv)
+        - queryRopeOut的shape为(T, N, Dr)
+        - 全量化场景下，dequantScaleQNopeOutOptional的shape为(T, N, 1)，其他场景下为(1)
+    - 若tokenX的维度不采用BS合轴，即(B, S, He)
+        - ropeSin和ropeCos的shape为(B, S, Dr)
+        - cacheIndex的shape为(B, S)
+        - dequantScaleXOptional的shape为(B*S, 1)
+        - queryOut的shape为(B, S, N, Hckv)
+        - queryRopeOut的shape为(B, S, N, Dr)
+        - 全量化场景下，dequantScaleQNopeOutOptional的shape为(B*S, N, 1)，其他场景下为(1)
 
   -  当前aclnnMlaPrologV2WeightNz接口支持以下场景：
       <div style="overflow-x: auto; width: 100%;">
@@ -558,23 +569,6 @@
         </tr>
       </table>
       </div>
-
-### aclnnMlaPrologV2WeightNz
-
-- **参数说明：**
-
-  * workspace（void\*，入参）：在Device侧申请的workspace内存地址。
-  * workspaceSize（uint64_t，入参）：在Device侧申请的workspace大小，由第一段接口aclnnMlaPrologV2WeightNzGetWorkspaceSize获取。
-  * executor（aclOpExecutor\*，入参）：op执行器，包含了算子计算流程。
-  * stream（aclrtStream，入参）：指定执行任务的AscendCL Stream流。
-
-- **返回值：**
-
-  aclnnStatus：返回状态码，具体参见[aclnn返回码](common/aclnn返回码.md)。
-
-## 约束说明
--   该接口与PyTorch配合使用时，需要保证CANN相关包与PyTorch相关包的版本匹配。
--   入参不支持传入空Tensor。
 
 ## 算子原型
 ```
