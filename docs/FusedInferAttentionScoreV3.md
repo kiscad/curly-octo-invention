@@ -240,7 +240,7 @@
             - 不支持开启SoftMaxLse、左padding、tensorlist、pse、prefix、伪量化、全量化、后量化。
         - 当query的d不等于512时：
             - 当queryRope和keyRope为空时：要求Q_D、K_D等于192；TND场景，V_D等于128/192；NTD_TND场景，V_D等于128。当queryRope和keyRope不为空时，要求Q_D、K_D、V_D等于128；
-            - N等于2/4/8/16/32/64/128，且Q_N、K_N、V_N相等；
+            - Q_N、K_N、V_N相等；
             - 支持TND、NTD_TND；
             - 数据类型仅支持BFLOAT16；
             - 当sparse=3时，要求每个batch单独的actualSeqLengths < actualSeqLengthsKv；

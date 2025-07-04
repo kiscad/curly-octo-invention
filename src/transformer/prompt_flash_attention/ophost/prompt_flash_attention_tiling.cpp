@@ -3164,9 +3164,6 @@ ge::graphStatus PromptFlashAttentionTiling::CheckInputShapeWhenLayoutIsTND(Conte
     OPS_ERR_IF((queryN != *(contextKeyParams.headsNumber)),
                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "When layout is %s, the values of queryN(%ld) not equal to Attr num_heads(%d)", layoutStr.c_str(), queryN, *(contextKeyParams.headsNumber)),
                return ge::GRAPH_FAILED);
-    OPS_ERR_IF((queryN != N_SIZE_2) && (queryN != N_SIZE_4) && (queryN != N_SIZE_8) && (queryN != N_SIZE_16) && (queryN != N_SIZE_32) && (queryN != N_SIZE_64) && (queryN != N_SIZE_128),
-               OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "When layout is %s, the value of N(%ld) must be 2/4/8/16/32/64/128", layoutStr.c_str(), queryN),
-               return ge::GRAPH_FAILED);
     int64_t queryD = queryShape->GetStorageShape().GetDim(THIRD_DIM);
     int64_t keyD = keyShape->GetStorageShape().GetDim(THIRD_DIM);
     int64_t valueD = valueShape->GetStorageShape().GetDim(THIRD_DIM);
