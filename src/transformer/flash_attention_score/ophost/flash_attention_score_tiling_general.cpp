@@ -3726,6 +3726,7 @@ protected:
             (s2Size > S2_REUSE_SIZE_5120 && s1Size > S2_REUSE_SIZE_5120)) {
             isSameAB = true;
         }
+
         // FP32是因为sameAB暂不支持FP32，n1Size == 1 && n2Size == 1是因为测到的这种情况的case性能劣化较大
         if (inputDtypeBytes == DATA_TYPE_FP32 || (n1Size == 1 && n2Size == 1) ||
             implMode == AA_INVALID_LINE_HIGH_PRECISION) {
@@ -3786,11 +3787,7 @@ protected:
         int64_t actualUsedAivNum = std::min(totalSize, static_cast<int64_t>(aivNum));
         int64_t actualUsedAicNum = std::min(totalSize, static_cast<int64_t>(aicNum));
         int64_t actualSplitAiCoreNum = isSameAB ? actualUsedAicNum : actualUsedAivNum;
-        workspaces[0] = static_cast<size_t>(
-                            (bmm1Byetes * SPACE_NUM_3 + stage1Bytes * SPACE_NUM_2 +
-                             SPACE_NUM_4 * coreParams.get_s1BaseSize() * alignedD * calcTypeSize) * actualSplitAiCoreNum) +
-                             WORK_SPACE_RESERVE_SIZE;
-
+        int64_t pseAlignSize = 0;
         if (pseType == PSE_INNER_MUL_ADD_TYPE || pseType == PSE_INNER_MUL_ADD_SQRT_TYPE) {
             if (s2Size > s2sizeLimitMax) {
                 pseAlibiBaseS2 = s2sizeLimitMax;
@@ -3798,7 +3795,15 @@ protected:
                 pseAlibiBaseS2 = alignedS2;
             }
             pseAlibiBaseS1 = s1BasicBlock;
+            int64_t pseSize = pseAlibiBaseS1 * pseAlibiBaseS2 * 2;
+            if (isSameAB) {
+                pseAlignSize = (pseSize + NUM_512 - 1) / NUM_512 * NUM_512;
+            }
         }
+        workspaces[0] = static_cast<size_t>(
+                        (bmm1Byetes * SPACE_NUM_3 + stage1Bytes * SPACE_NUM_2 +
+                        SPACE_NUM_4 * coreParams.get_s1BaseSize() * alignedD * calcTypeSize + pseAlignSize) * actualSplitAiCoreNum) +
+                        WORK_SPACE_RESERVE_SIZE;
         return ge::GRAPH_SUCCESS;
     }
 
