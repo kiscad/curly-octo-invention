@@ -136,6 +136,11 @@ static ge::graphStatus ConvertContextToParamsPFA(gert::TilingContext *context,
     contextKeyParams.keyAntiquantMode = attrs->GetAttrPointer<int64_t>(KEY_ANTIQUANT_MODE_INDEX);
     contextKeyParams.valueAntiquantMode = attrs->GetAttrPointer<int64_t>(VALUE_ANTIQUANT_MODE_INDEX);
 
+    OPS_ERR_IF(context->GetOptionalInputTensor(DEQUANT_SCALE_QUERY_INDEX) != nullptr ||
+        (attrs->GetAttrPointer<int64_t>(QUERY_QUANT_MODE_INDEX) != nullptr && *attrs->GetAttrPointer<int64_t>(QUERY_QUANT_MODE_INDEX) != 0),
+        OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "PFA not support query dequant now"),
+        return ge::GRAPH_FAILED);
+
     const string layoutStr = string(contextKeyParams.layout);
     auto batchOfQ = 1;
     auto batchOfK = 1;
