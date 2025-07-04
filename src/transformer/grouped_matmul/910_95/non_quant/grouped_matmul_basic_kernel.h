@@ -79,11 +79,11 @@ __aicore__ inline void GmmNoQuantAswt(GM_ADDR x, GM_ADDR weight, GM_ADDR bias, G
 }
 
 __aicore__ inline int32_t GetSplitValue(uint32_t groupIdx, int32_t &preOffset,
-                                                     const int32_t groupType, const uint32_t groupListType,
-                                                     const GlobalTensor<int64_t> &groupListGm) {
+                                        const int32_t groupType, const uint32_t groupListType,
+                                        const GlobalTensor<int64_t> &groupListGm) {
     int32_t splitValue = 0;
     if (likely(groupType != -1)) {  // -1: no  need to split
-        if (groupListType == 0) {
+        if (groupListType == 0) { // 0: cumsum 1: count
             int32_t offset = static_cast<int32_t>(groupListGm.GetValue(groupIdx));
             splitValue = offset - preOffset;
             preOffset = offset;
@@ -119,15 +119,16 @@ __aicore__ inline void EmptyTensor(GM_ADDR groupListPtr, GM_ADDR y, GM_ADDR tili
     TILING_TYPE *ubM = gmmArrayAddr;
     TILING_TYPE *ubK = gmmArrayAddr + MKN_LIST_LEN;
     TILING_TYPE *ubN = gmmArrayAddr + MKN_LIST_LEN * 2;
-    int64_t coreIdx = GetBlockIdx();
-    int64_t coreRation = GetTaskRation();
+    uint64_t coreIdx = GetBlockIdx();
+    uint64_t coreRation = GetTaskRation();
     if (coreRation > 1) {
         coreIdx /= coreRation;
     }
 
     for (uint32_t groupIdx = 0; groupIdx < gmmBaseParams.groupNum; ++groupIdx) {
-        int32_t splitValue = GetSplitValue(groupIdx, preOffset, gmmBaseParams.groupType, gmmBaseParams.groupListType, groupListGm);
-        uint32_t m = isAllSingleTensor && gmmBaseParams.groupType == 2 ? *ubM : *(ubM + groupIdx);
+        int32_t splitValue = GetSplitValue(groupIdx, preOffset, gmmBaseParams.groupType,
+            gmmBaseParams.groupListType, groupListGm);
+        uint32_t m = isAllSingleTensor && gmmBaseParams.groupType == 2 ? *ubM : *(ubM + groupIdx); // 2: split K
         uint32_t k = *ubK < 0 && gmmBaseParams.groupType == 2 ? splitValue : *(ubK + groupIdx);
         uint32_t n = isAllSingleTensor ? *ubN : *(ubN + groupIdx);
 
@@ -135,13 +136,13 @@ __aicore__ inline void EmptyTensor(GM_ADDR groupListPtr, GM_ADDR y, GM_ADDR tili
             uint32_t singleM = Ceil(m, gmmBaseParams.coreNum);
             singleM = AlignUp<HALF_UB_BLOCK_UNIT_SIZE>(singleM);
             uint32_t cursingleM = singleM;
-            if (singleM * coreIdx >= m) {
+            if (coreIdx * singleM >= m) {
                 yBaseOffset += static_cast<uint64_t>(m) * n;
                 continue;
             } else if (m - singleM * coreIdx < singleM) {
                 cursingleM = m - singleM * coreIdx;
             }
-            InitOutput<T>(yGm[yBaseOffset + coreIdx * singleM * n], cursingleM * n, 0);
+            InitOutput<T>(yGm[yBaseOffset + coreIdx * singleM * n], static_cast<uint64_t>(cursingleM) * n, 0);
         }
         yBaseOffset += static_cast<uint64_t>(m) * n;
     }
