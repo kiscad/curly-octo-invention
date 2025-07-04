@@ -2864,6 +2864,7 @@ IncreFlashAttentionAttenPreloadMla<IFAT>::DealQuantBmm2ResBaseBlock(const ExtraI
         pipe_barrier(PIPE_V);
         Cast(bmm2ResUb1, bmm2ResUb, RoundMode::CAST_NONE, vec2ComputeSize);
 #ifdef QUANT_MM2_FP16
+        pipe_barrier(PIPE_V);
         Muls(bmm2ResUb1, bmm2ResUb1, (T)(1024.0), dealRowCount * columnCount);
 #endif
 

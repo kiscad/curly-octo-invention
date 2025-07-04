@@ -154,7 +154,7 @@ bool IFATiling::IsBalanceSplitCore() {
         return true;
     }
 
-    if (antiQuantFlag_ || quantFlag_) {
+    if (antiQuantFlag_) {
         return false;
     }
 
@@ -859,18 +859,45 @@ ge::graphStatus IFATiling::ProcessQuant1()
 ge::graphStatus IFATiling::CheckQueryQuantParam4FullQuant(const gert::Shape dequantScaleQueryShape) const
 {
     auto queryShape = context_->query.shape->GetStorageShape();
-    OPS_ERR_IF(queryShape.GetDimNum() != (dequantScaleQueryShape.GetDimNum() + 1),
-        OPS_LOG_E(context_->opName,
-            "when the dtype of query is int8, the dim of dequantScaleQuery should be %d, but it is %d",
-            (int32_t)(queryShape.GetDimNum() - 1), (int32_t)dequantScaleQueryShape.GetDimNum()),
-        return ge::GRAPH_FAILED);
-    for (uint32_t i = 0; i < dequantScaleQueryShape.GetDimNum(); i++) {
-        OPS_ERR_IF(queryShape.GetDim(i) != dequantScaleQueryShape.GetDim(i),
+    std::string layout(context_->layOut);
+    if (layout == "BSH") {
+        OPS_ERR_IF(queryShape.GetDimNum() != (dequantScaleQueryShape.GetDimNum()),
             OPS_LOG_E(context_->opName,
-                "the %urd dim of dequantScaleQuery is %d, the %urd dim of query is %d, "
-                "they should be same when the dtype of query is int8.",
-                i, (int32_t)dequantScaleQueryShape.GetDim(i), i, (int32_t)queryShape.GetDim(i)),
+                "when the dtype of query is int8, the dim of dequantScaleQuery should be %d, but it is %d",
+                (int32_t)(queryShape.GetDimNum()), (int32_t)dequantScaleQueryShape.GetDimNum()),
             return ge::GRAPH_FAILED);
+        OPS_ERR_IF(queryShape.GetDim(0) != dequantScaleQueryShape.GetDim(0),
+                OPS_LOG_E(context_->opName,
+                    "the %urd dim of dequantScaleQuery is %d, the %urd dim of query is %d, "
+                    "they should be same when the dtype of query is int8.",
+                    0, (int32_t)dequantScaleQueryShape.GetDim(0), 0, (int32_t)queryShape.GetDim(0)),
+                return ge::GRAPH_FAILED);
+        OPS_ERR_IF(queryShape.GetDim(1) != dequantScaleQueryShape.GetDim(1),
+                OPS_LOG_E(context_->opName,
+                    "the %urd dim of dequantScaleQuery is %d, the %urd dim of query is %d, "
+                    "they should be same when the dtype of query is int8.",
+                    1, (int32_t)dequantScaleQueryShape.GetDim(1), 1, (int32_t)queryShape.GetDim(1)),
+                return ge::GRAPH_FAILED);
+        OPS_ERR_IF(numHeads_ != dequantScaleQueryShape.GetDim(2), // 2: dim index
+                OPS_LOG_E(context_->opName,
+                    "the %urd dim of dequantScaleQuery is %d, the numHeads of query is %d, "
+                    "they should be same when the dtype of query is int8.",
+                    2, (int32_t)dequantScaleQueryShape.GetDim(2), (int32_t)numHeads_), // 2: dim index
+                return ge::GRAPH_FAILED);
+    } else {
+        OPS_ERR_IF(queryShape.GetDimNum() != (dequantScaleQueryShape.GetDimNum() + 1),
+            OPS_LOG_E(context_->opName,
+                "when the dtype of query is int8, the dim of dequantScaleQuery should be %d, but it is %d",
+                (int32_t)(queryShape.GetDimNum() - 1), (int32_t)dequantScaleQueryShape.GetDimNum()),
+            return ge::GRAPH_FAILED);
+        for (uint32_t i = 0; i < dequantScaleQueryShape.GetDimNum(); i++) {
+            OPS_ERR_IF(queryShape.GetDim(i) != dequantScaleQueryShape.GetDim(i),
+                OPS_LOG_E(context_->opName,
+                    "the %urd dim of dequantScaleQuery is %d, the %urd dim of query is %d, "
+                    "they should be same when the dtype of query is int8.",
+                    i, (int32_t)dequantScaleQueryShape.GetDim(i), i, (int32_t)queryShape.GetDim(i)),
+                return ge::GRAPH_FAILED);
+        }
     }
 
     return ge::GRAPH_SUCCESS;
@@ -1616,6 +1643,7 @@ ge::graphStatus IFATiling::SplitBalanced() {
     } else {
         for (int b = 0; b < static_cast<int>(bSize); b++) {
             actual_seq_q[b] = qSeqSize_; // 需要检查
+            maxActualseqkv = std::max(maxActualseqkv, actual_seq_kv[b]);
         }
     }
 
