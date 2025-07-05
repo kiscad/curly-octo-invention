@@ -47,18 +47,6 @@ template <typename T> inline T Align(T num, T rnd)
     return (((rnd) == 0) ? 0 : (((num) + (rnd)-1) / (rnd) * (rnd)));
 }
 
-static int64_t GetShapeSize(const gert::Shape &shape) {
-    size_t dimNum { shape.GetDimNum() };
-    if (dimNum == 0U) {
-        return 0;
-    }
-    int64_t shapeSize { 1 };
-    for (size_t i = 0; i < shape.GetDimNum(); i++) {
-        shapeSize *= shape.GetDim(i);
-    }
-    return shapeSize;
-}
-
 ge::graphStatus MlaPrologTiling::GetNpuInfo()
 {
     OPS_ERR_IF(context_->platformInfo == nullptr,
@@ -157,6 +145,9 @@ ge::graphStatus MlaPrologTiling::FillMatmul1Tiling()
 // mm2.baseK = 256
 ge::graphStatus MlaPrologTiling::FillMatmul2Tiling()
 {
+    if (emptyTensorMode_ == EMPTY_TENSOR_MODE::EMPTY_CACHE) {
+        return ge::GRAPH_SUCCESS;
+    }
     uint32_t M = stepBatchSize_;
     if (aicNum_ >= 9) {
         uint32_t baseN = 64U;
@@ -1107,42 +1098,17 @@ ge::graphStatus MlaPrologTiling::CheckDimNum() const
     return ge::GRAPH_SUCCESS;
 }
 
-static ge::graphStatus OpsErrIfEmpty(const char *opName, const gert::Shape &shape, const std::string &&inputName) {
-    OPS_ERR_IF(GetShapeSize(shape) == 0,
-        OPS_LOG_E(opName, "%s is an empty tensor, please check your inputs!", inputName.c_str()),
-        return ge::GRAPH_FAILED);
-    return ge::GRAPH_SUCCESS;
-}
-
-ge::graphStatus MlaPrologTiling::PreventEmptyTensor() const {
-    using StatusFunction = std::function<ge::graphStatus()>;
-
-    std::vector<StatusFunction> PreventEmptyFuncs {
-        std::bind(&OpsErrIfEmpty, context_->opName, context_->tokenX.shape->GetStorageShape(), "tokenX"),
-        std::bind(&OpsErrIfEmpty, context_->opName, context_->weightDq.shape->GetStorageShape(), "weightDq"),
-        std::bind(&OpsErrIfEmpty, context_->opName, context_->weightUqQr.shape->GetStorageShape(), "weightUqQr"),
-        std::bind(&OpsErrIfEmpty, context_->opName, context_->weightUk.shape->GetStorageShape(), "weightUk"),
-        std::bind(&OpsErrIfEmpty, context_->opName, context_->weightDkvKr.shape->GetStorageShape(), "weightDkvKr"),
-        std::bind(&OpsErrIfEmpty, context_->opName, context_->rmsnormGammaCq.shape->GetStorageShape(), "rmsnormGammaCq"),
-        std::bind(&OpsErrIfEmpty, context_->opName, context_->rmsnormGammaCkv.shape->GetStorageShape(), "rmsnormGammaCkv"),
-        std::bind(&OpsErrIfEmpty, context_->opName, context_->ropeSin.shape->GetStorageShape(), "ropeSin"),
-        std::bind(&OpsErrIfEmpty, context_->opName, context_->ropeCos.shape->GetStorageShape(), "ropeCos"),
-        std::bind(&OpsErrIfEmpty, context_->opName, context_->cacheIndex.shape->GetStorageShape(), "cacheIndex"),
-        std::bind(&OpsErrIfEmpty, context_->opName, context_->kvCache.shape->GetStorageShape(), "kvCache"),
-        std::bind(&OpsErrIfEmpty, context_->opName, context_->krCache.shape->GetStorageShape(), "krCache")
-    };
-
-    for (const auto &func : PreventEmptyFuncs) {
-        if (func() != ge::GRAPH_SUCCESS) {
-            return ge::GRAPH_FAILED;
-        }
-    }
-
-    return ge::GRAPH_SUCCESS;
-}
-
 ge::graphStatus MlaPrologTiling::CheckShape()
 {
+    std::vector<std::pair<std::string, std::uint32_t>> nonEmptyDims {
+        {"N", numHeadSize_}, {"He", headSizeX_}, {"Hcq", headSizeCq_}, {"Hckv", headSizeCkv_}, {"D", dimHeadSizeQc_}
+    };
+    for (std::size_t i = 0; i < nonEmptyDims.size(); i++) {
+        OPS_ERR_IF((nonEmptyDims[i].second == 0),
+            OPS_LOG_E(context_->opName, "Dimension %s should not be 0.", nonEmptyDims[i].first.c_str()),
+            return ge::GRAPH_FAILED);
+    }
+
     auto tokenXDim0 = context_->tokenX.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_0);
     auto tokenXDim1 = context_->tokenX.shape->GetStorageShape().GetDim(MLA_PROLOG_DIM_INDEX_1);
     if (batchSeqFusedFlag_) {   // TND
@@ -1573,9 +1539,6 @@ ge::graphStatus MlaPrologTiling::ProcessBaseInputs()
     headSizeQr_ = dimHeadRope_ * numHeadSize_;
 
     // cacheIndex : [B, S] -> [batchSize_, seq1Size_]
-    OPS_ERR_IF((headSizeCq_ == 0) || (headSizeCkv_ == 0), 
-        OPS_LOG_E(context_->opName, "headSizeCq(%u) and headSizeCq(%u) should not be 0", headSizeCq_, headSizeCkv_),
-        return ge::GRAPH_FAILED);
     reciprocalCq_ = 1.0f / (headSizeCq_);
     epsilonCq_ = *context_->rmsNormEspilonCq;
     reciprocalCkv_ = 1.0f / (headSizeCkv_);
@@ -1618,6 +1581,18 @@ ge::graphStatus MlaPrologTiling::ProcessBaseInputs()
     } else if (context_->weightUqQr.desc->GetDataType() == ge::DT_INT8 && numHeadSize_ >= 8U) {
         // N大于等于8时通过切N处理mm3，mm4之后的操作例如Rope，DynamicQuant等经测试会有性能收益
         enableDequantOpt_ = true;
+    }
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus MlaPrologTiling::SetEmptyTensorMode()
+{
+    if ((batchSeqFusedFlag_ && tokenSize_ == 0U) || (!batchSeqFusedFlag_ && (batchSize_ == 0U || seq1Size_ == 0U))) {
+        emptyTensorMode_ = EMPTY_TENSOR_MODE::EMPTY_QUERY;
+    } else if ((cacheMode_ == CACHE_MODE_BNSD && seq2Size_ == 0U) || (cacheMode_ != CACHE_MODE_BNSD && blockNum_ == 0U)) {
+        emptyTensorMode_ = EMPTY_TENSOR_MODE::EMPTY_CACHE;
+    } else {
+        emptyTensorMode_ = EMPTY_TENSOR_MODE::NON_EMPTY;
     }
     return ge::GRAPH_SUCCESS;
 }
@@ -1789,10 +1764,16 @@ ge::graphStatus MlaPrologTiling::GenTilingKey() const
             return ge::GRAPH_FAILED;
     }
 
-    context_->tilingKey = MLA_PROLOG_TILINGKEY_BASE_OFFSET + quantType * MLA_PROLOG_QUANT_TYPE_OFFSET + 
-                          typeValue * MLA_PROLOG_TYPE_OFFSET + cacheModeValue +
-                          static_cast<uint64_t>(enableDequantOpt_) * MLA_PROLOG_ENABLE_DEQUANT_OPT_OFFSET +
-                          static_cast<uint64_t>(enableGroupComputeOpt_) * MLA_PROLOG_ENABLE_GROUP_COMPUTE_OPT_OFFSET;
+    if (emptyTensorMode_ == EMPTY_TENSOR_MODE::EMPTY_QUERY) {
+        context_->tilingKey = MLA_PROLOG_TILINGKEY_BASE_OFFSET + static_cast<uint64_t>(emptyTensorMode_) *
+                                                                     MLA_PROLOG_EMPTY_TENSOR_MODE_OFFSET;
+    } else {
+        context_->tilingKey = MLA_PROLOG_TILINGKEY_BASE_OFFSET + quantType * MLA_PROLOG_QUANT_TYPE_OFFSET + 
+                            typeValue * MLA_PROLOG_TYPE_OFFSET + cacheModeValue +
+                            static_cast<uint64_t>(enableDequantOpt_) * MLA_PROLOG_ENABLE_DEQUANT_OPT_OFFSET +
+                            static_cast<uint64_t>(enableGroupComputeOpt_) * MLA_PROLOG_ENABLE_GROUP_COMPUTE_OPT_OFFSET +
+                            static_cast<uint64_t>(emptyTensorMode_) * MLA_PROLOG_EMPTY_TENSOR_MODE_OFFSET;
+    }
     OPS_LOG_D(context_->opName, "MlaProlog tilingKey:%lu", context_->tilingKey);
 
     return ge::GRAPH_SUCCESS;
@@ -1810,7 +1791,7 @@ ge::graphStatus MlaPrologTiling::RunBigKernelTiling(MlaPrologContext &context, M
 
     using StatusFunction = std::function<ge::graphStatus()>;
 
-    std::vector<StatusFunction> tilingFuncs {
+    std::vector<StatusFunction> requiredTilingFuncs {
         std::bind(&MlaPrologTiling::GetNpuInfo, this),
         std::bind(&MlaPrologTiling::SetScenarioFlag, this),
         std::bind(&MlaPrologTiling::CheckRequiresParams, this),
@@ -1819,9 +1800,29 @@ ge::graphStatus MlaPrologTiling::RunBigKernelTiling(MlaPrologContext &context, M
         std::bind(&MlaPrologTiling::CheckDataType, this),
         std::bind(&MlaPrologTiling::CheckFormat, this),
         std::bind(&MlaPrologTiling::CheckDimNum, this),
-        std::bind(&MlaPrologTiling::PreventEmptyTensor, this),
         std::bind(&MlaPrologTiling::ProcessBaseInputs, this),
         std::bind(&MlaPrologTiling::CheckShape, this),
+        std::bind(&MlaPrologTiling::SetEmptyTensorMode, this)
+    };
+
+    for (const auto &func: requiredTilingFuncs) {
+        if (func() != ge::GRAPH_SUCCESS) {
+            return ge::GRAPH_FAILED;
+        }
+    }
+
+    if (emptyTensorMode_ == EMPTY_TENSOR_MODE::EMPTY_QUERY) {
+        context_->blockDim = 1U;
+        FillTiling();
+        GenTilingKey();
+        if (context_->workSpaces) {
+            context_->workSpaces[0] = libapiSize_;
+        }
+        OPS_LOG_D(context_->opName, "MlaProlog tilingKey: %lu.", context_->tilingKey);
+        return ge::GRAPH_SUCCESS;
+    }
+
+    std::vector<StatusFunction> optionalTilingFuncs {
         std::bind(&MlaPrologTiling::FillMatmul1Tiling, this),
         std::bind(&MlaPrologTiling::FillMatmul2Tiling, this),
         std::bind(&MlaPrologTiling::FillMatmul3Tiling, this),
@@ -1832,7 +1833,7 @@ ge::graphStatus MlaPrologTiling::RunBigKernelTiling(MlaPrologContext &context, M
         std::bind(&MlaPrologTiling::GenTilingKey, this)
     };
 
-    for (const auto& func: tilingFuncs) {
+    for (const auto &func : optionalTilingFuncs) {
         if (func() != ge::GRAPH_SUCCESS) {
             return ge::GRAPH_FAILED;
         }

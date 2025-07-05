@@ -1271,6 +1271,78 @@ const auto Tc_MlaPrologV2_Case = ::testing::Values(
                    {Tensor("query", {48, 16, 64, 512}, "1", ge::DataType::DT_BF16, ge::FORMAT_ND, Tensor::TensorType::REQUIRED_OUTPUT)},                                             /* queryOut */
                    {},                                             /* queryRopeOut */
                    {})                                             /* dequantScaleQNopeOut */
+           ),
+    // B == 0
+    MlaPrologV2Case("MlaPrologV2_Tc_00035", true,                    /* CaseName, Enable */
+           "",                                                     /* DebugInfo */
+           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                  ExpectInfo(true,                                 /* ExpectSuccess */
+                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           MlaPrologV2Param(0, 2, 7168, 1536, 512, 32, 128, 64,             /* B, S, He, Hcq, Hckv, N, D, Dr */
+                   1024, 1, 128, 0,                                   /* Skv, Nkv, BlockSize, BlockNum */
+                   CacheModeType::PA_BSND,                         /* CacheModeType */
+                   0.00001f, 0.00001f,                             /* rmsnormEpsilonCq, rmsnormEpsilonCkv */
+                   {},                                             /* tokenX */
+                   {},                                             /* weightDq */
+                   {},                                             /* weightUqQr */
+                   {},                                             /* weightUk */
+                   {},                                             /* weightDkvKr */
+                   {},                                             /* rmsnormGammaCq */
+                   {},                                             /* rmsnormGammaCkv */
+                   {},                                             /* ropeSin */
+                   {},                                             /* ropeCos */
+                   {},                                             /* cacheIndex */
+                   {},                                             /* kvCache */
+                   {},                                             /* krCache */
+                   {},                                             /* dequantScaleX */
+                   {},                                             /* dequantScaleWDq */
+                   {},                                             /* dequantScaleWUqQr */
+                   {},                                             /* dequantScaleWDkvKr */
+                   {Tensor("quantScaleCkv", {1, 512}, "1", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT)}, /* quantScaleCkv */
+                   {},                                             /* quantScaleCkr */
+                   {},                                             /* smoothScalesCq */
+                   {},                                             /* kvCacheOut */
+                   {},                                             /* krCacheOut */
+                   {},                                             /* queryOut */
+                   {},                                             /* queryRopeOut */
+                   {})                                             /* dequantScaleQNopeOut */
+           ),
+    // S2 == 0
+    MlaPrologV2Case("MlaPrologV2_Tc_00036", true,                    /* CaseName, Enable */
+           "",                                                     /* DebugInfo */
+           OpInfo(ControlInfo(true, false),                        /* RunTiling, RunKernel */
+                  ExpectInfo(true,                                 /* ExpectSuccess */
+                             ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                             ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+           MlaPrologV2Param(16, 2, 7168, 1536, 512, 32, 128, 64,             /* B, S, He, Hcq, Hckv, N, D, Dr */
+                   0, 1, 128, 16,                                   /* Skv, Nkv, BlockSize, BlockNum */
+                   CacheModeType::PA_BSND,                         /* CacheModeType */
+                   0.00001f, 0.00001f,                             /* rmsnormEpsilonCq, rmsnormEpsilonCkv */
+                   {},                                             /* tokenX */
+                   {},                                             /* weightDq */
+                   {},                                             /* weightUqQr */
+                   {},                                             /* weightUk */
+                   {},                                             /* weightDkvKr */
+                   {},                                             /* rmsnormGammaCq */
+                   {},                                             /* rmsnormGammaCkv */
+                   {},                                             /* ropeSin */
+                   {},                                             /* ropeCos */
+                   {},                                             /* cacheIndex */
+                   {},                                             /* kvCache */
+                   {},                                             /* krCache */
+                   {},                                             /* dequantScaleX */
+                   {},                                             /* dequantScaleWDq */
+                   {},                                             /* dequantScaleWUqQr */
+                   {},                                             /* dequantScaleWDkvKr */
+                   {Tensor("quantScaleCkv", {1, 512}, "1", ge::DataType::DT_FLOAT, ge::FORMAT_ND, Tensor::TensorType::OPTIONAL_INPUT)}, /* quantScaleCkv */
+                   {},                                             /* quantScaleCkr */
+                   {},                                             /* smoothScalesCq */
+                   {},                                             /* kvCacheOut */
+                   {},                                             /* krCacheOut */
+                   {},                                             /* queryOut */
+                   {},                                             /* queryRopeOut */
+                   {})                                             /* dequantScaleQNopeOut */
            )
 );
 INSTANTIATE_TEST_SUITE_P(MlaPrologV2, Ts_MlaPrologV2_Ascend910B2_tc, Tc_MlaPrologV2_Case);

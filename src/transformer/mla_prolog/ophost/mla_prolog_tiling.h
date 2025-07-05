@@ -151,6 +151,12 @@ enum CACHE_MODE {
     CACHE_MODE_PA_NZ = 2,
 };
 
+enum class EMPTY_TENSOR_MODE:std::uint8_t {
+    NON_EMPTY = 0,
+    EMPTY_CACHE = 1,
+    EMPTY_QUERY = 2
+};
+
 constexpr uint32_t BLOCK_SIZE = 32;
 constexpr uint32_t NUM_BYTES_BF16 = 2;
 constexpr uint32_t NUM_BYTES_INT8 = 1;
@@ -161,6 +167,7 @@ constexpr uint64_t MLA_PROLOG_TYPE_OFFSET = uint64_t(10UL);
 constexpr uint64_t MLA_PROLOG_QUANT_TYPE_OFFSET = uint64_t(100UL);
 constexpr uint64_t MLA_PROLOG_ENABLE_DEQUANT_OPT_OFFSET = uint64_t(1000UL);
 constexpr uint64_t MLA_PROLOG_ENABLE_GROUP_COMPUTE_OPT_OFFSET = uint64_t(10000UL);
+constexpr uint64_t MLA_PROLOG_EMPTY_TENSOR_MODE_OFFSET = uint64_t(100000UL);
 
 struct MlaPrologContext {
     const char *opName;
@@ -222,9 +229,9 @@ private:
     ge::graphStatus CheckDataType();
     ge::graphStatus CheckFormat() const;
     ge::graphStatus CheckDimNum() const;
-    ge::graphStatus PreventEmptyTensor() const;
     ge::graphStatus CheckShape();
     ge::graphStatus ProcessBaseInputs();
+    ge::graphStatus SetEmptyTensorMode();
     ge::graphStatus FillTiling();
     ge::graphStatus FillMatmul1Tiling();
     ge::graphStatus FillMatmul2Tiling();
@@ -271,6 +278,7 @@ private:
     float reciprocalCkv_ = 0.00001f;
     float epsilonCkv_ = 1.0;
     CACHE_MODE cacheMode_ = CACHE_MODE_BNSD;
+    EMPTY_TENSOR_MODE emptyTensorMode_ = EMPTY_TENSOR_MODE::NON_EMPTY;
 
     ge::DataType mmDateType_ = ge::DT_BF16;
     uint32_t weightDqAxisSize_ = 0;

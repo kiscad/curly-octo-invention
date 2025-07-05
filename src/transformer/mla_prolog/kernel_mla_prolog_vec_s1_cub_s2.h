@@ -925,6 +925,9 @@ __aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::MatmulCq(int64_t tokenXOffset
 template<typename MLAPT>
 __aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::MatmulCkvKr(int64_t tokenXOffset, int64_t weightDkvKrOffset,
                                                                int64_t ckvKrResOffset) {
+    if constexpr (MLAPT::emptyMode == EMPTY_TENSOR_MODE::EMPTY_CACHE) {
+        return;
+    }
     if (blockIdx_ >= baseParams_->mm2BlockNum) {
         return;
     }
@@ -1200,6 +1203,9 @@ __aicore__ inline void MlaPrologVecS1CubS2<MLAPT>::RmsNormRopeScatterCkvKr(int64
     if constexpr (MLAPT::enableDequantOpt) {
         GatherSinCos<ropeSinCosType, ropeComputType>(ropeCosGm_, ropeSinGm_, tokenIndex, curVecToken,
                     shareTmpUb, vectorRow_, baseParams_->dimHeadRope, cosLocalCkvKr, sinLocalCkvKr);
+    }
+    if constexpr (MLAPT::emptyMode == EMPTY_TENSOR_MODE::EMPTY_CACHE) {
+        return;
     }
 
     for (int64_t curVecTokenIdx = 0; curVecTokenIdx < curVecToken; curVecTokenIdx++) {

@@ -52,6 +52,7 @@ extern "C" __global__ __aicore__ void mla_prolog(__gm__ uint8_t *tokenX, __gm__ 
     // 十位代表场景    0-FP16(预留)     1-BF16      2-量化场景
     // 百位代表量化场景     0-MMQcQr量化    1-MMQcQr量化+KVcache量化
     // 万位代表量化的算力分组场景 0 关闭  1 开启
+    // 十万位代表空tensor场景 NON_EMPTY 无空tensor EMPTY_CACHE kv_cache, kr_cache为空 EMPTY_QUERY query为空, cache不更新
     // MlaProlog<inputType1, inputType2, input3Type3, CACHE_MODE>
     // inputType1: token_x weight_dq weight_dkv_kr
     // inputType2: weight_uq_qr
@@ -60,86 +61,149 @@ extern "C" __global__ __aicore__ void mla_prolog(__gm__ uint8_t *tokenX, __gm__ 
     if (TILING_KEY_IS(10000000000000010)) {
         // input BF16, cache_mode BNSD
         INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, bfloat16_t, bfloat16_t,
-                                         CACHE_MODE::CACHE_MODE_BNSD, false, false);
+                                         CACHE_MODE::CACHE_MODE_BNSD, false, false, EMPTY_TENSOR_MODE::NON_EMPTY);
     } else if (TILING_KEY_IS(10000000000000011)) {
         // input BF16, cache_mode PA_BSND
         INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, bfloat16_t, bfloat16_t,
-                                         CACHE_MODE::CACHE_MODE_PA_BSND, false, false);
+                                         CACHE_MODE::CACHE_MODE_PA_BSND, false, false, EMPTY_TENSOR_MODE::NON_EMPTY);
     } else if (TILING_KEY_IS(10000000000000012)) {
         // input BF16, cache_mode PA_NZ
         INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, bfloat16_t, bfloat16_t,
-                                         CACHE_MODE::CACHE_MODE_PA_NZ, false, false);
+                                         CACHE_MODE::CACHE_MODE_PA_NZ, false, false, EMPTY_TENSOR_MODE::NON_EMPTY);
     } else if (TILING_KEY_IS(10000000000000020)) {
         // quant scenario MMQcQr量化, cache_mode BNSD
         INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, bfloat16_t,
-                                         CACHE_MODE::CACHE_MODE_BNSD, false, false);
+                                         CACHE_MODE::CACHE_MODE_BNSD, false, false, EMPTY_TENSOR_MODE::NON_EMPTY);
     } else if (TILING_KEY_IS(10000000000000021)) {
         // quant scenario MMQcQr量化, cache_mode PA_BSND
         INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, bfloat16_t,
-                                         CACHE_MODE::CACHE_MODE_PA_BSND, false, false);
+                                         CACHE_MODE::CACHE_MODE_PA_BSND, false, false, EMPTY_TENSOR_MODE::NON_EMPTY);
     } else if (TILING_KEY_IS(10000000000000022)) {
         // quant scenario MMQcQr量化, cache_mode PA_NZ
         INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, bfloat16_t,
-                                         CACHE_MODE::CACHE_MODE_PA_NZ, false, false);
+                                         CACHE_MODE::CACHE_MODE_PA_NZ, false, false, EMPTY_TENSOR_MODE::NON_EMPTY);
     } else if (TILING_KEY_IS(10000000000000120)) {
         // quant scenario MMQcQr量化+KVcache量化, cache_mode BNSD
         INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, int8_t,
-                                         CACHE_MODE::CACHE_MODE_BNSD, false, false);
+                                         CACHE_MODE::CACHE_MODE_BNSD, false, false, EMPTY_TENSOR_MODE::NON_EMPTY);
     } else if (TILING_KEY_IS(10000000000000121)) {
         // quant scenario MMQcQr量化+KVcache量化, cache_mode PA_BSND
         INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, int8_t,
-                                         CACHE_MODE::CACHE_MODE_PA_BSND, false, false);
+                                         CACHE_MODE::CACHE_MODE_PA_BSND, false, false, EMPTY_TENSOR_MODE::NON_EMPTY);
     } else if (TILING_KEY_IS(10000000000000122)) {
         // quant scenario MMQcQr量化+KVcache量化, cache_mode PA_NZ
         INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, int8_t,
-                                         CACHE_MODE::CACHE_MODE_PA_NZ, false, false);
+                                         CACHE_MODE::CACHE_MODE_PA_NZ, false, false, EMPTY_TENSOR_MODE::NON_EMPTY);
     } else if (TILING_KEY_IS(10000000000010020)) {
         // quant scenario MMQcQr量化, cache_mode BNSD, enable group_compute_opt
         INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, bfloat16_t, 
-                                         CACHE_MODE::CACHE_MODE_BNSD, false, true);
+                                         CACHE_MODE::CACHE_MODE_BNSD, false, true, EMPTY_TENSOR_MODE::NON_EMPTY);
     } else if (TILING_KEY_IS(10000000000010021)) {
         // quant scenario MMQcQr量化, cache_mode PA_BSND, enable group_compute_opt
         INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, bfloat16_t, 
-                                         CACHE_MODE::CACHE_MODE_PA_BSND, false, true);
+                                         CACHE_MODE::CACHE_MODE_PA_BSND, false, true, EMPTY_TENSOR_MODE::NON_EMPTY);
     } else if (TILING_KEY_IS(10000000000010022)) {
         // quant scenario MMQcQr量化, cache_mode PA_NZ, enable group_compute_opt
         INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, bfloat16_t, 
-                                         CACHE_MODE::CACHE_MODE_PA_NZ, false, true);
+                                         CACHE_MODE::CACHE_MODE_PA_NZ, false, true, EMPTY_TENSOR_MODE::NON_EMPTY);
     } else if (TILING_KEY_IS(10000000000010120)) {
         // quant scenario MMQcQr量化+KVcache量化, cache_mode BNSD, enable group_compute_opt
         INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, int8_t, 
-                                         CACHE_MODE::CACHE_MODE_BNSD, false, true);
+                                         CACHE_MODE::CACHE_MODE_BNSD, false, true, EMPTY_TENSOR_MODE::NON_EMPTY);
     } else if (TILING_KEY_IS(10000000000010121)) {
         // quant scenario MMQcQr量化+KVcache量化, cache_mode PA_BSND, enable group_compute_opt
         INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, int8_t, 
-                                         CACHE_MODE::CACHE_MODE_PA_BSND, false, true);
+                                         CACHE_MODE::CACHE_MODE_PA_BSND, false, true, EMPTY_TENSOR_MODE::NON_EMPTY);
     } else if (TILING_KEY_IS(10000000000010122)) {
         // quant scenario MMQcQr量化+KVcache量化, cache_mode PA_NZ, enable group_compute_opt
         INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, int8_t, 
-                                         CACHE_MODE::CACHE_MODE_PA_NZ, false, true);
+                                         CACHE_MODE::CACHE_MODE_PA_NZ, false, true, EMPTY_TENSOR_MODE::NON_EMPTY);
     } else if (TILING_KEY_IS(10000000000001020)) {
         // quant scenario MMQcQr量化, cache_mode BNSD, enable dequant opt
         INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, bfloat16_t, 
-                                         CACHE_MODE::CACHE_MODE_BNSD, true, false);
+                                         CACHE_MODE::CACHE_MODE_BNSD, true, false, EMPTY_TENSOR_MODE::NON_EMPTY);
     } else if (TILING_KEY_IS(10000000000001021)) {
         // quant scenario MMQcQr量化, cache_mode PA_BSND, enable dequant opt
         INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, bfloat16_t, 
-                                         CACHE_MODE::CACHE_MODE_PA_BSND, true, false);
+                                         CACHE_MODE::CACHE_MODE_PA_BSND, true, false, EMPTY_TENSOR_MODE::NON_EMPTY);
     } else if (TILING_KEY_IS(10000000000001022)) {
         // quant scenario MMQcQr量化, cache_mode PA_NZ, enable dequant opt
         INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, bfloat16_t, 
-                                         CACHE_MODE::CACHE_MODE_PA_NZ, true, false);
+                                         CACHE_MODE::CACHE_MODE_PA_NZ, true, false, EMPTY_TENSOR_MODE::NON_EMPTY);
     } else if (TILING_KEY_IS(10000000000001120)) {
         // quant scenario MMQcQr量化+KVcache量化, cache_mode BNSD, enable dequant opt
         INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, int8_t, 
-                                         CACHE_MODE::CACHE_MODE_BNSD, true, false);
+                                         CACHE_MODE::CACHE_MODE_BNSD, true, false, EMPTY_TENSOR_MODE::NON_EMPTY);
     } else if (TILING_KEY_IS(10000000000001121)) {
         // quant scenario MMQcQr量化+KVcache量化, cache_mode PA_BSND, enable dequant opt
         INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, int8_t, 
-                                         CACHE_MODE::CACHE_MODE_PA_BSND, true, false);
+                                         CACHE_MODE::CACHE_MODE_PA_BSND, true, false, EMPTY_TENSOR_MODE::NON_EMPTY);
     } else if (TILING_KEY_IS(10000000000001122)) {
         // quant scenario MMQcQr量化+KVcache量化, cache_mode PA_NZ, enable dequant opt
         INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, int8_t, 
-                                         CACHE_MODE::CACHE_MODE_PA_NZ, true, false);
+                                         CACHE_MODE::CACHE_MODE_PA_NZ, true, false, EMPTY_TENSOR_MODE::NON_EMPTY);
+    } else if (TILING_KEY_IS(10000000000100010)) {
+        // input BF16, cache_mode BNSD, empty cache
+        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, bfloat16_t, bfloat16_t,
+                                         CACHE_MODE::CACHE_MODE_BNSD, false, false, EMPTY_TENSOR_MODE::EMPTY_CACHE);
+    } else if (TILING_KEY_IS(10000000000100011)) {
+        // input BF16, cache_mode PA_BSND, empty cache
+        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, bfloat16_t, bfloat16_t,
+                                         CACHE_MODE::CACHE_MODE_PA_BSND, false, false, EMPTY_TENSOR_MODE::EMPTY_CACHE);
+    } else if (TILING_KEY_IS(10000000000100012)) {
+        // input BF16, cache_mode PA_NZ, empty cache
+        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, bfloat16_t, bfloat16_t,
+                                         CACHE_MODE::CACHE_MODE_PA_NZ, false, false, EMPTY_TENSOR_MODE::EMPTY_CACHE);
+    } else if (TILING_KEY_IS(10000000000100020)) {
+        // quant scenario MMQcQr量化, cache_mode BNSD, empty cache
+        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, bfloat16_t,
+                                         CACHE_MODE::CACHE_MODE_BNSD, false, false, EMPTY_TENSOR_MODE::EMPTY_CACHE);
+    } else if (TILING_KEY_IS(10000000000100021)) {
+        // quant scenario MMQcQr量化, cache_mode PA_BSND, empty cache
+        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, bfloat16_t,
+                                         CACHE_MODE::CACHE_MODE_PA_BSND, false, false, EMPTY_TENSOR_MODE::EMPTY_CACHE);
+    } else if (TILING_KEY_IS(10000000000100022)) {
+        // quant scenario MMQcQr量化, cache_mode PA_NZ, empty cache
+        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, bfloat16_t,
+                                         CACHE_MODE::CACHE_MODE_PA_NZ, false, false, EMPTY_TENSOR_MODE::EMPTY_CACHE);
+    } else if (TILING_KEY_IS(10000000000100120)) {
+        // quant scenario MMQcQr量化+KVcache量化, cache_mode BNSD, empty cache
+        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, int8_t,
+                                         CACHE_MODE::CACHE_MODE_BNSD, false, false, EMPTY_TENSOR_MODE::EMPTY_CACHE);
+    } else if (TILING_KEY_IS(10000000000100121)) {
+        // quant scenario MMQcQr量化+KVcache量化, cache_mode PA_BSND, empty cache
+        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, int8_t,
+                                         CACHE_MODE::CACHE_MODE_PA_BSND, false, false, EMPTY_TENSOR_MODE::EMPTY_CACHE);
+    } else if (TILING_KEY_IS(10000000000100122)) {
+        // quant scenario MMQcQr量化+KVcache量化, cache_mode PA_NZ, empty cache
+        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, int8_t,
+                                         CACHE_MODE::CACHE_MODE_PA_NZ, false, false, EMPTY_TENSOR_MODE::EMPTY_CACHE);
+    } else if (TILING_KEY_IS(10000000000101020)) {
+        // quant scenario MMQcQr量化, cache_mode BNSD, enable dequant opt, empty cache
+        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, bfloat16_t, 
+                                         CACHE_MODE::CACHE_MODE_BNSD, true, false, EMPTY_TENSOR_MODE::EMPTY_CACHE);
+    } else if (TILING_KEY_IS(10000000000101021)) {
+        // quant scenario MMQcQr量化, cache_mode PA_BSND, enable dequant opt, empty cache
+        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, bfloat16_t, 
+                                         CACHE_MODE::CACHE_MODE_PA_BSND, true, false, EMPTY_TENSOR_MODE::EMPTY_CACHE);
+    } else if (TILING_KEY_IS(10000000000101022)) {
+        // quant scenario MMQcQr量化, cache_mode PA_NZ, enable dequant opt, empty cache
+        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, bfloat16_t, 
+                                         CACHE_MODE::CACHE_MODE_PA_NZ, true, false, EMPTY_TENSOR_MODE::EMPTY_CACHE);
+    } else if (TILING_KEY_IS(10000000000101120)) {
+        // quant scenario MMQcQr量化+KVcache量化, cache_mode BNSD, enable dequant opt, empty cache
+        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, int8_t, 
+                                         CACHE_MODE::CACHE_MODE_BNSD, true, false, EMPTY_TENSOR_MODE::EMPTY_CACHE);
+    } else if (TILING_KEY_IS(10000000000101121)) {
+        // quant scenario MMQcQr量化+KVcache量化, cache_mode PA_BSND, enable dequant opt, empty cache
+        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, int8_t, 
+                                         CACHE_MODE::CACHE_MODE_PA_BSND, true, false, EMPTY_TENSOR_MODE::EMPTY_CACHE);
+    } else if (TILING_KEY_IS(10000000000101122)) {
+        // quant scenario MMQcQr量化+KVcache量化, cache_mode PA_NZ, enable dequant opt, empty cache
+        INVOKE_MLA_PROLOG_NO_KFC_OP_IMPL(MlaPrologVecS1CubS2, bfloat16_t, int8_t, int8_t, 
+                                         CACHE_MODE::CACHE_MODE_PA_NZ, true, false, EMPTY_TENSOR_MODE::EMPTY_CACHE);
+    } else if (TILING_KEY_IS(10000000000200000)) {
+        // B/S1/T = 0
+        return;
     }
 }

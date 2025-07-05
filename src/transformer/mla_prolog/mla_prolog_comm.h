@@ -39,6 +39,12 @@ enum CACHE_MODE {
     CACHE_MODE_PA_BS = 3,
 };
 
+enum class EMPTY_TENSOR_MODE:std::uint8_t {
+    NON_EMPTY = 0,
+    EMPTY_CACHE = 1,
+    EMPTY_QUERY = 2
+};
+
 constexpr uint64_t BYTE_BLOCK = 32UL;
 constexpr uint8_t ALIGN_BLOCK_SIZE = 32; // 32B对齐
 constexpr uint32_t BLOCK_CUBE_SIZE = 16; // L1上m轴16对齐
@@ -222,7 +228,8 @@ __aicore__ inline void RowMax(LocalTensor<float> &dstUb, LocalTensor<float> &src
   enableDequantOpt              false               true/false           true/false             true/false           true/false
   enableGroupDequantOpt         false               true/false           true/false               false                false
 */
-template <typename X_T, typename W_T, typename C_T, CACHE_MODE C_M, bool ENABLE_DEQUANT_OPT, bool ENABLE_GROUP_COMPUTE_OPT, typename... Args>
+template <typename X_T, typename W_T, typename C_T, CACHE_MODE C_M, bool ENABLE_DEQUANT_OPT,
+          bool ENABLE_GROUP_COMPUTE_OPT, EMPTY_TENSOR_MODE EMPTY_MODE, typename... Args>
 struct MLAPType {
     using mmInputType = bfloat16_t;           // tokenX的类型与weight的类型一致
     using mmQcQrInputType = bfloat16_t;
@@ -244,10 +251,11 @@ struct MLAPType {
     static constexpr CACHE_MODE cacheMode = C_M;
     static constexpr bool enableDequantOpt = ENABLE_DEQUANT_OPT;
     static constexpr bool enableGroupComputeOpt = ENABLE_GROUP_COMPUTE_OPT;
+    static constexpr EMPTY_TENSOR_MODE emptyMode = EMPTY_MODE;
 };
 
-template <CACHE_MODE C_M, bool ENABLE_DEQUANT_OPT, bool ENABLE_GROUP_COMPUTE_OPT, typename... Args>
-struct MLAPType<bfloat16_t, int8_t, bfloat16_t, C_M, ENABLE_DEQUANT_OPT, ENABLE_GROUP_COMPUTE_OPT, Args...> {
+template <CACHE_MODE C_M, bool ENABLE_DEQUANT_OPT, bool ENABLE_GROUP_COMPUTE_OPT, EMPTY_TENSOR_MODE EMPTY_MODE, typename... Args>
+struct MLAPType<bfloat16_t, int8_t, bfloat16_t, C_M, ENABLE_DEQUANT_OPT, ENABLE_GROUP_COMPUTE_OPT, EMPTY_MODE, Args...> {
     using mmInputType = bfloat16_t;           // tokenX的类型与weight的类型一致
     using mmQcQrInputType = int8_t;
     using mmQnInputType = bfloat16_t;         // matmul计算Qn的输入类型，量化场景与mmInputType不一致
@@ -268,10 +276,11 @@ struct MLAPType<bfloat16_t, int8_t, bfloat16_t, C_M, ENABLE_DEQUANT_OPT, ENABLE_
     static constexpr CACHE_MODE cacheMode = C_M;
     static constexpr bool enableDequantOpt = ENABLE_DEQUANT_OPT;
     static constexpr bool enableGroupComputeOpt = ENABLE_GROUP_COMPUTE_OPT;
+    static constexpr EMPTY_TENSOR_MODE emptyMode = EMPTY_MODE;
 };
 
-template <CACHE_MODE C_M, bool ENABLE_DEQUANT_OPT, bool ENABLE_GROUP_COMPUTE_OPT, typename... Args>
-struct MLAPType<bfloat16_t, int8_t, int8_t, C_M, ENABLE_DEQUANT_OPT, ENABLE_GROUP_COMPUTE_OPT, Args...> {
+template <CACHE_MODE C_M, bool ENABLE_DEQUANT_OPT, bool ENABLE_GROUP_COMPUTE_OPT, EMPTY_TENSOR_MODE EMPTY_MODE, typename... Args>
+struct MLAPType<bfloat16_t, int8_t, int8_t, C_M, ENABLE_DEQUANT_OPT, ENABLE_GROUP_COMPUTE_OPT, EMPTY_MODE, Args...> {
     using mmInputType = bfloat16_t;         // tokenX的类型与weight的类型一致
     using mmQcQrInputType = int8_t;
     using mmQnInputType = bfloat16_t;       // matmul计算Qn的输入类型，量化场景与mmInputType不一致
@@ -292,10 +301,11 @@ struct MLAPType<bfloat16_t, int8_t, int8_t, C_M, ENABLE_DEQUANT_OPT, ENABLE_GROU
     static constexpr CACHE_MODE cacheMode = C_M;
     static constexpr bool enableDequantOpt = ENABLE_DEQUANT_OPT;
     static constexpr bool enableGroupComputeOpt = ENABLE_GROUP_COMPUTE_OPT;
+    static constexpr EMPTY_TENSOR_MODE emptyMode = EMPTY_MODE;
 };
 
-template <CACHE_MODE C_M, bool ENABLE_DEQUANT_OPT, bool ENABLE_GROUP_COMPUTE_OPT, typename... Args>
-struct MLAPType<int8_t, int8_t, bfloat16_t, C_M, ENABLE_DEQUANT_OPT, ENABLE_GROUP_COMPUTE_OPT, Args...> {
+template <CACHE_MODE C_M, bool ENABLE_DEQUANT_OPT, bool ENABLE_GROUP_COMPUTE_OPT, EMPTY_TENSOR_MODE EMPTY_MODE, typename... Args>
+struct MLAPType<int8_t, int8_t, bfloat16_t, C_M, ENABLE_DEQUANT_OPT, ENABLE_GROUP_COMPUTE_OPT, EMPTY_MODE, Args...> {
     using mmInputType = int8_t;               // tokenX的类型与weight的类型一致
     using mmQcQrInputType = int8_t;
     using mmQnInputType = bfloat16_t;         // matmul计算Qn的输入类型，量化场景与mmInputType不一致
@@ -316,10 +326,11 @@ struct MLAPType<int8_t, int8_t, bfloat16_t, C_M, ENABLE_DEQUANT_OPT, ENABLE_GROU
     static constexpr CACHE_MODE cacheMode = C_M;
     static constexpr bool enableDequantOpt = ENABLE_DEQUANT_OPT;
     static constexpr bool enableGroupComputeOpt = ENABLE_GROUP_COMPUTE_OPT;
+    static constexpr EMPTY_TENSOR_MODE emptyMode = EMPTY_MODE;
 };
 
-template <CACHE_MODE C_M, bool ENABLE_DEQUANT_OPT, bool ENABLE_GROUP_COMPUTE_OPT, typename... Args>
-struct MLAPType<int8_t, int8_t, int8_t, C_M, ENABLE_DEQUANT_OPT, ENABLE_GROUP_COMPUTE_OPT, Args...> {
+template <CACHE_MODE C_M, bool ENABLE_DEQUANT_OPT, bool ENABLE_GROUP_COMPUTE_OPT, EMPTY_TENSOR_MODE EMPTY_MODE, typename... Args>
+struct MLAPType<int8_t, int8_t, int8_t, C_M, ENABLE_DEQUANT_OPT, ENABLE_GROUP_COMPUTE_OPT, EMPTY_MODE, Args...> {
     using mmInputType = int8_t;               // tokenX的类型与weight的类型一致
     using mmQcQrInputType = int8_t;
     using mmQnInputType = bfloat16_t;         // matmul计算Qn的输入类型，量化场景与mmInputType不一致
@@ -340,6 +351,7 @@ struct MLAPType<int8_t, int8_t, int8_t, C_M, ENABLE_DEQUANT_OPT, ENABLE_GROUP_CO
     static constexpr CACHE_MODE cacheMode = C_M;
     static constexpr bool enableDequantOpt = ENABLE_DEQUANT_OPT;
     static constexpr bool enableGroupComputeOpt = ENABLE_GROUP_COMPUTE_OPT;
+    static constexpr EMPTY_TENSOR_MODE emptyMode = EMPTY_MODE;
 };
 #ifdef USE_MM_API_MLAP
 
