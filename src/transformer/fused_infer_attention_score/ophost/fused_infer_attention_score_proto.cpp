@@ -59,6 +59,10 @@ static constexpr uint32_t FIA_QUERY_ROPE_INDEX = 24;
 
 static ge::graphStatus InferShapeFusedInferAttentionScore(gert::InferShapeContext *context)
 {
+    if (context == nullptr) {
+        OPS_LOG_E("FusedInferAttentionScore", "context is nullptr!");
+        return ge::GRAPH_FAILED;
+    }
     OPS_LOG_D(context->GetNodeName(), "Enter FusedInferAttentionScore InferShape impl.");
     // query shape
     const gert::Shape *queryShape = context->GetInputShape(FIA_QUERY_INDEX);
@@ -374,6 +378,10 @@ static ge::graphStatus InferShapeFusedInferAttentionScore(gert::InferShapeContex
 
 static ge::graphStatus InferDataTypeFusedInferAttentionScore(gert::InferDataTypeContext *context)
 {
+    if (context == nullptr) {
+        OPS_LOG_E("FusedInferAttentionScore", "context is nullptr!");
+        return ge::GRAPH_FAILED;
+    }
     OPS_LOG_D(context->GetNodeName(), "Enter FusedInferAttentionScore InferDataType impl.");
     // default set q's dtype as fia's output type
     ge::DataType outputType = context->GetInputDataType(FIA_QUERY_INDEX);

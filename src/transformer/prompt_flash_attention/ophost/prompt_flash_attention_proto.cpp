@@ -44,6 +44,10 @@ static constexpr uint32_t PFA_QUANT_SCALE2_INDEX = 10;
 namespace ops {
 static ge::graphStatus InferShapePromptFlashAttention(gert::InferShapeContext *context)
 {
+    if (context == nullptr) {
+        OPS_LOG_E("PromptFlashAttention", "context is nullptr!");
+        return ge::GRAPH_FAILED;
+    }
     OPS_LOG_D(context->GetNodeName(), "Enter PromptFlashAttention inferShape impl.");
     // query shape : (B, S, H)
     const gert::Shape *queryShape = context->GetInputShape(PFA_QUERY_INDEX);
@@ -171,6 +175,10 @@ static ge::graphStatus InferShapePromptFlashAttention(gert::InferShapeContext *c
 
 static ge::graphStatus InferDataTypePromptFlashAttention(gert::InferDataTypeContext *context)
 {
+    if (context == nullptr) {
+        OPS_LOG_E("PromptFlashAttention", "context is nullptr!");
+        return ge::GRAPH_FAILED;
+    }
     OPS_LOG_D(context->GetNodeName(), "Enter PromptFlashAttention inferDataType impl.");
     // default set q's dtype as PFA's output type
     ge::DataType outputType = context->GetInputDataType(PFA_QUERY_INDEX);

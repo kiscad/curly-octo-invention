@@ -36,6 +36,10 @@ static constexpr uint32_t IFA_QUANT_SCALE2_INDEX = 9;
 
 static ge::graphStatus InferShapeIncreFlashAttention(gert::InferShapeContext *context)
 {
+    if (context == nullptr) {
+        OPS_LOG_E("IncreFlashAttention", "context is nullptr!");
+        return ge::GRAPH_FAILED;
+    }
     OPS_LOG_D(context->GetNodeName(), "Enter IncreFlashAttention inferShape impl.");
     // query shape
     const gert::Shape *queryShape = context->GetInputShape(IFA_QUERY_INDEX);
@@ -98,6 +102,10 @@ static ge::graphStatus InferShapeIncreFlashAttention(gert::InferShapeContext *co
 
 static ge::graphStatus InferDataTypeIncreFlashAttention(gert::InferDataTypeContext *context)
 {
+    if (context == nullptr) {
+        OPS_LOG_E("IncreFlashAttention", "context is nullptr!");
+        return ge::GRAPH_FAILED;
+    }
     OPS_LOG_D(context->GetNodeName(), "Enter IncreFlashAttention inferDataType impl.");
     // default set q's dtype as ifa's output type
     ge::DataType outputType = context->GetInputDataType(IFA_QUERY_INDEX);
