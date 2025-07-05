@@ -227,6 +227,9 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::ProcessQuantInfo()
                 outDType);
             return ge::GRAPH_FAILED;
         }
+    } else {
+        // 非FP8场景无需check scale
+        return ge::GRAPH_SUCCESS;
     }
     auto quantScaleShapeCheckRet = QuantScaleShapeValidCheck();
     if (quantScaleShapeCheckRet != ge::GRAPH_SUCCESS) {
@@ -369,7 +372,7 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::ProcessOptionalInp
     }
     SetSplitAxis(queryType);
 
-    return fBaseParams.layoutType == INPUT_FROAMT_TND ?
+    return (strcmp(inputLayout, "TND") == 0) ?
                CheckTndShapeValid(context_, fBaseParams.t1, fBaseParams.n1, fBaseParams.d) :
                CheckShapeValid(context_, fBaseParams.b, fBaseParams.n1, fBaseParams.s1, fBaseParams.d);
 }
@@ -525,22 +528,35 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetShapeAttrsInfo(
 
         const int64_t *qValue = actualSeqQlenTensor->GetData<int64_t>();
         const int64_t *kvValue = actualSeqKvlenTensor->GetData<int64_t>();
+        bool isAllSame = true;
+        int64_t lastQLen = 0;
         for (size_t i = 0; i < seqQShapeSize; i++) {
             if (i == static_cast<size_t>(0)) {
                 fBaseParams.actualSeqQlen.push_back(qValue[i]);
                 fBaseParams.actualSeqKvlen.push_back(kvValue[i]);
+                isAllSame = (qValue[i] == kvValue[i]) && isAllSame;
             } else {
+                lastQLen = fBaseParams.actualSeqQlen[i - 1];
                 fBaseParams.actualSeqQlen.push_back(qValue[i] - qValue[i - 1]);
                 fBaseParams.actualSeqKvlen.push_back(kvValue[i] - kvValue[i - 1]);
+                isAllSame = ((qValue[i] - qValue[i - 1]) == (kvValue[i] - kvValue[i - 1])) &&
+                            (qValue[i] - qValue[i - 1] == lastQLen) && isAllSame;
             }
             fBaseParams.sumS1S2Product += fBaseParams.actualSeqQlen[i] * fBaseParams.actualSeqKvlen[i];
         }
 
-        fBaseParams.b = seqQShapeSize;
+        if (isAllSame) {
+            fBaseParams.layoutType = INPUT_FROAMT_BS2N2GD;
+            fBaseParams.s1 = qValue[0];
+            fBaseParams.s2 = kvValue[0];
+            OPS_LOG_D("inputLayout = TND, but all s1 s2 same, inputLayout set BSND");
+        } else {
+            fBaseParams.s1 = *std::max_element(fBaseParams.actualSeqQlen.begin(), fBaseParams.actualSeqQlen.end());
+            fBaseParams.s2 = *std::max_element(fBaseParams.actualSeqKvlen.begin(), fBaseParams.actualSeqKvlen.end());
+        }
         fBaseParams.t1 = qValue[seqQShapeSize - 1];
         fBaseParams.t2 = kvValue[seqQShapeSize - 1];
-        fBaseParams.s1 = *std::max_element(fBaseParams.actualSeqQlen.begin(), fBaseParams.actualSeqQlen.end());
-        fBaseParams.s2 = *std::max_element(fBaseParams.actualSeqKvlen.begin(), fBaseParams.actualSeqKvlen.end());
+        fBaseParams.b = seqQShapeSize;
         fBaseParams.n2 = keyShape->GetStorageShape().GetDim(INPUT_DIM_1);
         fBaseParams.g =
             queryShape->GetStorageShape().GetDim(INPUT_DIM_1) / keyShape->GetStorageShape().GetDim(INPUT_DIM_1);
@@ -2620,7 +2636,7 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::SaveToTilingData()
                     fBaseParams.s1Token >= fBaseParams.s1 && fBaseParams.s2Token >= fBaseParams.s2;
     tilingData.s1s2BNGS1S2BaseParams.set_isSplitByBlockIdx(isExceedL2Cache &&
         fBaseParams.splitAxis == SplitAxisEnum::BN2GS1S2 && fBaseParams.layoutType != INPUT_FROAMT_TND &&
-        fBaseParams.s1 == fBaseParams.s2 && fBaseParams.blockOuter == fBaseParams.aicNum &&
+        fBaseParams.s1 >= fBaseParams.s2 && fBaseParams.blockOuter == fBaseParams.aicNum &&
         (isNoMaskCasual || isNoMask || (fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::LEFT_UP_CAUSAL)) ||
          (fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::RIGHT_DOWN_CAUSAL))));
     // s1/s2 split
