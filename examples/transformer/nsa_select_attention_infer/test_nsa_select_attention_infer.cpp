@@ -332,10 +332,10 @@
      aclOpExecutor *executor;
  
      // 调用aclnnNsaSelectedAttention第一段接口
-     ret = aclnnNsaSelectAttentionInferGetWorkspaceSize(
+     ret = aclnnNsaSelectedAttentionInferGetWorkspaceSize(
          q, k, v, topKIndices, attenMaskOptional, blockTableOptional, actualSeqQLenOptional, actualSeqKvLenOptional, layOut, n2*g, n2,
          selectBlockSize, selectBlockCount, blockSize, scaleValue, sparseMod, attentionOut, &workspaceSize, &executor);
-     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnNsaSelectAttentionInferGetWorkspaceSize failed. ERROR: %d\n", ret);
+     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnNsaSelectedAttentionInferGetWorkspaceSize failed. ERROR: %d\n", ret);
                FreeResource(q, k, v, topKIndices, blockTableOptional, attentionOut, qDeviceAddr, kDeviceAddr, vDeviceAddr,
                    attentionOutDeviceAddr, topKIndicesDeviceAddr, blockTableDeviceAddr, workspaceSize, workspaceAddr,
                    deviceId, &context, &stream);

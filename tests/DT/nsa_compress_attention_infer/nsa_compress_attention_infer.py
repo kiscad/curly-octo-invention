@@ -107,7 +107,7 @@ class PyaclnnNsaSelectAttentionInferApi(AclnnBaseApi):
         #print("第二段执行完成")
 
     def get_cpp_func_signature_type(self):
-        return "aclnnStatus aclnnNsaSelectAttentionInferGetWorkspaceSize(const aclTensor *query,const aclTensor *key,const aclTensor *value,const aclTensor *topkIndices,const aclTensor *attenMaskOptional,const aclTensor *blockTableOptional,const aclIntArray *actualQSeqLenOptional,const aclIntArray *actualKvSeqLenOptional,char *layoutOptional,int64_t numHeads,int64_t numKeyValueHeads,int64_t selectBlockSize,int64_t selectBlockCount,int64_t pageBlockSize,double scaleValue,int64_t sparseMode,aclTensor *output,uint64_t *workspaceSize,aclOpExecutor **executor)"
+        return "aclnnStatus aclnnNsaSelectedAttentionInferGetWorkspaceSize(const aclTensor *query,const aclTensor *key,const aclTensor *value,const aclTensor *topkIndices,const aclTensor *attenMaskOptional,const aclTensor *blockTableOptional,const aclIntArray *actualQSeqLenOptional,const aclIntArray *actualKvSeqLenOptional,char *layoutOptional,int64_t numHeads,int64_t numKeyValueHeads,int64_t selectBlockSize,int64_t selectBlockCount,int64_t pageBlockSize,double scaleValue,int64_t sparseMode,aclTensor *output,uint64_t *workspaceSize,aclOpExecutor **executor)"
 
 class TestPagedMLAttention():
     @dataclass
