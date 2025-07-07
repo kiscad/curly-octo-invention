@@ -65,11 +65,11 @@ NsaCompressAttention输入query、key、value的数据排布格式支持从多�
     - query（aclTensor *，计算输入）：Device侧的aclTensor，公式中的query，数据类型支持FLOAT16、BFLOAT16。[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
     - key（aclTensor *，计算输入）：Device侧的aclTensor，公式中的key，数据类型支持FLOAT16、BFLOAT16。[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
     - value（aclTensor *，计算输入）：Device侧的aclTensor，公式中的value，数据类型支持FLOAT16、BFLOAT16。[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
-    - attenMaskOptional（aclTensor *，计算输入）：Device侧的aclTensor，公式中的atten_mask，数据类型支持BOOL，[数据格式](common/数据格式.md)支持ND，输入shape需为[S,S]，TND场景只支持SS格式，SS分别是maxSq和maxCmqSkv；综合约束请见[约束说明](#约束说明)。
-    - actualSeqQLenOptional（aclIntArray*，计算输入）：Host侧的aclIntArray，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND，描述了每个Batch对应的query S大小；综合约束请见[约束说明](#约束说明)。
-    - actualCmpSeqKvLenOptional（aclIntArray*，计算输入）：Host侧的aclIntArray，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND，描述了compress attention的每个Batch对应的key/value S大小；综合约束请见[约束说明](#约束说明)。
-    - actualSelSeqKvLenOptional（aclIntArray*，计算输入）：Host侧的aclIntArray，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND，描述了select attention的每个Batch对应的key/value S大小；综合约束请见[约束说明](#约束说明)。
-    - topkMaskOptional（aclTensor *，计算输入）：Device侧的aclTensor，公式中的topk_mask，数据类型支持BOOL，[数据格式](common/数据格式.md)支持ND，输入shape类型需为[S,S]，TND场景只支持SS格式，SS分别是maxSq和maxSelSkv；综合约束请见[约束说明](#约束说明)。如不使用该参数可传入nullptr。
+    - attenMaskOptional（aclTensor *，计算输入）：Device侧的aclTensor，公式中的atten_mask，数据类型支持BOOL，[数据格式](common/数据格式.md)支持ND，输入shape需为[S,S]，TND场景只支持SS格式，SS分别是max(Sq)和max(CmqSkv)；综合约束请见[约束说明](#约束说明)。
+    - actualSeqQLenOptional（aclIntArray*，计算输入）：Host侧的aclIntArray，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND，描述了每个Batch对应的query S大小(Sq)；综合约束请见[约束说明](#约束说明)。
+    - actualCmpSeqKvLenOptional（aclIntArray*，计算输入）：Host侧的aclIntArray，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND，描述了compress attention的每个Batch对应的key/value S大小(CmpSkv)；综合约束请见[约束说明](#约束说明)。
+    - actualSelSeqKvLenOptional（aclIntArray*，计算输入）：Host侧的aclIntArray，数据类型支持INT64，[数据格式](common/数据格式.md)支持ND，描述了经importance score计算压缩后的每个Batch对应的key/value S大小(SelSkv)，对应公式中的P_slc'第0维；综合约束请见[约束说明](#约束说明)。
+    - topkMaskOptional（aclTensor *，计算输入）：Device侧的aclTensor，公式中的topk_mask，数据类型支持BOOL，[数据格式](common/数据格式.md)支持ND，输入shape类型需为[S,S]，TND场景只支持SS格式，SS分别是max(Sq)和max(SelSkv)；综合约束请见[约束说明](#约束说明)。如不使用该参数可传入nullptr。
     - scaleValue（double，计算输入）：Host侧的double。公式中的scale，代表缩放系数，数据类型支持DOUBLE，一般设置为D^-0.5。
     - headNum（int64_t，计算输入）：Host侧的int64_t，数据类型支持INT64，代表query的head个数。
     - inputLayout（string*，计算输入）：Host侧的string，数据类型支持String，代表输入query、key、value的数据排布格式，当前支持TND。
@@ -115,16 +115,18 @@ NsaCompressAttention输入query、key、value的数据排布格式支持从多�
 ## 约束说明
 
 - 该接口与PyTorch配合使用时，需要保证CANN相关包与PyTorch相关包的版本匹配。
-- compressBlockSize、compressStride、selectBlockSize必须是16的整数倍，并且满足：compressBlockSize>=compressStride && selectBlockSize>=compressBlockSize && selectBlockSize%compressStride==0。
-- selectBlockCount <= min(actualSelSqKvLenOptional)
+- compressBlockSize、compressStride、selectBlockSize必须是16的整数倍，并且满足：compressBlockSize>=compressStride && selectBlockSize>=compressBlockSize && selectBlockSize%compressStride==0 && selectBlockCount <= min(SelSkv)
+- 当前仅稳定支持论文参数：compressBlockSize = 32, compressStride = 16, selectBlockSize = 64, selectBlockCount = 16
 - actualSeqQLenOptional, actualCmpSeqKvLenOptional, actualSelSeqKvLenOptional需要是前缀和模式；且TND格式下必须传入。
+- SelSkv = CeilDiv(CmpSkv, selectBlockSize // compressStride)
 - layoutOptional目前仅支持TND。
 - 输入query、key、value的数据类型必须一致。
 - 输入query、key、value的batchSize必须相等。
 - 输入query、key、value的headDim必须满足：qD == kD && kD >= vD
 - 输入query、key、value的inputLayout必须一致。
 - 输入query的headNum为N1，输入key和value的headNum为N2，则N1 >= N2 && N1 % N2 == 0
-- G = N1 / N2，G < 128 && 128 % G == 0
+- 设G = N1 / N2，G需要满足以下约束：G < 128 && 128 % G == 0
+- attenMask和topkMask的使用需符合论文描述
 
 ## 算子原型
 
