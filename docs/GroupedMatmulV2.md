@@ -10,7 +10,7 @@
 
 ## 功能说明
 
-- 算子功能：实现分组矩阵乘计算，每组矩阵乘的维度大小可以不同。基本功能为矩阵乘，如$y_i[m_i,n_i]=x_i[m_i,k_i] \times weight_i[k_i,n_i], i=1...g$，其中g为分组个数，$m_i/k_i/n_i$为应对shape。
+- 算子功能：实现分组矩阵乘计算，每组矩阵乘的维度大小可以不同。基本功能为矩阵乘，如$y_i[m_i,n_i]=x_i[m_i,k_i] \times weight_i[k_i,n_i], i=1...g$，其中g为分组个数，$m_i/k_i/n_i$为对应shape。
     相较于[GroupedMatmul](GroupedMatmul.md)接口，**此接口新增**：
     - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：
       -   支持不同分组轴，由groupType表示。
