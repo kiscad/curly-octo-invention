@@ -338,8 +338,8 @@ static ge::graphStatus ConvertContextToParamsPFA(gert::TilingContext *context,
                                            "if KV has leftpadding, actual_seq_lengths_kv are required!"),
                return ge::GRAPH_FAILED);
     OPS_ERR_IF(contextKeyParams.workspaceSize == nullptr,
-                    OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "workSpaceSize got from ge is nullptr"),
-                    return ge::GRAPH_FAILED);
+               OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "WorkSpaceSize is nullptr"),
+               return ge::GRAPH_FAILED);
     return ge::GRAPH_SUCCESS;
 }
 

@@ -45,7 +45,7 @@ namespace ops {
 static ge::graphStatus InferShapePromptFlashAttention(gert::InferShapeContext *context)
 {
     if (context == nullptr) {
-        OPS_LOG_E("PromptFlashAttention", "context is nullptr!");
+        OPS_LOG_E("PromptFlashAttention", "Context for inferring shape is nullptr!");
         return ge::GRAPH_FAILED;
     }
     OPS_LOG_D(context->GetNodeName(), "Enter PromptFlashAttention inferShape impl.");
@@ -176,7 +176,7 @@ static ge::graphStatus InferShapePromptFlashAttention(gert::InferShapeContext *c
 static ge::graphStatus InferDataTypePromptFlashAttention(gert::InferDataTypeContext *context)
 {
     if (context == nullptr) {
-        OPS_LOG_E("PromptFlashAttention", "context is nullptr!");
+        OPS_LOG_E("PromptFlashAttention", "Context for inferring data type is nullptr!");
         return ge::GRAPH_FAILED;
     }
     OPS_LOG_D(context->GetNodeName(), "Enter PromptFlashAttention inferDataType impl.");
