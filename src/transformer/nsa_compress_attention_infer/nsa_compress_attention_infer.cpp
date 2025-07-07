@@ -31,14 +31,14 @@ nsa_compress_attention_infer(
     }
     KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_MIX_AIC_1_2);
     GET_TILING_DATA(tilingData, tiling);
-#if (ORIG_DTYPE_INPUT == DT_FLOAT16)
+#if (ORIG_DTYPE_QUERY == DT_FLOAT16)
     if (TILING_KEY_IS(0)) {
         NsaCompressAttentionInfer<NCAIType<half, half, half>> op;
         op.Run(query, key, value, blockTableOptional, actualCmpKvSeqLenOptional, output, 
                 topkIndicesOut, user, &tilingData);
     } 
 #endif
-#if (ORIG_DTYPE_INPUT == DT_BF16)
+#if (ORIG_DTYPE_QUERY == DT_BF16)
     if (TILING_KEY_IS(0)) {
         NsaCompressAttentionInfer<NCAIType<bfloat16_t, bfloat16_t, bfloat16_t>> op;
         op.Run(query, key, value, blockTableOptional, actualCmpKvSeqLenOptional, output, 
