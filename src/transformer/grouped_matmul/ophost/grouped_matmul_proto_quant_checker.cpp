@@ -403,6 +403,39 @@ bool GroupedMatmulQuantChecker::IsMxQuantMode(const gert::InferShapeContext *con
     return true;
 }
 
+graphStatus GroupedMatmulQuantChecker::CheckPertokenShapeInNormalQuantMode(const gert::InferShapeContext *context,
+                                                                           const GMMAttrs &gmmAttrs,
+                                                                           const gert::Shape *perTokenScaleShape) const
+{
+    if (gmmAttrs.groupType == GMM_SPLIT_M) {
+        OPS_CHECK(perTokenScaleShape->GetDimNum() != 1,
+                  OPS_LOG_E(context->GetNodeName(),
+                            "The dim num of perTokenScale should be 1 when split m, but the actual is [%zu].",
+                            perTokenScaleShape->GetDimNum()),
+                  return GRAPH_FAILED);
+        OPS_CHECK(
+            perTokenScaleShape->GetDim(0) != xMDim_,
+            OPS_LOG_E(context->GetNodeName(),
+                      "The 1st dim value of perTokenScale should be m when split m, but the actual is [%ld] \
+and m dim value is [%ld].",
+                      perTokenScaleShape->GetDim(0), xMDim_),
+            return GRAPH_FAILED);
+    } else {
+        OPS_CHECK(perTokenScaleShape->GetDimNum() != 2, // when split k, pertokenScale dim num should be 2
+                  OPS_LOG_E(context->GetNodeName(),
+                            "The dim num of perTokenScale should be 2 when split k, but the actual is [%zu].",
+                            perTokenScaleShape->GetDimNum()),
+                  return GRAPH_FAILED);
+        OPS_CHECK(perTokenScaleShape->GetDim(0) != groupNum_ && perTokenScaleShape->GetDim(1) != xMDim_,
+                  OPS_LOG_E(context->GetNodeName(),
+                            "The 1st dim value of perTokenScale should be g[%ld] when split k and the 2nd dim \
+value of it should be m[%ld], but the actual 1st dim value is [%ld] and 2nd dim value is [%ld].",
+                            groupNum_, xMDim_, perTokenScaleShape->GetDim(0), perTokenScaleShape->GetDim(1)),
+                  return GRAPH_FAILED);
+    }
+    return GRAPH_SUCCESS;
+}
+
 graphStatus GroupedMatmulQuantChecker::CheckShapeForQuantParam(const gert::InferShapeContext *context,
                                                                const GMMAttrs &gmmAttrs) const
 {
@@ -428,31 +461,15 @@ graphStatus GroupedMatmulQuantChecker::CheckShapeForQuantParam(const gert::Infer
             OPS_LOG_E(context->GetNodeName(),
                       "The 1st dim value of scale should be g[%ld] and 2nd dim value of scale should be 1 or n[%ld] \
 , but the actual 1st dim value is [%ld], and the 2nd dim value is [%ld].",
-                      groupNum_, weightNDim_, scaleShape->GetDim(0), scaleShape->GetDim(1)), return GRAPH_FAILED);
+                      groupNum_, weightNDim_, scaleShape->GetDim(0), scaleShape->GetDim(1)),
+            return GRAPH_FAILED);
     }
     if (IsNonEmpty(perTokenScaleShape)) {
         if (IsDoubleScaleScenario(scaleShape, perTokenScaleShape)) {
             return GRAPH_SUCCESS;
         }
-        if (gmmAttrs.groupType == GMM_SPLIT_M) {
-            OPS_CHECK(perTokenScaleShape->GetDimNum() != 1,
-                      OPS_LOG_E(context->GetNodeName(),
-                                "The dim num of perTokenScaleShape should be 1 when split m, but the actual is [%zu].",
-                                perTokenScaleShape->GetDimNum()), return GRAPH_FAILED);
-            OPS_CHECK(perTokenScaleShape->GetDim(0) != xMDim_, OPS_LOG_E(context->GetNodeName(),
-                      "The 1st dim value of perTokenScaleShape should be m when split m, but the actual is [%ld] \
-and m dim value is [%ld].", perTokenScaleShape->GetDim(0), xMDim_), return GRAPH_FAILED);
-        } else {
-            OPS_CHECK(perTokenScaleShape->GetDimNum() != 2,
-                      OPS_LOG_E(context->GetNodeName(),
-                                "The dim num of perTokenScaleShape should be 2 when split k, but the actual is [%zu].",
-                                perTokenScaleShape->GetDimNum()), return GRAPH_FAILED);
-            OPS_CHECK(perTokenScaleShape->GetDim(0) != groupNum_ && perTokenScaleShape->GetDim(1) != xMDim_,
-                      OPS_LOG_E(context->GetNodeName(),
-                                "The 1st dim value of perTokenScaleShape should be g[%ld] when split k and the 2nd dim \
-value of it should be m[%ld], but the actual 1st dim value is [%ld] and 2nd dim value is [%ld].",
-                                groupNum_, xMDim_, perTokenScaleShape->GetDim(0), perTokenScaleShape->GetDim(1)),
-                      return GRAPH_FAILED);
+        if(CheckPertokenShapeInNormalQuantMode(context, gmmAttrs, perTokenScaleShape) == GRAPH_FAILED) {
+            return GRAPH_FAILED;
         }
     }
     return GRAPH_SUCCESS;

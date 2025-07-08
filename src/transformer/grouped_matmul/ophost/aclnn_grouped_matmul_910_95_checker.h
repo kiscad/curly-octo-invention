@@ -17,12 +17,20 @@
 namespace gmm {
 class AclnnGroupedMatmul91095Checker {
 public:
-    explicit AclnnGroupedMatmul91095Checker(const GroupedMatmulParams &gmmParams) : gmmParams_(gmmParams) {};
-    ~AclnnGroupedMatmul91095Checker() {};
+    explicit AclnnGroupedMatmul91095Checker(const GroupedMatmulParams &gmmParams) : gmmParams_(gmmParams){};
+    ~AclnnGroupedMatmul91095Checker(){};
     aclnnStatus CheckGroupedMatmul91095() const;
     bool IsPerTileQuantMode() const;
 
 private:
+    struct TensorDimInfo {
+        size_t xDimNum = 0;
+        size_t weightDimNum = 0;
+        size_t scaleDimNum = 0;
+        size_t pertokenScaleDimNum = 0;
+        int64_t groupNum = 0;
+    };
+
     bool IsQuant(DataType &xDtype, DataType &weightDtype) const;
     aclnnStatus CheckGeneralQuantShape() const;
     aclnnStatus CheckQuantCasesFormat() const;
@@ -41,11 +49,14 @@ private:
     aclnnStatus CheckFp8Hif8QuantParams() const;
     aclnnStatus CheckFp8Params(DataType &scaleDtype) const;
     aclnnStatus CheckNonMxQuantTransposeStatus() const;
+    bool CheckTensorListSizeForEachInput() const;
+    aclnnStatus CheckMxFp8TypeKCaseInputShape(const TensorDimInfo &dimInfo, size_t index) const;
+    aclnnStatus CheckMxFp8TypeMCaseInputShape(const TensorDimInfo &dimInfo, size_t index) const;
 
 private:
     GroupedMatmulParams gmmParams_;
     const std::vector<op::DataType> SPECIAL_QUANT_DTYPES = {DataType::DT_FLOAT4_E1M2, DataType::DT_FLOAT4_E2M1,
                                                             DataType::DT_INT4};
 };
-}
+} // namespace gmm
 #endif

@@ -20,9 +20,24 @@ bool AclnnGroupedMatmul91095Checker::IsQuant(DataType &xDtype, DataType &weightD
     return ge::GetSizeByDataType(xDtype) == 1 && ge::GetSizeByDataType(weightDtype) == 1;
 }
 
+bool AclnnGroupedMatmul91095Checker::CheckTensorListSizeForEachInput() const
+{
+    if (gmmParams_.scaleOptional->Size() != gmmParams_.x->Size()) {
+        return false;
+    }
+    if (gmmParams_.perTokenScaleOptional != nullptr &&
+        gmmParams_.perTokenScaleOptional->Size() != gmmParams_.x->Size()) {
+        return false;
+    }
+    return true;
+}
+
 aclnnStatus AclnnGroupedMatmul91095Checker::CheckGeneralQuantShape() const
 {
-    auto groupNumber = gmmParams_.groupTensorOptional->GetViewShape().GetDim(0);
+    if (!CheckTensorListSizeForEachInput()) {
+        return ACLNN_ERR_PARAM_INVALID;
+    }
+    auto groupNum = gmmParams_.groupTensorOptional->GetViewShape().GetDim(0);
     for (size_t i = 0; i < gmmParams_.x->Size(); i++) {
         auto weightNIndex = (*gmmParams_.weight)[i]->GetViewShape().GetDimNum() - 1;
         CHECK_COND((*gmmParams_.weight)[i]->GetViewShape().GetDim(weightNIndex) > 0, ACLNN_ERR_PARAM_INVALID,
@@ -39,10 +54,10 @@ aclnnStatus AclnnGroupedMatmul91095Checker::CheckGeneralQuantShape() const
             CHECK_COND((*gmmParams_.x)[i]->GetViewShape().GetDim(0) > 0, ACLNN_ERR_PARAM_INVALID,
                        "When groupType is 2 (split K), the M value[%ld] in x should be positive.",
                        (*gmmParams_.x)[i]->GetViewShape().GetDim(0));
-            CHECK_COND((*gmmParams_.y)[i]->GetViewShape().GetDim(0) == groupNumber, ACLNN_ERR_PARAM_INVALID,
+            CHECK_COND((*gmmParams_.y)[i]->GetViewShape().GetDim(0) == groupNum, ACLNN_ERR_PARAM_INVALID,
                        "When groupType is 2 (split K), the first dim of y[%ld] should be equal to that of \
 groupTensorOptional[%ld].",
-                       (*gmmParams_.y)[i]->GetViewShape().GetDim(0), groupNumber);
+                       (*gmmParams_.y)[i]->GetViewShape().GetDim(0), groupNum);
         }
     }
     return ACLNN_SUCCESS;
@@ -109,22 +124,107 @@ aclnnStatus AclnnGroupedMatmul91095Checker::CheckGroupedMatmulPerGroupDim() cons
     return ACLNN_SUCCESS;
 }
 
+aclnnStatus AclnnGroupedMatmul91095Checker::CheckMxFp8TypeMCaseInputShape(const TensorDimInfo &dimInfo,
+                                                                          size_t index) const
+{
+    auto weightNIndex = (*gmmParams_.weight)[index]->GetViewShape().GetDimNum() - 1;
+    size_t xDimNum = dimInfo.xDimNum;
+    size_t weightDimNum = dimInfo.weightDimNum;
+    size_t scaleDimNum = dimInfo.scaleDimNum;
+    size_t pertokenScaleDimNum = dimInfo.pertokenScaleDimNum;
+    int64_t groupNum = dimInfo.groupNum;
+    // split m, x is (m,k), weight is (e,k,n), scale is (e, ceil(k/64)*2, n), pertoken is (m, ceil(k/64)*2)
+    CHECK_COND(xDimNum == MX_SPLIT_M_SINGLE_X_DIM, ACLNN_ERR_PARAM_INVALID,
+               "The x dim num should be 2 when split m, but actual is [%zu].", xDimNum);
+    CHECK_COND(weightDimNum == MX_SPLIT_M_SINGLE_WEIGHT_DIM, ACLNN_ERR_PARAM_INVALID,
+               "The weight dim num should be 3 when split m, but actual is [%zu].", weightDimNum);
+    CHECK_COND(scaleDimNum == MX_SPLIT_M_SCALE_DIM, ACLNN_ERR_PARAM_INVALID,
+               "The scale dim num should be 3 when split m, but actual is [%zu].", scaleDimNum);
+    CHECK_COND(pertokenScaleDimNum == MX_SPLIT_M_PER_TOKEN_SCALE_DIM, ACLNN_ERR_PARAM_INVALID,
+               "The pertokenScale dim num should be 2 when split m, but actual is [%zu].", pertokenScaleDimNum);
+    auto xMDimValue = (*gmmParams_.x)[index]->GetViewShape().GetDim(0);
+    auto xKDimValue = (*gmmParams_.x)[index]->GetViewShape().GetDim(1);
+    auto pertokenMDimValue = (*gmmParams_.perTokenScaleOptional)[index]->GetViewShape().GetDim(0);
+    auto pertokenScaleKDimValue = (*gmmParams_.perTokenScaleOptional)[index]->GetViewShape().GetDim(1);
+    auto weightNDimValue = (*gmmParams_.weight)[index]->GetViewShape().GetDim(weightNIndex);
+    auto scaleNDimValue = (*gmmParams_.scaleOptional)[index]->GetViewShape().GetDim(weightNIndex);
+    auto scaleGDimValue = (*gmmParams_.scaleOptional)[index]->GetViewShape().GetDim(0);
+    auto scaleKDimValue = (*gmmParams_.scaleOptional)[index]->GetViewShape().GetDim(1);
+    CHECK_COND(xMDimValue == pertokenMDimValue, ACLNN_ERR_PARAM_INVALID,
+               "The m dim of x[%ld] and m dim of perTokenScale[%ld] should be equal.", xMDimValue, pertokenMDimValue);
+    CHECK_COND(weightNDimValue == scaleNDimValue, ACLNN_ERR_PARAM_INVALID,
+               "The n dim of weight[%ld] and n dim of scale[%ld] should be equal.", weightNDimValue, scaleNDimValue);
+    CHECK_COND(scaleGDimValue == groupNum, ACLNN_ERR_PARAM_INVALID,
+               "The group dim of scale[%ld] and group number[%ld] should be equal.", scaleGDimValue, groupNum);
+    auto inferedScaleKDimValue = (xKDimValue + MXFP_DIVISOR_SIZE - 1) / MXFP_DIVISOR_SIZE * MXFP_MULTI_BASE_SIZE;
+    CHECK_COND(scaleKDimValue == inferedScaleKDimValue, ACLNN_ERR_PARAM_INVALID,
+               "The k dim of scale[%ld] should be equal to ceil(k/64) * 2, which is [%ld].", scaleKDimValue,
+               inferedScaleKDimValue);
+    CHECK_COND(pertokenScaleKDimValue == inferedScaleKDimValue, ACLNN_ERR_PARAM_INVALID,
+               "The k dim of pertokenScale[%ld] should be equal to ceil(k/64) * 2, which is [%ld].",
+               pertokenScaleKDimValue, inferedScaleKDimValue);
+    return ACLNN_SUCCESS;
+}
+
+aclnnStatus AclnnGroupedMatmul91095Checker::CheckMxFp8TypeKCaseInputShape(const TensorDimInfo &dimInfo,
+                                                                          size_t index) const
+{
+    size_t xDimNum = dimInfo.xDimNum;
+    size_t weightDimNum = dimInfo.weightDimNum;
+    size_t scaleDimNum = dimInfo.scaleDimNum;
+    size_t pertokenScaleDimNum = dimInfo.pertokenScaleDimNum;
+    int64_t groupNum = dimInfo.groupNum;
+    // split k, x is (m,k), weight is (k,n), scale is (k//64+g, n, 2), pertoken is (m, k//64+g, 2)
+    CHECK_COND(xDimNum == MX_SPLIT_K_SINGLE_X_DIM, ACLNN_ERR_PARAM_INVALID,
+               "The x dim num should be 2 when split k, but actual is [%zu].", xDimNum);
+    CHECK_COND(weightDimNum == MX_SPLIT_K_SINGLE_WEIGHT_DIM, ACLNN_ERR_PARAM_INVALID,
+               "The weight dim num should be 2 when split k, but actual is [%zu].", weightDimNum);
+    CHECK_COND(scaleDimNum == MX_SPLIT_K_SCALE_DIM, ACLNN_ERR_PARAM_INVALID,
+               "The scale dim num should be 3 when split k, but actual is [%zu].", scaleDimNum);
+    CHECK_COND(pertokenScaleDimNum == MX_SPLIT_K_PER_TOKEN_SCALE_DIM, ACLNN_ERR_PARAM_INVALID,
+               "The pertokenScale dim num should be 3 when split k, but actual is [%zu].", pertokenScaleDimNum);
+    auto xMDimValue = (*gmmParams_.x)[index]->GetViewShape().GetDim(0);
+    auto xKDimValue = (*gmmParams_.x)[index]->GetViewShape().GetDim(1);
+    auto weightNDimValue = (*gmmParams_.weight)[index]->GetViewShape().GetDim(1);
+    auto pertokenMDimValue = (*gmmParams_.perTokenScaleOptional)[index]->GetViewShape().GetDim(0);
+    auto pertokenKDimValue = (*gmmParams_.perTokenScaleOptional)[index]->GetViewShape().GetDim(1);
+    auto pertokenLastDimValue =
+        (*gmmParams_.perTokenScaleOptional)[index]->GetViewShape().GetDim(MX_SPLIT_K_PER_TOKEN_SCALE_DIM - 1);
+    auto scaleKDimValue = (*gmmParams_.scaleOptional)[index]->GetViewShape().GetDim(0);
+    auto scaleNDimValue = (*gmmParams_.scaleOptional)[index]->GetViewShape().GetDim(1);
+    auto scaleLastDimValue = (*gmmParams_.scaleOptional)[index]->GetViewShape().GetDim(MX_SPLIT_K_SCALE_DIM - 1);
+    CHECK_COND(xMDimValue == pertokenMDimValue, ACLNN_ERR_PARAM_INVALID,
+               "The m dim of x[%ld] and m dim of perTokenScale[%ld] should be equal.", xMDimValue, pertokenMDimValue);
+    CHECK_COND(weightNDimValue == scaleNDimValue, ACLNN_ERR_PARAM_INVALID,
+               "The n dim of weight[%ld] and n dim of scale[%ld] should be equal.", weightNDimValue, scaleNDimValue);
+    CHECK_COND(pertokenKDimValue == (xKDimValue / MXFP_DIVISOR_SIZE + groupNum), ACLNN_ERR_PARAM_INVALID,
+               "The k dim of pertokenScale[%ld] should be equal to k // 64 + g, which it is[%ld].", pertokenKDimValue,
+               xKDimValue / MXFP_DIVISOR_SIZE + groupNum);
+    CHECK_COND(scaleKDimValue == (xKDimValue / MXFP_DIVISOR_SIZE + groupNum), ACLNN_ERR_PARAM_INVALID,
+               "The k dim of scale[%ld] should be equal to k // 64 + g, but it is[%ld].", scaleKDimValue,
+               (xKDimValue / MXFP_DIVISOR_SIZE + groupNum));
+    CHECK_COND(scaleLastDimValue == 2, ACLNN_ERR_PARAM_INVALID, // last dim should be 2 in mx typek quant mode
+               "The last dim of scale[%ld] should be 2 when split k in mx quant mode.", scaleLastDimValue);
+    CHECK_COND(pertokenLastDimValue == 2, ACLNN_ERR_PARAM_INVALID, // last dim should be 2 in mx typek quant mode
+               "The last dim of pertokenscale[%ld] should be 2 when split k in mx quant mode.", pertokenLastDimValue);
+    return ACLNN_SUCCESS;
+}
+
 aclnnStatus AclnnGroupedMatmul91095Checker::CheckGroupedMatmulMxfp8Shape() const
 {
     for (size_t i = 0; i < gmmParams_.x->Size(); i++) {
-        auto xMIndex = 0;
-        auto weightNIndex = (*gmmParams_.weight)[i]->GetViewShape().GetDimNum() - 1;
+        auto xDimNum = (*gmmParams_.x)[i]->GetViewShape().GetDimNum();
+        auto weightDimNum = (*gmmParams_.weight)[i]->GetViewShape().GetDimNum();
+        auto scaleDimNum = (*gmmParams_.scaleOptional)[i]->GetViewShape().GetDimNum();
+        auto pertokenScaleDimNum = (*gmmParams_.perTokenScaleOptional)[i]->GetViewShape().GetDimNum();
+        auto groupNum = gmmParams_.groupTensorOptional->GetViewShape().GetDim(0);
+        const TensorDimInfo dimInfo = {xDimNum, weightDimNum, scaleDimNum, pertokenScaleDimNum, groupNum};
         if (gmmParams_.groupType == SPLIT_M) {
-            CHECK_COND((*gmmParams_.x)[i]->GetViewShape().GetDim(xMIndex) ==
-                           (*gmmParams_.perTokenScaleOptional)[i]->GetViewShape().GetDim(xMIndex),
-                       ACLNN_ERR_PARAM_INVALID, "The M value in X[%ld] and perTokenScale[%ld] should be consistent.",
-                       (*gmmParams_.x)[i]->GetViewShape().GetDim(xMIndex),
-                       (*gmmParams_.perTokenScaleOptional)[i]->GetViewShape().GetDim(xMIndex));
-            CHECK_COND((*gmmParams_.weight)[i]->GetViewShape().GetDim(weightNIndex) ==
-                           (*gmmParams_.scaleOptional)[i]->GetViewShape().GetDim(weightNIndex),
-                       ACLNN_ERR_PARAM_INVALID, "The N value in weight[%ld] and scale[%ld] should be consistent.",
-                       (*gmmParams_.weight)[i]->GetViewShape().GetDim(weightNIndex),
-                       (*gmmParams_.scaleOptional)[i]->GetViewShape().GetDim(weightNIndex));
+            CHECK_COND(CheckMxFp8TypeMCaseInputShape(dimInfo, i) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
+                       "CheckMxFp8TypeMCaseInputShape failed.");
+        } else {
+            CHECK_COND(CheckMxFp8TypeKCaseInputShape(dimInfo, i) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
+                       "CheckMxFp8TypeKCaseInputShape failed.");
         }
     }
     return ACLNN_SUCCESS;
@@ -199,16 +299,16 @@ aclnnStatus AclnnGroupedMatmul91095Checker::CheckNonGroupQuantDim() const
 
 aclnnStatus AclnnGroupedMatmul91095Checker::CheckNonGroupQuantShape() const
 {
-    auto groupNumber = gmmParams_.groupTensorOptional->GetViewShape().GetDim(0);
+    auto groupNum = gmmParams_.groupTensorOptional->GetViewShape().GetDim(0);
     for (size_t i = 0; i < gmmParams_.x->Size(); ++i) {
         auto scaleDimNumber = (*gmmParams_.scaleOptional)[i]->GetViewShape().GetDimNum();
         auto scaleNDim = (*gmmParams_.scaleOptional)[i]->GetViewShape().GetDim(scaleDimNumber - 1);
         auto weightNIndex = (*gmmParams_.weight)[i]->GetViewShape().GetDimNum() - 1;
         auto weightNDim = (*gmmParams_.weight)[i]->GetViewShape().GetDim(weightNIndex);
         CHECK_COND(
-            (*gmmParams_.scaleOptional)[i]->GetViewShape().GetDim(0) == groupNumber, ACLNN_ERR_PARAM_INVALID,
+            (*gmmParams_.scaleOptional)[i]->GetViewShape().GetDim(0) == groupNum, ACLNN_ERR_PARAM_INVALID,
             "In non-mx case, the first dim of scaleOptional[%ld] should be equal to that of groupTensorOptional[%ld].",
-            (*gmmParams_.scaleOptional)[i]->GetViewShape().GetDim(0), groupNumber);
+            (*gmmParams_.scaleOptional)[i]->GetViewShape().GetDim(0), groupNum);
         if (scaleDimNumber > 1) {
             CHECK_COND(scaleNDim == 1 || scaleNDim == weightNDim, ACLNN_ERR_PARAM_INVALID,
                        "In non-mx case, the N dim of scaleOptional[%ld] should be 1 or equal to that of weight[%ld].",
@@ -220,16 +320,16 @@ aclnnStatus AclnnGroupedMatmul91095Checker::CheckNonGroupQuantShape() const
             auto perTokenMDim = (*gmmParams_.perTokenScaleOptional)[i]->GetViewShape().GetDim(perTokenDimNumber - 1);
             auto xMDim = (*gmmParams_.x)[i]->GetViewShape().GetDim(0);
             if (perTokenDimNumber == 1) {
-                CHECK_COND(perTokenMDim == groupNumber || perTokenMDim == xMDim, ACLNN_ERR_PARAM_INVALID,
+                CHECK_COND(perTokenMDim == groupNum || perTokenMDim == xMDim, ACLNN_ERR_PARAM_INVALID,
                            "In non-mx case, when perTokenScaleOptional has 1 dim, its first dim[%ld] should be equal \
 to that of groupTensorOptional[%ld] or that of x[%ld]",
-                           perTokenMDim, groupNumber, xMDim);
+                           perTokenMDim, groupNum, xMDim);
             } else {
-                CHECK_COND((*gmmParams_.perTokenScaleOptional)[i]->GetViewShape().GetDim(0) == groupNumber,
+                CHECK_COND((*gmmParams_.perTokenScaleOptional)[i]->GetViewShape().GetDim(0) == groupNum,
                            ACLNN_ERR_PARAM_INVALID,
                            "In non-mx case, when perTokenScaleOptional has 2 dims, its first dim[%ld] should be equal \
 to that of groupTensorOptional[%ld].",
-                           (*gmmParams_.perTokenScaleOptional)[i]->GetViewShape().GetDim(0), groupNumber);
+                           (*gmmParams_.perTokenScaleOptional)[i]->GetViewShape().GetDim(0), groupNum);
                 CHECK_COND(
                     perTokenMDim == 1 || perTokenMDim == xMDim, ACLNN_ERR_PARAM_INVALID,
                     "In non-mx case, when perTokenScaleOptional has 2 dims, its second dim[%ld] should be equal \
@@ -325,7 +425,7 @@ bool AclnnGroupedMatmul91095Checker::IsPerTileQuantMode() const
     if (gmmParams_.perTokenScaleOptional == nullptr) {
         return isPerTileQuantMode;
     }
-    auto groupNumber = gmmParams_.groupTensorOptional->GetViewShape().GetDim(0);
+    auto groupNum = gmmParams_.groupTensorOptional->GetViewShape().GetDim(0);
     for (size_t i = 0; i < gmmParams_.weight->Size(); ++i) {
         auto scaleDimNumber = (*gmmParams_.scaleOptional)[i]->GetViewShape().GetDimNum();
         auto weightDimNumber = (*gmmParams_.weight)[i]->GetViewShape().GetDimNum();
@@ -350,7 +450,7 @@ bool AclnnGroupedMatmul91095Checker::IsPerTileQuantMode() const
         auto weightKDim = (*gmmParams_.weight)[i]->GetViewShape().GetDim(weightDimNumber - LAST_TOW_DIM_INDEX);
         isPerTileQuantMode = false;
         bool isKdimValid =
-            ((gmmParams_.groupType == SPLIT_K && scaleKDim == (weightKDim / PERTILE_GROUP_SIZE) + groupNumber) ||
+            ((gmmParams_.groupType == SPLIT_K && scaleKDim == (weightKDim / PERTILE_GROUP_SIZE) + groupNum) ||
              (gmmParams_.groupType == SPLIT_M &&
               scaleKDim == (weightKDim + PERTILE_GROUP_SIZE - 1) / PERTILE_GROUP_SIZE));
         if (scaleNDim == (weightNDim + PERTILE_GROUP_SIZE - 1) / PERTILE_GROUP_SIZE && isKdimValid) {
@@ -374,7 +474,7 @@ aclnnStatus AclnnGroupedMatmul91095Checker::CheckGroupedMatmulPerTileShape() con
         auto perTokenKDim = (*gmmParams_.perTokenScaleOptional)[i]->GetViewShape().GetDim(xKIndex);
         auto scaleNDim = (*gmmParams_.scaleOptional)[i]->GetViewShape().GetDim(weightNIndex);
         auto perTokenMDim = (*gmmParams_.perTokenScaleOptional)[i]->GetViewShape().GetDim(xMIndex);
-        CHECK_COND(perTokenMDim == xMDim, ACLNN_ERR_PARAM_INVALID,
+        CHECK_COND(xMDim == perTokenMDim, ACLNN_ERR_PARAM_INVALID,
                    "When quantification mode is G-B quantification, the M value in x[%ld] and \
 perTokenScale[%ld] should be consistent.",
                    xMDim, perTokenMDim);

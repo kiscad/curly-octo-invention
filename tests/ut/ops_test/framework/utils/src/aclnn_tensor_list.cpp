@@ -58,7 +58,13 @@ AclnnTensorList::AclnnTensorList(const char *name, const std::vector<std::vector
         for (auto i = dim2; i >= 0; i--) {
             aclTensorDataStrides[i] = myShape[i + 1] * aclTensorDataStrides[i + 1];
         }
-        if (isTrans && dim2 >= 0) {
+        // grouped matmul type mx quant mode need speical stride assignment
+        if (std::strcmp("pertoken_scale", name) == 0 && isTrans && dType == ge::DataType::DT_FLOAT8_E8M0 &&
+            shape.size() == 3 && shape[2] == 2) { // in gmm mx typek quant mode, scale dim num is 3 and last dim value is 2
+            aclTensorDataStrides[0] = 2; // first dim is m, stride is 2, given by the last axis
+            aclTensorDataStrides[1] = myShape[0] * 2; // k is outer axis, stride should be m dim value times 2
+            aclTensorDataStrides[2] = 1; // 2 is for last dim index, which stride is 1
+        } else if (isTrans && dim2 >= 0) {
             aclTensorDataStrides[dim2] = 1;
             aclTensorDataStrides[dim1] = myShape[dim2];
         }

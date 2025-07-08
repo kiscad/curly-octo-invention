@@ -25,10 +25,21 @@ constexpr size_t MAX_FM_DIM = 6;
 constexpr size_t MIN_FM_DIM = 2;
 constexpr size_t SPLIT_M_SINGLE_WEIGHT_DIM = 3;
 constexpr size_t SPLIT_K_SINGLE_WEIGHT_DIM = 2;
-constexpr size_t SPLIT_M_SCALE_DIM = 3;
-constexpr size_t SPLIT_M_PER_TOKEN_SCALE_DIM = 2;
-constexpr size_t SPLIT_K_SCALE_DIM = 3;
-constexpr size_t SPLIT_K_PER_TOKEN_SCALE_DIM = 3;
+// mx dim num
+constexpr size_t MX_SPLIT_M_SINGLE_X_DIM = 2;
+constexpr size_t MX_SPLIT_M_SINGLE_WEIGHT_DIM = 3;
+constexpr size_t MX_SPLIT_M_SCALE_DIM = 3;
+constexpr size_t MX_SPLIT_M_PER_TOKEN_SCALE_DIM = 2;
+constexpr size_t MX_SPLIT_K_SINGLE_X_DIM = 2;
+constexpr size_t MX_SPLIT_K_SINGLE_WEIGHT_DIM = 2;
+constexpr size_t MX_SPLIT_K_SCALE_DIM = 3;
+constexpr size_t MX_SPLIT_K_PER_TOKEN_SCALE_DIM = 3;
+
+constexpr size_t MX_TUPLE_X_DIM_INDEX = 0;
+constexpr size_t MX_TUPLE_WEIGHT_DIM_INDEX = 1;
+constexpr size_t MX_TUPLE_SCALE_DIM_INDEX = 2;
+constexpr size_t MX_TUPLE_PERTOKENSCALE_DIM_INDEX = 3;
+constexpr size_t MX_TUPLE_GROUP_NUMBER_DIM_INDEX = 4;
 
 constexpr int64_t PERTILE_GROUP_SIZE = 128;
 constexpr int64_t MXFP_DIVISOR_SIZE = 64;

@@ -29,20 +29,20 @@ typedef enum {
  * @domain aclnn_ops_infer
  *
  * @param [in] x:
- * 表示公式中的x，数据类型支持FLOAT16、BFLOAT16、INT8、FLOAT32、FLOAT8_E4M3、FLOAT8_E5M2、HIFLOAT8数据类型，数据格式支持ND，支持的最大长度为128个。
+ * 表示公式中的x，数据类型支持FLOAT16、BFLOAT16、INT8、FLOAT32、FLOAT8_E4M3FN、FLOAT8_E5M2、HIFLOAT8数据类型，数据格式支持ND，支持的最大长度为128个。
  * @param [in] weight:
- * 表示公式中的weight，数据类型支持FLOAT16、BFLOAT16、INT8、FLOAT32、INT4、FLOAT8_E4M3、FLOAT8_E5M2、HIFLOAT8数据类型，数据格式支持ND，支持的最大长度为128个。
+ * 表示公式中的weight，数据类型支持FLOAT16、BFLOAT16、INT8、FLOAT32、INT4、FLOAT8_E4M3FN、FLOAT8_E5M2、HIFLOAT8数据类型，数据格式支持ND，支持的最大长度为128个。
  * @param [in] biasOptional:
  * 表示公式中的bias，数据类型支持FLOAT16、FLOAT32、INT32、BFLOAT16数据类型，数据格式支持ND，支持的最大长度为128个。
  * @param [in] scaleOptional:
- * 表示量化参数，数据类型支持UINT64、BFLOAT16、FLOAT32、FLOAT8_E8M0数据类型，数据格式支持ND，支持的最大长度为128个。
+ * 表示量化参数，数据类型支持UINT64、INT64、BFLOAT16、FLOAT32、FLOAT8_E8M0数据类型，数据格式支持ND，支持的最大长度为128个。
  * @param [in] offsetOptional: 表示量化参数，数据类型支持FLOAT32数据类型，数据格式支持ND，支持的最大长度为128个。
  * @param [in] antiquantScaleOptional:
  * 表示伪量化参数，数据类型支持FLOAT16，BFLOAT16数据类型，数据格式支持ND，支持的最大长度为128个。
  * @param [in] antiquantOffsetOptional:
  * 表示伪量化参数，数据类型支持FLOAT16，BFLOAT16数据类型，数据格式支持ND，支持的最大长度为128个。
  * @param [in] perTokenScaleOptional:
- * 表示per token量化参数，数据类型支持FLOAT32、FLOAT8_E8M0数据类型，数据格式支持ND，支持的最大长度为1个。
+ * 表示per token量化参数，数据类型支持FLOAT32、FLOAT8_E8M0数据类型，数据格式支持ND，支持的最大长度和x的长度一致。
  * @param [in] groupListOptional: 可选参数，代表输入和输出分组轴上的索引情况，数据类型支持INT64，
  * 部分场景支持的最大长度为1024个（详见接口文档约束说明），其余场景支持的最大长度为128个。
  * @param [in] activationInputOptional: 可选参数，代表激活函数的反向输入。
