@@ -860,7 +860,7 @@ ge::graphStatus IFATiling::CheckQueryQuantParam4FullQuant(const gert::Shape dequ
 {
     auto queryShape = context_->query.shape->GetStorageShape();
     std::string layout(context_->layOut);
-    if (layout == "BSH") {
+    if (layout == "BSH" || layout == "BSH_NBSD") {
         OPS_ERR_IF(queryShape.GetDimNum() != (dequantScaleQueryShape.GetDimNum()),
             OPS_LOG_E(context_->opName,
                 "when the dtype of query is int8, the dim of dequantScaleQuery should be %d, but it is %d",
