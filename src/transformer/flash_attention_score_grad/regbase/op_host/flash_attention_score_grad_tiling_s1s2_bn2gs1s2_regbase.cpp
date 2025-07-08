@@ -528,7 +528,7 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetShapeAttrsInfo(
 
         const int64_t *qValue = actualSeqQlenTensor->GetData<int64_t>();
         const int64_t *kvValue = actualSeqKvlenTensor->GetData<int64_t>();
-        bool isAllSame = true;
+        bool isAllSame = (fBaseParams.sparseMode <= static_cast<uint32_t>(SparseMode::PREFIX_COMPRESS));
         int64_t lastQLen = 0;
         int64_t lastKvLen = 0;
         for (size_t i = 0; i < seqQShapeSize; i++) {
