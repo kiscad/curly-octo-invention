@@ -22,196 +22,202 @@
 namespace AscendC {
 namespace Impl {
 namespace Detail {
-template<bool isFp32, DTemplateType dTemplateType, S2TemplateType s2TemplateType, S1TemplateType s1TemplateType, bool hasOptInput, bool s2NonSplit, bool isPa>
+template<bool isFp32, DTemplateType dTemplateType, S2TemplateType s2TemplateType, S1TemplateType s1TemplateType, bool hasOptInput, bool s2NonSplit, bool isPa, bool hasRope>
 struct Bmm1ConstPolicySelector {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : MatmulPolicy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<>
-struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned64, S2TemplateType::Aligned256, S1TemplateType::Aligned128, false, false, false> {
+struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned192, S2TemplateType::Aligned128, S1TemplateType::Aligned128, true, false, false, true> {
+    template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
+    struct Result : FACustomMatmulPolicyS1s2AlignRope<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
+};
+
+template<>
+struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned64, S2TemplateType::Aligned256, S1TemplateType::Aligned128, false, false, false, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FACustomMatmulPolicyS1s2AlignDn<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<>
-struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned64, S2TemplateType::Aligned128, S1TemplateType::Aligned128, false, false, false> {
+struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned64, S2TemplateType::Aligned128, S1TemplateType::Aligned128, false, false, false, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FACustomMatmulPolicyS1s2AlignDn<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<>
-struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned128, S2TemplateType::Aligned128, S1TemplateType::Aligned128, false, false, false> {
+struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned128, S2TemplateType::Aligned128, S1TemplateType::Aligned128, false, false, false, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FACustomMatmulPolicyS1s2AlignDn<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<>
-struct Bmm1ConstPolicySelector<true, DTemplateType::Aligned64, S2TemplateType::Aligned128, S1TemplateType::Aligned128, false, false, false> {
+struct Bmm1ConstPolicySelector<true, DTemplateType::Aligned64, S2TemplateType::Aligned128, S1TemplateType::Aligned128, false, false, false, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FACustomMatmulPolicyS1s2Align<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<>
-struct Bmm1ConstPolicySelector<true, DTemplateType::Aligned128, S2TemplateType::Aligned128, S1TemplateType::Aligned128, false, false, false> {
+struct Bmm1ConstPolicySelector<true, DTemplateType::Aligned128, S2TemplateType::Aligned128, S1TemplateType::Aligned128, false, false, false, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FACustomMatmulPolicyS1s2Align<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<>
-struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned192, S2TemplateType::Aligned128, S1TemplateType::Aligned128, false, false, false> {
+struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned192, S2TemplateType::Aligned128, S1TemplateType::Aligned128, false, false, false, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FACustomMatmulPolicyS1s2AlignDn<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<>
-struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned256, S2TemplateType::Aligned128, S1TemplateType::Aligned128, false, false, false> {
+struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned256, S2TemplateType::Aligned128, S1TemplateType::Aligned128, false, false, false, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FACustomMatmulPolicyS1s2AlignDn<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<bool isFp32>
-struct Bmm1ConstPolicySelector<isFp32, DTemplateType::Aligned64, S2TemplateType::Aligned128, S1TemplateType::Aligned128, true, false, false> {
+struct Bmm1ConstPolicySelector<isFp32, DTemplateType::Aligned64, S2TemplateType::Aligned128, S1TemplateType::Aligned128, true, false, false, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FACustomMatmulPolicyS1s2Align<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<bool isFp32>
-struct Bmm1ConstPolicySelector<isFp32, DTemplateType::Aligned128, S2TemplateType::Aligned128, S1TemplateType::Aligned128, true, false, false> {
+struct Bmm1ConstPolicySelector<isFp32, DTemplateType::Aligned128, S2TemplateType::Aligned128, S1TemplateType::Aligned128, true, false, false, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FACustomMatmulPolicyS1s2Align<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<>
-struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned192, S2TemplateType::Aligned128, S1TemplateType::Aligned128, true, false, false> {
+struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned192, S2TemplateType::Aligned128, S1TemplateType::Aligned128, true, false, false, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FACustomMatmulPolicyS1s2Align<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<>
-struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned256, S2TemplateType::Aligned128, S1TemplateType::Aligned128, true, false, false> {
+struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned256, S2TemplateType::Aligned128, S1TemplateType::Aligned128, true, false, false, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FACustomMatmulPolicyS1s2Align<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 /* ------------------------------- S2 Non Split ------------------------------- */
 template<bool isFp32>
-struct Bmm1ConstPolicySelector<isFp32, DTemplateType::Aligned64, S2TemplateType::Aligned128, S1TemplateType::Aligned128, true, true, false> {
+struct Bmm1ConstPolicySelector<isFp32, DTemplateType::Aligned64, S2TemplateType::Aligned128, S1TemplateType::Aligned128, true, true, false, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FACustomMatmulPolicySdxl<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<bool isFp32>
-struct Bmm1ConstPolicySelector<isFp32, DTemplateType::Aligned128, S2TemplateType::Aligned128, S1TemplateType::Aligned128, true, true, false> {
+struct Bmm1ConstPolicySelector<isFp32, DTemplateType::Aligned128, S2TemplateType::Aligned128, S1TemplateType::Aligned128, true, true, false, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FACustomMatmulPolicySdxl<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<>
-struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned192, S2TemplateType::Aligned128, S1TemplateType::Aligned128, true, true, false> {
+struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned192, S2TemplateType::Aligned128, S1TemplateType::Aligned128, true, true, false, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FACustomMatmulPolicySdxl<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<>
-struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned256, S2TemplateType::Aligned128, S1TemplateType::Aligned128, true, true, false> {
+struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned256, S2TemplateType::Aligned128, S1TemplateType::Aligned128, true, true, false, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FACustomMatmulPolicySdxl<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<bool isFp32>
-struct Bmm1ConstPolicySelector<isFp32, DTemplateType::Aligned64, S2TemplateType::Aligned128, S1TemplateType::Aligned128, false, true, false> {
+struct Bmm1ConstPolicySelector<isFp32, DTemplateType::Aligned64, S2TemplateType::Aligned128, S1TemplateType::Aligned128, false, true, false, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FACustomMatmulPolicySdxl<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<bool isFp32>
-struct Bmm1ConstPolicySelector<isFp32, DTemplateType::Aligned128, S2TemplateType::Aligned128, S1TemplateType::Aligned128, false, true, false> {
+struct Bmm1ConstPolicySelector<isFp32, DTemplateType::Aligned128, S2TemplateType::Aligned128, S1TemplateType::Aligned128, false, true, false, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FACustomMatmulPolicySdxl<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<>
-struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned192, S2TemplateType::Aligned128, S1TemplateType::Aligned128, false, true, false> {
+struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned192, S2TemplateType::Aligned128, S1TemplateType::Aligned128, false, true, false, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FACustomMatmulPolicySdxl<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<>
-struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned256, S2TemplateType::Aligned128, S1TemplateType::Aligned128, false, true, false> {
+struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned256, S2TemplateType::Aligned128, S1TemplateType::Aligned128, false, true, false, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FACustomMatmulPolicySdxl<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 /* ------------------------------- S1 BaseSize 64 ------------------------------- */
 template<>
-struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned64, S2TemplateType::Aligned128, S1TemplateType::Aligned64, false, false, false> {
+struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned64, S2TemplateType::Aligned128, S1TemplateType::Aligned64, false, false, false, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FACustomMatmulPolicyS1s2Align<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<>
-struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned128, S2TemplateType::Aligned128, S1TemplateType::Aligned64, false, false, false> {
+struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned128, S2TemplateType::Aligned128, S1TemplateType::Aligned64, false, false, false, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FACustomMatmulPolicyS1s2Align<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<>
-struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned192, S2TemplateType::Aligned128, S1TemplateType::Aligned64, false, false, false> {
+struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned192, S2TemplateType::Aligned128, S1TemplateType::Aligned64, false, false, false, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FACustomMatmulPolicyS1s2Align<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<>
-struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned256, S2TemplateType::Aligned128, S1TemplateType::Aligned64, false, false, false> {
+struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned256, S2TemplateType::Aligned128, S1TemplateType::Aligned64, false, false, false, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FACustomMatmulPolicyS1s2Align<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<>
-struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned64, S2TemplateType::Aligned128, S1TemplateType::Aligned64, true, false, false> {
+struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned64, S2TemplateType::Aligned128, S1TemplateType::Aligned64, true, false, false, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FACustomMatmulPolicyS1s2Align<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<>
-struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned128, S2TemplateType::Aligned128, S1TemplateType::Aligned64, true, false, false> {
+struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned128, S2TemplateType::Aligned128, S1TemplateType::Aligned64, true, false, false, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FACustomMatmulPolicyS1s2Align<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<>
-struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned192, S2TemplateType::Aligned128, S1TemplateType::Aligned64, true, false, false> {
+struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned192, S2TemplateType::Aligned128, S1TemplateType::Aligned64, true, false, false, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FACustomMatmulPolicyS1s2Align<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<>
-struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned256, S2TemplateType::Aligned128, S1TemplateType::Aligned64, true, false, false> {
+struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned256, S2TemplateType::Aligned128, S1TemplateType::Aligned64, true, false, false, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FACustomMatmulPolicyS1s2Align<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<>
-struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned64, S2TemplateType::Aligned256, S1TemplateType::Aligned64, false, false, false> {
+struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned64, S2TemplateType::Aligned256, S1TemplateType::Aligned64, false, false, false, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FACustomMatmulPolicyS1s2Align<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<>
-struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned128, S2TemplateType::Aligned256, S1TemplateType::Aligned64, false, false, false> {
+struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned128, S2TemplateType::Aligned256, S1TemplateType::Aligned64, false, false, false, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FACustomMatmulPolicyS1s2Align<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<>
-struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned192, S2TemplateType::Aligned256, S1TemplateType::Aligned64, false, false, false> {
+struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned192, S2TemplateType::Aligned256, S1TemplateType::Aligned64, false, false, false, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FACustomMatmulPolicyS1s2DoubleBaseAlign<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
 template<>
-struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned256, S2TemplateType::Aligned256, S1TemplateType::Aligned64, false, false, false> {
+struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned256, S2TemplateType::Aligned256, S1TemplateType::Aligned64, false, false, false, false> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FACustomMatmulPolicyS1s2DoubleBaseAlign<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
@@ -329,8 +335,8 @@ struct Bmm2ConstPolicySelector<false, DTemplateType::Aligned256, S2TemplateType:
 };
 
 /* ------------------------------- Infer Policy ------------------------------- */
-template<bool isFp32, DTemplateType dTemplateType, S2TemplateType s2TemplateType, S1TemplateType s1TemplateType, bool hasOptInput, bool s2NonSplit>
-struct Bmm1ConstPolicySelector<isFp32, dTemplateType, s2TemplateType, s1TemplateType, hasOptInput, s2NonSplit, true> {
+template<bool isFp32, DTemplateType dTemplateType, S2TemplateType s2TemplateType, S1TemplateType s1TemplateType, bool hasOptInput, bool s2NonSplit, bool hasRope>
+struct Bmm1ConstPolicySelector<isFp32, dTemplateType, s2TemplateType, s1TemplateType, hasOptInput, s2NonSplit, true, hasRope> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FACustomMatmulPolicyPa<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };

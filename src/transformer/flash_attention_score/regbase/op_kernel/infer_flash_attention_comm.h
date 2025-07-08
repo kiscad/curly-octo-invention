@@ -53,21 +53,21 @@ static constexpr bool IFA_MLA = false;
 #define S1S2_TEMPLATE \
     template <typename INPUT_T, typename T, ImplModeEnum implMode, LayOutTypeEnum layout, \
     S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType, \
-    DTemplateType dVTemplateType, PseTypeEnum pseMode, bool hasAtten, bool hasDrop, \
+    DTemplateType dVTemplateType, PseTypeEnum pseMode, bool hasAtten, bool hasDrop, bool hasRope, \
     bool s2NonSplit, typename OUTPUT_T, bool isInfer, bool isPa>
 
 #define S1S2_TEMPLATE_ARGS \
     INPUT_T, T, implMode, layout, s1TemplateType, s2TemplateType, dTemplateType, dVTemplateType, \
-    pseMode, hasAtten, hasDrop, s2NonSplit, OUTPUT_T, isInfer, isPa
+    pseMode, hasAtten, hasDrop, hasRope, s2NonSplit, OUTPUT_T, isInfer, isPa
 
 #define TEMPLATE_INTF \
     template <typename INPUT_T, typename T, ImplModeEnum implMode, LayOutTypeEnum layout, \
     S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType, \
-    DTemplateType dVTemplateType, PseTypeEnum pseMode, bool hasAtten, bool hasDrop, \
+    DTemplateType dVTemplateType, PseTypeEnum pseMode, bool hasAtten, bool hasDrop, bool hasRope,\
     bool s2NonSplit, typename OUTPUT_T, bool isInfer, bool isPa, bool useDn>
 
 #define TEMPLATE_INTF_ARGS \
     INPUT_T, T, implMode, layout, s1TemplateType, s2TemplateType, dTemplateType, dVTemplateType, \
-    pseMode, hasAtten, hasDrop, s2NonSplit, OUTPUT_T, isInfer, isPa, useDn
+    pseMode, hasAtten, hasDrop, hasRope, s2NonSplit, OUTPUT_T, isInfer, isPa, useDn
 
 #endif  // INFER_FLASH_ATTENTION_COMM_H

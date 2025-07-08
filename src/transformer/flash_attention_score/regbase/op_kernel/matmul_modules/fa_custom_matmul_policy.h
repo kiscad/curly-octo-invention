@@ -17,6 +17,8 @@
 
 #include "copy_cube_in/copy_cube_in_s1s2_align/fa_copy_cube_in_left_s1s2_align.h"
 #include "copy_cube_in/copy_cube_in_s1s2_align/fa_copy_cube_in_right_s1s2_align.h"
+#include "copy_cube_in/copy_cube_in_s1s2_align/fa_copy_cube_in_left_s1s2_align_rope.h"
+#include "copy_cube_in/copy_cube_in_s1s2_align/fa_copy_cube_in_right_s1s2_align_rope.h"
 #include "copy_cube_in/copy_cube_in_s1s2_align/fa_copy_cube_in_right_s1s2_doublebase_align.h"
 #include "copy_cube_in/copy_cube_in_s1s2_align_dn/fa_copy_cube_in_left_s1s2_align_dn.h"
 #include "copy_cube_in/copy_cube_in_s1s2_align_dn/fa_copy_cube_in_right_s1s2_align_dn.h"
@@ -119,6 +121,16 @@ public:
     using UserDefDataType = FaPaFlagData;
     using CubeInBufferB = FACubeInBufferGeneral<IMPL, MatmulInputBType<B_TYPE, typename B_TYPE::T> , MM_CFG>;
     using CopyCubeInB = FaCopyCube2InRightPa<IMPL, MatmulInputBType<B_TYPE, typename B_TYPE::T>, MM_CFG>;
+};
+
+template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
+class FACustomMatmulPolicyS1s2AlignRope : public MatmulPolicy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE> {
+public:
+    using UserDefDataType = FAFlagDataWhole<true>;
+    using CubeInBufferA = FACubeInBufferGeneral<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
+    using CopyCubeInA = FACopyCubeInLeftS1s2AlignRope<IMPL, MatmulInputAType<A_TYPE, typename A_TYPE::T>, MM_CFG>;
+    using CubeInBufferB = FACubeInBufferGeneral<IMPL, MatmulInputBType<B_TYPE, typename A_TYPE::T>, MM_CFG>;
+    using CopyCubeInB = FACopyCubeInRightS1s2AlignRope<IMPL, MatmulInputBType<B_TYPE, typename A_TYPE::T>, MM_CFG>;
 };
 }
 }

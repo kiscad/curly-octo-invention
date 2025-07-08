@@ -291,6 +291,7 @@ struct ConstInfo<true> {
     uint32_t s2BaseSize;
     int64_t dSize;
     int64_t dSizeV;
+    int64_t dSizeRope;
     int64_t gSize; // g轴的大小
     int64_t n2Size;
     int64_t s1Size; // s1总大小
@@ -341,6 +342,24 @@ struct ConstInfo<true> {
     int64_t s1BaseDv;
     int64_t s2BaseDv;
     int64_t s1OuterSize;
+
+    // rope参数
+    int64_t s1DR;
+    int64_t gS1DR;
+    int64_t n2GS1DR;
+    int64_t s2DR;
+    int64_t n2S2DR;
+    int64_t gDR;
+    int64_t n2DR;
+    int64_t bN2DR;
+    int64_t n2GDR;
+    int64_t bN2GDR;
+    int64_t s2BaseN2DR;
+    int64_t s2BaseBN2DR;
+    int64_t s1BaseN2GDR;
+    int64_t s1BaseBN2GDR;
+    int64_t s1BaseDR;
+    int64_t s2BaseDR;
 
     // matmul跳读参数
     int64_t mm1Ka;
@@ -423,6 +442,7 @@ struct ConstInfo<false> {
     uint32_t s2BaseSize;
     int64_t dSize;
     int64_t dSizeV;
+    int64_t dSizeRope;
     int64_t gSize; // g轴的大小
     int64_t n2Size;
     int64_t s1Size; // s1总大小
@@ -473,6 +493,24 @@ struct ConstInfo<false> {
     int64_t s1BaseDv;
     int64_t s2BaseDv;
     int64_t s1OuterSize;
+
+    // rope参数
+    int64_t s1DR;
+    int64_t gS1DR;
+    int64_t n2GS1DR;
+    int64_t s2DR;
+    int64_t n2S2DR;
+    int64_t gDR;
+    int64_t n2DR;
+    int64_t bN2DR;
+    int64_t n2GDR;
+    int64_t bN2GDR;
+    int64_t s2BaseN2DR;
+    int64_t s2BaseBN2DR;
+    int64_t s1BaseN2GDR;
+    int64_t s1BaseBN2GDR;
+    int64_t s1BaseDR;
+    int64_t s2BaseDR;
 
     // matmul跳读参数
     int64_t mm1Ka;

@@ -383,8 +383,8 @@ using namespace AscendC;
 
 #if __CCE_AICORE__ == 310
 template<uint8_t KernelTypeKey, uint8_t implMode, uint8_t layout, uint16_t s1TemplateType, uint16_t s2TemplateType,
-    uint16_t dTemplateType, uint16_t dvTemplateType, uint8_t pseMode, bool hasAtten, bool hasDrop, bool s2NonSplit,
-    uint8_t outDtype, uint8_t regbase>
+    uint16_t dTemplateType, uint16_t dvTemplateType, uint8_t pseMode, bool hasAtten, bool hasDrop, bool hasRope,
+    bool s2NonSplit, uint8_t outDtype, uint8_t regbase>
 __global__ __aicore__ void
 flash_attention_score(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value, __gm__ uint8_t *pse,
                       __gm__ uint8_t *dropMask, __gm__ uint8_t *paddingMask, __gm__ uint8_t *attenMask,
@@ -431,10 +431,10 @@ flash_attention_score(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t
         #endif
         return;
     } else {
-        flash_attention_score_regbase<implMode, layout, s1TemplateType, s2TemplateType, dTemplateType, dvTemplateType, pseMode,
-            hasAtten, hasDrop, s2NonSplit, outDtype, regbase>(query, key, value, pse, dropMask, paddingMask, attenMask,
-            prefix, actualSeqLengths, actualSeqLengthsKv,
-            qStartIdx, kvStartIdx, deqScaleQ, deqScaleK, deqScaleV, softmaxMax, softmaxSum, softmaxOut, attentionOut,
+        flash_attention_score_regbase<implMode, layout, s1TemplateType, s2TemplateType, dTemplateType, dvTemplateType,
+            pseMode, hasAtten, hasDrop, hasRope, s2NonSplit, outDtype, regbase>(query, key, value, pse, dropMask,
+            paddingMask, attenMask, prefix, actualSeqLengths, actualSeqLengthsKv, qStartIdx, kvStartIdx, deqScaleQ,
+            deqScaleK, deqScaleV, queryRope, keyRope, softmaxMax, softmaxSum, softmaxOut, attentionOut,
             workspace, tiling);
     }
 #else

@@ -23,7 +23,7 @@ const std::array<const aclTensor *, 4> FlashAttentionScore(
     const aclIntArray *prefixOptional, const aclIntArray *actualSeqQLenOptional,
     const aclIntArray *actualSeqKvLenOptional, const aclIntArray *qStartIdxOptional,
     const aclIntArray *kvStartIdxOptional, const aclTensor *dScaleQOptional, const aclTensor *dScaleKOptional,
-    const aclTensor *dScaleVOptional, const aclTensor *queryRope, const aclTensor *keyRope, 
+    const aclTensor *dScaleVOptional, const aclTensor *queryRopeOptional, const aclTensor *keyRopeOptional, 
     double scaleValue, double keepProb, int64_t preTockens,
     int64_t nextTockens, int64_t headNum, const char *inputLayout, int64_t innerPrecise,
     int64_t sparseMode, int64_t pseType, int64_t seed, int64_t offset, int64_t outDtype,
@@ -31,8 +31,8 @@ const std::array<const aclTensor *, 4> FlashAttentionScore(
 {
     L0_DFX(FlashAttentionScore, query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional,
            attenMaskOptional, prefixOptional, actualSeqQLenOptional, actualSeqKvLenOptional, qStartIdxOptional,
-           kvStartIdxOptional, dScaleQOptional, dScaleKOptional, dScaleVOptional, queryRope, keyRope, scaleValue, keepProb,
-           preTockens, nextTockens, headNum, inputLayout, innerPrecise, sparseMode,
+           kvStartIdxOptional, dScaleQOptional, dScaleKOptional, dScaleVOptional, queryRopeOptional, keyRopeOptional,
+           scaleValue, keepProb, preTockens, nextTockens, headNum, inputLayout, innerPrecise, sparseMode,
            pseType, seed, offset, outDtype);
 
     if (realShiftOptional == nullptr) {
@@ -55,6 +55,12 @@ const std::array<const aclTensor *, 4> FlashAttentionScore(
     }
     if (dScaleVOptional == nullptr) {
         dScaleVOptional = executor->AllocTensor(DataType::DT_FLOAT, Format::FORMAT_ND, Format::FORMAT_ND);
+    }
+    if (queryRopeOptional == nullptr) {
+        queryRopeOptional = executor->AllocTensor(query->GetDataType(), Format::FORMAT_ND, Format::FORMAT_ND);
+    }
+    if (keyRopeOptional == nullptr) {
+        keyRopeOptional = executor->AllocTensor(query->GetDataType(), Format::FORMAT_ND, Format::FORMAT_ND);
     }
 
     const aclTensor *prefixOptionalTensor = nullptr;
@@ -126,7 +132,7 @@ const std::array<const aclTensor *, 4> FlashAttentionScore(
                            OP_INPUT(query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional,
                                     attenMaskOptional, prefixOptionalTensor, actualSeqQLen, actualSeqKvLen,
                                     qStartIdxOptionalTensor, kvStartIdxOptionalTensor, dScaleQOptional, dScaleKOptional,
-                                    dScaleVOptional, queryRope, keyRope),
+                                    dScaleVOptional, queryRopeOptional, keyRopeOptional),
                            OP_OUTPUT(softmaxMaxOut, softmaxSumOut, softmaxOutOut, attentionOutOut),
                            OP_ATTR(static_cast<float>(scaleValue), static_cast<float>(keepProb),
                                    preTockens, nextTockens, headNum, inputLayout, innerPrecise,
@@ -140,7 +146,7 @@ const std::array<const aclTensor *, 4> FlashAttentionScore(
         FlashAttentionScore,
         OP_INPUT(query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional,
                  prefixOptionalTensor, actualSeqQLen, actualSeqKvLen, qStartIdxOptionalTensor, kvStartIdxOptionalTensor,
-                 dScaleQOptional, dScaleKOptional, dScaleVOptional, queryRope, keyRope),
+                 dScaleQOptional, dScaleKOptional, dScaleVOptional, queryRopeOptional, keyRopeOptional),
         OP_OUTPUT(softmaxMaxOut, softmaxSumOut, softmaxOutOut, attentionOutOut),
         OP_ATTR(static_cast<float>(scaleValue), static_cast<float>(keepProb), preTockens,
                 nextTockens, headNum, inputLayout, innerPrecise, sparseMode, pseType,

@@ -67,6 +67,7 @@ public:
     int64_t alignedS2;
     int64_t dSize;
     int64_t dSizeV;
+    int64_t dSizeRope;
     float keepProb;
     float scaleValue;
     int64_t preTokens;
@@ -155,6 +156,10 @@ public:
     int64_t get_dSizeV() const {return dSizeV;}
 
     void set_dSizeV(int64_t dSizeV) {this->dSizeV = dSizeV;}
+
+    int64_t get_dSizeRope() const {return dSizeRope;}
+
+    void set_dSizeRope(int64_t dSizeRope) {this->dSizeRope = dSizeRope;}
 
     float get_keepProb() const {return keepProb;}
 

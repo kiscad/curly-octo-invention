@@ -62,6 +62,28 @@ struct FaPaFlagData {
     uint32_t paBlockNumSum;
 };
 
+template<bool hasRope>
+struct FAFlagDataWhole {
+    FAFlagData baseFlag;
+};
+
+template<>
+struct FAFlagDataWhole<false> {
+    FAFlagData baseFlag;
+};
+
+template<>
+struct FAFlagDataWhole<true> {
+    FAFlagData baseFlag;
+    uint64_t qRopeAddr;  // query_rope address
+    uint64_t kRopeAddr;  // key_rope address
+    uint64_t ropeOffset;  // address offset
+    uint32_t ropeKa;  // mm1 query_rope stride
+    uint32_t ropeKb;  // mm1 key_rope stride
+    uint16_t dSize;  // query dSize
+    uint16_t dSizeRope;  // query_rope dSize
+};
+
 static constexpr AscendC::TQueConfig TSCM_CONFIG = {.nd2nz = false,
     .nz2nd = false,
     .scmBlockGroup = true,

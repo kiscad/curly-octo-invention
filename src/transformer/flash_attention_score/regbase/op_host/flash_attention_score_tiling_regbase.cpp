@@ -77,6 +77,8 @@ static const int64_t INVALID_ROW_SPARSE_RATIO = 6L;
 static const int64_t D_Q_SCALE_INDEX = 12L;
 static const int64_t D_K_SCALE_INDEX = 13L;
 static const int64_t D_V_SCALE_INDEX = 14L;
+static const int64_t QUERY_ROPE_INDEX = 15L;
+static const int64_t KEY_ROPE_INDEX = 16L;
 static const int64_t D_SCALE_DIM_NUM_4 = 4L;
 static const int64_t D_SCALE_DIM_NUM_0 = 0L;
 static const int64_t D_SCALE_DIM_NUM_1 = 1L;
@@ -285,6 +287,7 @@ protected:
         gSize = 0LL;
         dSize = 0LL;
         dSizeV = 0LL;
+        dSizeRope = 0LL;
         n1Size = 0LL;
         n2Size = 0LL;
         s1Size = 0LL;
@@ -358,9 +361,9 @@ protected:
     bool AnalyzeLayout();
     bool AnalyzeTndLayout(const gert::Shape &queryShape, const gert::Shape &keyShape, const gert::Shape &valueShape);
     bool Analyze3DimLayout(const gert::Shape &queryShape, const gert::Shape &keyShape, const gert::Shape &valueShape,
-                           size_t layoutLen);
+                           size_t layoutLen, const gert::Shape *queryRopeShape);
     bool Analyze4DimLayout(const gert::Shape &queryShape, const gert::Shape &keyShape, const gert::Shape &valueShape,
-                           size_t layoutLen);
+                           size_t layoutLen, const gert::Shape *queryRopeShape);
     bool AnalyzeTndPseOptionalInput(PseShapeType &pseShapeType, const gert::Shape &pseShapeDims, size_t pseDimNum,
                                     int64_t pseBSize);
     bool AnalyzeGeneralPseOptionalInput(PseShapeType &pseShapeType, const gert::Shape &pseShapeDims, size_t pseDimNum,
@@ -375,6 +378,7 @@ protected:
     bool AnalyzeAttenOptionalInput();
     bool AnalyzeDropOptionalInput();
     bool AnalyzeFp8OptionalInput();
+    bool AnalyzeRopeOptionalInput();
     bool AnalyzeOptionalInput();
     virtual void CalcS1S2BasicBlock() = 0;
     virtual void CalcDBasicBlock() = 0;
@@ -419,6 +423,7 @@ protected:
     int64_t gSize;
     int64_t dSize;
     int64_t dSizeV;
+    int64_t dSizeRope;
     int64_t n1Size;
     int64_t n2Size;
     int64_t s1Size;
@@ -472,6 +477,7 @@ protected:
     bool dropMaskOuter = false;
     bool splitS2 = true;
     bool regbase = false;
+    bool hasRope = false;
 
     DTemplateType dVTemplateType = DTemplateType::DTEMPLATEBOTTOM;
     FlashAttentionScoreSimplifiedTilingData *tilingData = context_->GetTilingData<FlashAttentionScoreSimplifiedTilingData>();
@@ -677,13 +683,26 @@ bool FlashAttentionScoreConstTiling::AnalyzeLayout()
     auto &keyShape = context_->GetInputShape(1)->GetStorageShape();
     auto &valueShape = context_->GetInputShape(2)->GetStorageShape();
 
+    auto queryRope = context_->GetOptionalInputShape(QUERY_ROPE_INDEX);
+    bool hasQueryRope = queryRope != nullptr && queryRope->GetStorageShape().GetDimNum() != 0;
+    auto keyRope = context_->GetOptionalInputShape(KEY_ROPE_INDEX);
+    bool hasKeyRope = keyRope != nullptr && keyRope->GetStorageShape().GetDimNum() != 0;
+    if (hasQueryRope ^ hasKeyRope) {
+        OPS_LOG_E(opName, "query_rope and key_rope should be present or absent at the same time, check this.");
+        return false;
+    }
+    dSizeRope = 0; // init dSizeRope
+    hasRope = hasQueryRope && hasKeyRope;
+    const gert::Shape *queryRopeShape = hasQueryRope ? &queryRope->GetStorageShape() : nullptr;
+    const gert::Shape *keyRopeShape = hasQueryRope ? &keyRope->GetStorageShape() : nullptr;
+
     size_t layoutLen = strlen(inputLayout);
     OPS_LOG_D(context_, "get input_layout [%s].", inputLayout);
     OPS_ERR_IF(queryShape.GetDimNum() != layoutLen || keyShape.GetDimNum() != layoutLen ||
                valueShape.GetDimNum() != layoutLen,
                OPS_REPORT_VECTOR_INNER_ERR(opName, "invalid layout[%s].", inputLayout), return false);
-    OPS_ERR_IF(!Analyze3DimLayout(queryShape, keyShape, valueShape, layoutLen) ||
-               !Analyze4DimLayout(queryShape, keyShape, valueShape, layoutLen),
+    OPS_ERR_IF(!Analyze3DimLayout(queryShape, keyShape, valueShape, layoutLen, queryRopeShape)||
+               !Analyze4DimLayout(queryShape, keyShape, valueShape, layoutLen, queryRopeShape),
                OPS_REPORT_VECTOR_INNER_ERR(opName, "get unsupported layout: %s", inputLayout), return false);
     OPS_ERR_IF(gSize == 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "gSize is zero"), return false);
     OPS_ERR_IF(n2Size == 0, OPS_REPORT_VECTOR_INNER_ERR(opName, "n2Size is zero"), return false);
@@ -787,11 +806,13 @@ bool FlashAttentionScoreConstTiling::AnalyzeTndLayout(const gert::Shape &querySh
 }
 
 bool FlashAttentionScoreConstTiling::Analyze3DimLayout(const gert::Shape &queryShape, const gert::Shape &keyShape,
-                                                       const gert::Shape &valueShape, size_t layoutLen)
+                                                       const gert::Shape &valueShape, size_t layoutLen,
+                                                       const gert::Shape *queryRopeShape)
 {
     int64_t h1 = 0;
     int64_t h2 = 0;
     int64_t h3 = 0;
+    int64_t hRope = 0;
     if (layoutLen == 3UL) {
         if (inputLayout[0] == 'B' && inputLayout[1] == 'S' && inputLayout[DIM_NUM_2] == 'H') { // 2: H idx
             s1Size = queryShape.GetDim(1);
@@ -800,6 +821,9 @@ bool FlashAttentionScoreConstTiling::Analyze3DimLayout(const gert::Shape &queryS
             h1 = queryShape.GetDim(2); // 2: H idx
             h2 = keyShape.GetDim(2);   // 2: H idx
             h3 = valueShape.GetDim(2);   // 2: H idx
+            if (hasRope) {
+                hRope = queryRopeShape->GetDim(DIM_NUM_2);
+            }
             s1StrideSize = h1;
             s2StrideSize = h2;
             inputParamsRegbase_->set_layoutType(static_cast<uint8_t>(LayoutType::LAYOUT_BSH));
@@ -811,6 +835,9 @@ bool FlashAttentionScoreConstTiling::Analyze3DimLayout(const gert::Shape &queryS
             h1 = queryShape.GetDim(2); // 2: H idx
             h2 = keyShape.GetDim(2);   // 2: H idx
             h3 = valueShape.GetDim(2);   // 2: H idx
+            if (hasRope) {
+                hRope = queryRopeShape->GetDim(DIM_NUM_2);
+            }
             s1StrideSize = h1 * bSize;
             s2StrideSize = h2 * bSize;
             inputParamsRegbase_->set_layoutType(static_cast<uint8_t>(LayoutType::LAYOUT_SBH));
@@ -821,6 +848,10 @@ bool FlashAttentionScoreConstTiling::Analyze3DimLayout(const gert::Shape &queryS
             h1 = n1Size * dSize;
             h2 = n2Size * dSize;
             h3 = n2Size * dSizeV;
+            if (hasRope) {
+                dSizeRope = queryRopeShape->GetDim(DIM_NUM_2);
+            }
+            hRope = n1Size * dSizeRope;
             s1StrideSize = gSize * n2Size * dSize;
             s2StrideSize = n2Size * dSize;
             inputParamsRegbase_->set_layoutType(static_cast<uint8_t>(LayoutType::LAYOUT_TND));
@@ -832,8 +863,12 @@ bool FlashAttentionScoreConstTiling::Analyze3DimLayout(const gert::Shape &queryS
         OPS_ERR_IF(h1 % n1Size != 0,
                    OPS_REPORT_VECTOR_INNER_ERR(opName, "h1 [%ld] should be a multiple of n1Size [%ld].", h1, n1Size),
                    return false);
+        OPS_ERR_IF(hRope % n1Size != 0,
+                   OPS_REPORT_VECTOR_INNER_ERR(opName, "hRope [%ld] should be a multiple of n1Size [%ld].", h1, n1Size),
+                   return false);
         dSize = h1 / n1Size;
         gSize = h1 / h2;
+        dSizeRope = hRope / n1Size;
         n2Size = h2 / dSize;
         dSizeV = h3 / n2Size;
     }
@@ -842,7 +877,8 @@ bool FlashAttentionScoreConstTiling::Analyze3DimLayout(const gert::Shape &queryS
 }
 
 bool FlashAttentionScoreConstTiling::Analyze4DimLayout(const gert::Shape &queryShape, const gert::Shape &keyShape,
-                                                       const gert::Shape &valueShape, size_t layoutLen)
+                                                       const gert::Shape &valueShape, size_t layoutLen,
+                                                       const gert::Shape *queryRopeShape)
 {
     if (layoutLen == 4UL) {
         // 2: N idx, 3: D idx
@@ -859,6 +895,9 @@ bool FlashAttentionScoreConstTiling::Analyze4DimLayout(const gert::Shape &queryS
             gSize = queryShape.GetDim(2) / n2Size; // 2: N idx
             dSize = queryShape.GetDim(3);          // 3: D idx
             dSizeV = valueShape.GetDim(3);          // 3: D idx
+            if (hasRope) {
+                dSizeRope = queryRopeShape->GetDim(DIM_NUM_3);
+            }
             s1StrideSize = gSize * n2Size * dSize;
             s2StrideSize = n2Size * dSize;
             inputParamsRegbase_->set_layoutType(static_cast<uint8_t>(LayoutType::LAYOUT_BSND));
@@ -878,6 +917,9 @@ bool FlashAttentionScoreConstTiling::Analyze4DimLayout(const gert::Shape &queryS
             s2Size = keyShape.GetDim(2);   // 2: S idx
             dSize = queryShape.GetDim(3);  // 3: D idx
             dSizeV = valueShape.GetDim(3);  // 3: D idx
+            if (hasRope) {
+                dSizeRope = queryRopeShape->GetDim(DIM_NUM_3);
+            }
             s1StrideSize = dSize;
             s2StrideSize = dSize;
             inputParamsRegbase_->set_layoutType(static_cast<uint8_t>(LayoutType::LAYOUT_BNSD));
@@ -900,6 +942,11 @@ ge::graphStatus FlashAttentionScoreConstTiling::GetShapeAttrsInfo()
     OPS_ERR_IF(!AnalyzeAttrs() || !AnalyzeDtype() || !AnalyzeLayout() || !AnalyzeOptionalInput(),
                OPS_REPORT_VECTOR_INNER_ERR(opName, "fail to analyze context info."), return ge::GRAPH_FAILED);
 
+    if (hasRope && (dSize != 128 || dSizeRope != 64)) {
+        OPS_REPORT_VECTOR_INNER_ERR(opName, "MLA concat only support dSize=128, dSizeRope=64.");
+        return ge::GRAPH_FAILED;
+    }
+
     alignedS1 = AlignUp(s1Size, FRACTAL_NUM);
     alignedS2 = AlignUp(s2Size, FRACTAL_NUM);
     alignedD = AlignUp(dSize, FRACTAL_NUM);
@@ -918,6 +965,7 @@ ge::graphStatus FlashAttentionScoreConstTiling::GetShapeAttrsInfo()
     inputParamsRegbase_->set_s2Size(s2Size);
     inputParamsRegbase_->set_dSize(dSize);
     inputParamsRegbase_->set_dSizeV(dSizeV);
+    inputParamsRegbase_->set_dSizeRope(dSizeRope);
     inputParamsRegbase_->set_keepProb(keepProb);
     inputParamsRegbase_->set_scaleValue(scaleValue);
     inputParamsRegbase_->set_alignedS2(alignedS2);
@@ -1994,7 +2042,7 @@ protected:
 
     int64_t CalcTotalSize() override {
         int64_t totalSize = bSize * n2Size * gSize * multiCoreParamsRegbase_->get_s1OuterSize();
-        if (totalSize < aicNum && implMode != ImplMode::AA_INVALID_LINE_HIGH_PRECISION &&
+        if (totalSize < aicNum && implMode != ImplMode::AA_INVALID_LINE_HIGH_PRECISION && !hasRope &&
             inputDtypeBytes != DATA_TYPE_FP32 && inputDtypeBytes != DATA_TYPE_FP8 && dBasicBlock <= NUM_256) {
             if (s2Size > NUM_1024 && !hasAttenMask && !hasPse && !hasDropOut) {
                 s2TemplateType = STemplateType::ALIGNED_256;
@@ -2011,7 +2059,7 @@ protected:
 
     void CalcDBasicBlock() override {
         /* 先确定D的基本块，确定的逻辑是按照64来分档 */
-        dBasicBlock = AlignUp(dSize, D_TEMPLATE_SPLIT_SIZE);
+        dBasicBlock = AlignUp(dSize + dSizeRope, D_TEMPLATE_SPLIT_SIZE);
         switch (dBasicBlock) {
             case NUM_64:
                 dTemplateType = DTemplateType::ALIGNED_64;
@@ -2043,7 +2091,7 @@ protected:
             (s1Size % DN_S1_128 == 0) &&
             (s2Size % MIN_DN_S2 == 0) &&
             !hasAttenMask && !hasPse && !hasDropOut && (inputDtypeBytes != DATA_TYPE_FP32) && 
-            (inputDtypeBytes != DATA_TYPE_FP8)) {
+            (inputDtypeBytes != DATA_TYPE_FP8) && !hasRope) {
             s1TemplateType = STemplateType::ALIGNED_128;
             s2TemplateType = STemplateType::ALIGNED_256;
             s1BasicBlock = NUM_128;
@@ -2063,7 +2111,8 @@ protected:
             s2TemplateType = STemplateType::ALIGNED_128;
             s1BasicBlock = NUM_128;
             s2BasicBlock = NUM_128;
-            if (s2Size <= NUM_128 && (inputDtypeBytes != DATA_TYPE_FP32) && (inputDtypeBytes != DATA_TYPE_FP8)) {
+            if (s2Size <= NUM_128 && (inputDtypeBytes != DATA_TYPE_FP32) && (inputDtypeBytes != DATA_TYPE_FP8)
+                && !hasRope) {
                 s2NonSplit = true;
             }
         }
@@ -2107,7 +2156,7 @@ protected:
         return GET_TPL_TILING_KEY(0, static_cast<uint8_t>(implMode), static_cast<uint8_t>(LayoutEnum::BSND),
             static_cast<uint16_t>(s1TemplateType), static_cast<uint16_t>(s2TemplateType),
             static_cast<uint16_t>(dTemplateType), static_cast<uint16_t>(dVTemplateType), pseMode, hasAttenMask,
-            hasDropOut, s2NonSplit, static_cast<uint8_t>(outDtype), static_cast<uint8_t>(regbase));
+            hasDropOut, hasRope, s2NonSplit, static_cast<uint8_t>(outDtype), static_cast<uint8_t>(regbase));
     }
 
     bool IsCapable() override
@@ -2131,7 +2180,7 @@ protected:
             bmm2ResBlockSize = 512L;
         }
         bool useDn = (!hasPse && !hasAttenMask && !hasDropOut && !s2NonSplit && s1BasicBlock != NUM_64
-                      && dVBasicBlock <= NUM_256);
+                      && dVBasicBlock <= NUM_256 && !hasRope);
         if ((!useDn && dSize > MIN_D_TO_USE_WORKSPACE) ||
             (useDn && dSize > DN_MIN_D_TO_USE_WORKSPACE)) {
             bmm2Bytes = s1BasicBlock * bmm2ResBlockSize * calcTypeSize;
@@ -2180,7 +2229,7 @@ protected:
     int64_t CalcTotalSize() override {
         int64_t totalSize = bSize * n2Size * gSize * multiCoreParamsRegbase_->get_s1OuterSize();
         if (totalSize < static_cast<int64_t>(aicNum) && implMode != ImplMode::AA_INVALID_LINE_HIGH_PRECISION &&
-            inputDtypeBytes != DATA_TYPE_FP32 && dBasicBlock <= NUM_256) {
+            inputDtypeBytes != DATA_TYPE_FP32 && dBasicBlock <= NUM_256 && !hasRope) {
             if (s2Size > NUM_1024 && !hasAttenMask && !hasPse && !hasDropOut) {
                 s2TemplateType = STemplateType::ALIGNED_256;
                 s2BasicBlock = NUM_256;
@@ -2196,7 +2245,7 @@ protected:
 
     void CalcDBasicBlock() override {
         /* 先确定D的基本块，确定的逻辑是按照64来分档 */
-        dBasicBlock = AlignUp(dSize, D_TEMPLATE_SPLIT_SIZE);
+        dBasicBlock = AlignUp(dSize + dSizeRope, D_TEMPLATE_SPLIT_SIZE);
         switch (dBasicBlock) {
             case NUM_64:
                 dTemplateType = DTemplateType::ALIGNED_64;
@@ -2239,7 +2288,7 @@ protected:
             s2TemplateType = STemplateType::ALIGNED_128;
             s1BasicBlock = NUM_128;
             s2BasicBlock = NUM_128;
-            if (s2Size <= NUM_128 && (inputDtypeBytes != DATA_TYPE_FP32)) {
+            if (s2Size <= NUM_128 && (inputDtypeBytes != DATA_TYPE_FP32) && !hasRope) {
                 s2NonSplit = true;
             }
         }
@@ -2321,7 +2370,7 @@ protected:
         return GET_TPL_TILING_KEY(0, static_cast<uint8_t>(implMode), static_cast<uint8_t>(LayoutEnum::TND),
             static_cast<uint16_t>(s1TemplateType), static_cast<uint16_t>(s2TemplateType),
             static_cast<uint16_t>(dTemplateType), static_cast<uint16_t>(dTemplateType), pseMode, hasAttenMask,
-            hasDropOut, s2NonSplit, 0, static_cast<uint8_t>(regbase));
+            hasDropOut, hasRope, s2NonSplit, 0, static_cast<uint8_t>(regbase));
     }
 
     bool IsCapable() override

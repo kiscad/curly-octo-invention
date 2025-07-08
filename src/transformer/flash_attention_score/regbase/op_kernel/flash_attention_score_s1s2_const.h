@@ -127,8 +127,8 @@ __aicore__ constexpr uint16_t Align64Func(uint16_t data) {
 }
 
 __aicore__ constexpr MatmulConfig GetMm2Cfg(
-    bool isFp32, S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dQTemplateType, DTemplateType dVTemplateType,
-    PseTypeEnum pseMode, bool hasAtten, bool hasDrop)
+    bool isFp32, S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dQTemplateType,
+    DTemplateType dVTemplateType, PseTypeEnum pseMode, bool hasAtten, bool hasDrop)
 {
     if (isFp32) {
         if ((uint16_t)dVTemplateType > (uint16_t)DTemplateType::Aligned256) {
@@ -215,9 +215,9 @@ __aicore__ constexpr bool IsFp8OnlyWithAttenMask(
 
 __aicore__ constexpr bool IsDn(
     bool isFp32, PseTypeEnum pseMode, bool hasAtten, bool hasDrop, bool s2NonSplit, bool isS1Base64,
-    DTemplateType dTemplateType) {
+    DTemplateType dTemplateType, bool hasRope) {
     if (!isFp32 && !ContainOptionalInput(pseMode, hasAtten, hasDrop) && !s2NonSplit && !isS1Base64 &&
-        (uint16_t)dTemplateType <= (uint16_t)DTemplateType::Aligned256) {
+        (uint16_t)dTemplateType <= (uint16_t)DTemplateType::Aligned256 && !hasRope) {
         return true;
     }
     return false;
@@ -252,8 +252,8 @@ template <typename INPUT_T, typename T = INPUT_T, ImplModeEnum implMode = ImplMo
     S1TemplateType s1TemplateType = S1TemplateType::Aligned128,
     S2TemplateType s2TemplateType = S2TemplateType::Aligned128,
     DTemplateType dTemplateType = DTemplateType::Aligned128,
-    DTemplateType dVTemplateType = DTemplateType::Aligned128,
-    PseTypeEnum pseMode = PseTypeEnum::PSE_NONE_TYPE, bool hasAtten = false, bool hasDrop = false,
+    DTemplateType dVTemplateType = DTemplateType::Aligned128, PseTypeEnum pseMode = PseTypeEnum::PSE_NONE_TYPE,
+    bool hasAtten = false, bool hasDrop = false, bool hasRope = false,
     bool s2NonSplit = false, typename OUTPUT_T = INPUT_T, bool isInfer = false, bool isPa = false>
 class FlashAttentionScoreS1s2Const {
 public:
@@ -264,7 +264,8 @@ public:
                                 __gm__ uint8_t *prefix, __gm__ uint8_t *actualSeqLengths,
                                 __gm__ uint8_t *actualSeqLengthsKv, __gm__ uint8_t *blockTable, __gm__ uint8_t *queryPaddingSize, 
                                 __gm__ uint8_t *kvPaddingSize, __gm__ uint8_t *deqScaleQ, __gm__ uint8_t *deqScaleK, 
-                                __gm__ uint8_t *deqScaleV, __gm__ uint8_t *softmaxMax, __gm__ uint8_t *softmaxSum, 
+                                __gm__ uint8_t *deqScaleV, __gm__ uint8_t *queryRope, __gm__ uint8_t *keyRope,
+                                __gm__ uint8_t *softmaxMax, __gm__ uint8_t *softmaxSum,
                                 __gm__ uint8_t *softmaxOut, __gm__ uint8_t *softmaxLse, __gm__ uint8_t *attentionOut,
                                 __gm__ uint8_t *workspace, TSCM<QuePosition::VECIN, 1, 0x4> vec1ScmPing,
                                 TSCM<QuePosition::VECIN, 1, 0x4> vec1ScmPong,
@@ -278,37 +279,45 @@ public:
     using b1Type = MatmulType<TPosition::GM, CubeFormat::ND, INPUT_T, true, LayoutMode::NONE, true>;
     using bias1Type = MatmulType<TPosition::GM, CubeFormat::ND, float>;
     using c1Type = MatmulType<TPosition::VECCALC, CubeFormat::ND, T>;
-    constexpr static MatmulConfig mm1Cfg = GetMm1Cfg(IsSameType<INPUT_T, float>::value, s1TemplateType, s2TemplateType, dTemplateType,
-                                                     pseMode, hasAtten, hasDrop, s2NonSplit);
+    constexpr static MatmulConfig mm1Cfg = GetMm1Cfg(IsSameType<INPUT_T, float>::value, s1TemplateType, s2TemplateType,
+        dTemplateType, pseMode, hasAtten, hasDrop, s2NonSplit);
     constexpr static auto stcMm1Cfg = matmul::GetMatmulApiTiling<a1Type, b1Type, c1Type, bias1Type>(mm1Cfg);
     matmul::Matmul<a1Type, b1Type, c1Type, bias1Type, stcMm1Cfg, matmul::MatmulCallBackFunc<nullptr, nullptr, nullptr>,
         Bmm1ConstPolicySelector<IsSameType<INPUT_T, float>::value, dTemplateType, s2TemplateType, s1TemplateType,
-            ContainOptionalInput(pseMode, hasAtten, hasDrop) || IsSameType<INPUT_T, float8_e5m2_t>::value || IsSameType<INPUT_T, float8_e4m3_t>::value ||
-            IsSameType<INPUT_T, hifloat8_t>::value, s2NonSplit, isPa>::template Result> bmm1;
+            ContainOptionalInput(pseMode, hasAtten, hasDrop) || IsSameType<INPUT_T, float8_e5m2_t>::value ||
+            IsSameType<INPUT_T, float8_e4m3_t>::value || IsSameType<INPUT_T, hifloat8_t>::value,
+            s2NonSplit, isPa, hasRope>::template Result> bmm1;
 
     // define matmul2
     // Dn场景的a2是[s2,s1]，需要转置
     using a2Type = MatmulType<TPosition::TSCM, CubeFormat::NZ, INPUT_T,
-        IsDn((IsSameType<INPUT_T, float>::value || IsSameType<INPUT_T, float8_e5m2_t>::value || IsSameType<INPUT_T, float8_e4m3_t>::value ||
-            IsSameType<INPUT_T, hifloat8_t>::value), pseMode, hasAtten, hasDrop, s2NonSplit, s1TemplateType == S1TemplateType::Aligned64, dTemplateType), LayoutMode::NONE, true, TPosition::VECOUT>;
+        IsDn((IsSameType<INPUT_T, float>::value || IsSameType<INPUT_T, float8_e5m2_t>::value ||
+            IsSameType<INPUT_T, float8_e4m3_t>::value || IsSameType<INPUT_T, hifloat8_t>::value),
+            pseMode, hasAtten, hasDrop, s2NonSplit,
+            s1TemplateType == S1TemplateType::Aligned64, dTemplateType, hasRope),
+        LayoutMode::NONE, true, TPosition::VECOUT>;
     using b2Type = MatmulType<TPosition::GM, CubeFormat::ND, INPUT_T, false, LayoutMode::NONE, true>;
     using bias2Type = MatmulType<TPosition::GM, CubeFormat::ND, float>;
-    using c2Type = MatmulType<GetC2Position(dVTemplateType, UbOutCondition<INPUT_T>(IsSameType<INPUT_T, float>::value, pseMode, hasAtten, hasDrop, s2NonSplit,
-        s1TemplateType == S1TemplateType::Aligned64), (s2TemplateType == S2TemplateType::Aligned256 && s1TemplateType == S1TemplateType::Aligned64)),
+    using c2Type = MatmulType<GetC2Position(dVTemplateType,
+        UbOutCondition<INPUT_T>(IsSameType<INPUT_T, float>::value, pseMode, hasAtten, hasDrop, s2NonSplit,
+                                s1TemplateType == S1TemplateType::Aligned64),
+        (s2TemplateType == S2TemplateType::Aligned256 && s1TemplateType == S1TemplateType::Aligned64)),
         CubeFormat::ND, T>;
-    constexpr static MatmulConfig mm2Cfg = GetMm2Cfg(IsSameType<INPUT_T, float>::value, s1TemplateType, s2TemplateType, dTemplateType, dVTemplateType,
-                                                     pseMode, hasAtten, hasDrop);
+    constexpr static MatmulConfig mm2Cfg = GetMm2Cfg(IsSameType<INPUT_T, float>::value, s1TemplateType, s2TemplateType,
+        dTemplateType, dVTemplateType, pseMode, hasAtten, hasDrop);
     constexpr static auto stcMm2Cfg = matmul::GetMatmulApiTiling<a2Type, b2Type, c2Type, bias2Type>(mm2Cfg);
     matmul::Matmul<a2Type, b2Type, c2Type, bias2Type, stcMm2Cfg, matmul::MatmulCallBackFunc<nullptr, nullptr, nullptr>,
-        Bmm2ConstPolicySelector<IsSameType<INPUT_T, float>::value, dVTemplateType, s2TemplateType, s1TemplateType, s2NonSplit, IsSameType<INPUT_T, float8_e5m2_t>::value || IsSameType<INPUT_T, float8_e4m3_t>::value ||
-        IsSameType<INPUT_T, hifloat8_t>::value, isPa>::template Result> bmm2;
+        Bmm2ConstPolicySelector<IsSameType<INPUT_T, float>::value, dVTemplateType, s2TemplateType, s1TemplateType,
+            s2NonSplit, (IsSameType<INPUT_T, float8_e5m2_t>::value || IsSameType<INPUT_T, float8_e4m3_t>::value ||
+            IsSameType<INPUT_T, hifloat8_t>::value), isPa>::template Result> bmm2;
 
 protected:
     __aicore__ inline void GetExtremeValue(T &negativeScalar, T &positiveScalar);
     __aicore__ inline void InitInput(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value,
                                      __gm__ uint8_t *pse, __gm__ uint8_t *dropMask, __gm__ uint8_t *paddingMask,
                                      __gm__ uint8_t *attenMask, __gm__ uint8_t *prefix, __gm__ uint8_t *deqScaleQ,
-                                     __gm__ uint8_t *deqScaleK, __gm__ uint8_t *deqScaleV, __gm__ uint8_t *blockTable, 
+                                     __gm__ uint8_t *deqScaleK, __gm__ uint8_t *deqScaleV, __gm__ uint8_t *queryRope,
+                                     __gm__ uint8_t *keyRope, __gm__ uint8_t *blockTable,
                                      __gm__ uint8_t *queryPaddingSize, __gm__ uint8_t *kvPaddingSize, __gm__ uint8_t *softmaxMax,
                                      __gm__ uint8_t *softmaxSum, __gm__ uint8_t *softmaxOut, __gm__ uint8_t *softmaxLse,
                                      __gm__ uint8_t *attentionOut, __gm__ uint8_t *workspace,
@@ -319,7 +328,9 @@ protected:
     __aicore__ inline void GetBNId(uint32_t bnIdx);
 
     __aicore__ inline void GetQueryOffset(RunParam<isInfer> &runParam);
+    __aicore__ inline int64_t GetQueryRopeOffset(RunInfo<isInfer> &runParam);
     __aicore__ inline int64_t GetKeyOffset(RunInfo<isInfer> &runInfo);
+    __aicore__ inline int64_t GetKeyRopeOffset(RunInfo<isInfer> &runInfo);
     __aicore__ inline int64_t GetValueOffset(RunInfo<isInfer> &runInfo);
     __aicore__ inline void Bmm1SetTensorA(RunInfo<isInfer> &runInfo, RunParam<isInfer> &runParam);
     __aicore__ inline void Bmm1SetTensorB(RunInfo<isInfer> &runInfo, RunParam<isInfer> &runParam);
@@ -329,7 +340,8 @@ protected:
     __aicore__ inline void SetS1Base64PrefetchRightArgs(RunInfo<isInfer> &runInfo, FAFlagData &flag);
     __aicore__ inline void SetPrefetchRightArgs(RunInfo<isInfer> &runInfo, FAFlagData &flag, bool isLast);
     /* 左矩阵的预取，存在一定的收益，目前暂时不开启。 1 10 4096 77的case可以提升300cycle, 1 16 7680 16的case可以提升400cycle */
-    __aicore__ inline void IterateBmm1(RunInfo<isInfer> &runInfo, RunParam<isInfer> &runParam, FAFlagData &flag, bool isLast);
+    __aicore__ inline void IterateBmm1(RunInfo<isInfer> &runInfo, RunParam<isInfer> &runParam, FAFlagDataWhole<hasRope> &flag, bool isLast);
+    __aicore__ inline void IterateBmm1WithRope(RunInfo<isInfer> &runInfo, RunParam<isInfer> &runParam, FAFlagDataWhole<hasRope> &flag, bool isLast);
     __aicore__ inline void WaitBmm1Result();
     __aicore__ inline void IterateBmm2(RunInfo<isInfer> &runInfo, LocalTensor<INPUT_T> &scmTensor);
     __aicore__ inline void WaitBmm2Result();
@@ -339,6 +351,7 @@ protected:
     __aicore__ inline void ComputeAxisIdxByBnAndGs1(int64_t bnIndex, int64_t gS1Index, int64_t &multiCoreInnerIdx, RunParam<isInfer> &runParam);
     __aicore__ inline void ComputeAxisIdx(int64_t multiCoreInnerIdx, RunParam<isInfer> &runParam);
     __aicore__ inline int64_t ComputeNextOffset(RunInfo<isInfer> &runInfo, int64_t nextOffset);
+    __aicore__ inline int64_t ComputeNextRopeOffset(RunInfo<isInfer> &runInfo, int64_t nextRopeOffset);
     __aicore__ inline void ComputeBmm1Tail(RunInfo<isInfer> &runInfo, RunParam<isInfer> &runParam);
     __aicore__ inline bool SoftmaxInvalidLineCheck(LocalTensor<T> &maxUb, uint32_t negativeIntScalar,
                                                    SoftMaxShapeInfo &softmaxShapeInfo);
@@ -387,6 +400,8 @@ protected:
     GlobalTensor<float> deScaleQGm;
     GlobalTensor<float> deScaleKGm;
     GlobalTensor<float> deScaleVGm;
+    GlobalTensor<INPUT_T> queryRopeGm;
+    GlobalTensor<INPUT_T> keyRopeGm;
     GM_ADDR prefixNAddr;
 
     GlobalTensor<int64_t> queryPaddingSizeGm;
@@ -446,9 +461,12 @@ protected:
     /* =================其他正向独有的一些信息================= */
     // KeyOffset记录，value总是可以使用上一次Key的Offset
     int64_t keyOffset[3];
+    int64_t keyRopeOffset[3];
     FAFlagData keyFlag[3] = {};
+    // MlaFAFlagData keyRopeFlag[3] = {};
     // 下一次的key的offset，在预取的场景下可以避免重复计算。
     int64_t nextKeyOffset = 0;
+    int64_t nextKeyRopeOffset = 0;
     // 用来判断S2是否可以复用的上一次的B和N2的index
     int64_t lastBIdx = -1;
     int64_t lastN2Idx = -1;
@@ -462,11 +480,15 @@ protected:
     bool softMaxCheckRes = true;
     T negativeFloatScalar;
     T positiveFloatScalar;
+    static constexpr bool isFp8 = IsSameType<INPUT_T, float8_e5m2_t>::value ||
+                                  IsSameType<INPUT_T, float8_e4m3_t>::value ||
+                                  IsSameType<INPUT_T, hifloat8_t>::value;
     /* 是否使能dn的信息; 没有可选输入并且S2切分的时候使用dn，s2比较小的时候nd效果更好 */
-    static constexpr bool useDn = IsDn((IsSameType<INPUT_T, float>::value || IsSameType<INPUT_T, float8_e5m2_t>::value || IsSameType<INPUT_T, float8_e4m3_t>::value ||
-        IsSameType<INPUT_T, hifloat8_t>::value), pseMode, hasAtten, hasDrop, s2NonSplit, s1BaseSize == 64, dTemplateType);
-    static constexpr bool bmm2Write2Ub = GetC2Position(dVTemplateType, UbOutCondition<INPUT_T>(IsSameType<INPUT_T, float>::value, pseMode, hasAtten, hasDrop, s2NonSplit, s1BaseSize == 64),
-                                                       (s2BaseSize == 256 && s1BaseSize == 64)) == TPosition::VECCALC;
+    static constexpr bool useDn = IsDn((IsSameType<INPUT_T, float>::value || isFp8), pseMode, hasAtten, hasDrop,
+                                       s2NonSplit, s1BaseSize == 64, dTemplateType, hasRope);
+    static constexpr bool bmm2Write2Ub = GetC2Position(dVTemplateType,
+        UbOutCondition<INPUT_T>(IsSameType<INPUT_T, float>::value, pseMode, hasAtten, hasDrop, s2NonSplit,
+        s1BaseSize == 64), (s2BaseSize == 256 && s1BaseSize == 64)) == TPosition::VECCALC;
     static constexpr bool splitD = (uint16_t)dVTemplateType > (uint16_t)DTemplateType::Aligned256;
     bool enableKVPrefetch = true;
 
@@ -480,6 +502,7 @@ protected:
     uint64_t s2SizeAcc;
     uint64_t b1SSOffset;
     uint64_t b1SSOffsetAlign16;
+    uint64_t dSizeFull;
     int64_t dBasicBlock;
 };
 
@@ -489,7 +512,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Init(
     __gm__ uint8_t *paddingMask, __gm__ uint8_t *attenMask, __gm__ uint8_t *prefix, __gm__ uint8_t *actualSeqLengths,
     __gm__ uint8_t *actualSeqLengthsKv, __gm__ uint8_t *blockTable, __gm__ uint8_t *queryPaddingSize, 
     __gm__ uint8_t *kvPaddingSize, __gm__ uint8_t *deqScaleQ, __gm__ uint8_t *deqScaleK, __gm__ uint8_t *deqScaleV,
-    __gm__ uint8_t *softmaxMax, __gm__ uint8_t *softmaxSum,
+    __gm__ uint8_t *queryRope, __gm__ uint8_t *keyRope, __gm__ uint8_t *softmaxMax, __gm__ uint8_t *softmaxSum,
     __gm__ uint8_t *softmaxOut, __gm__ uint8_t *softmaxLse, __gm__ uint8_t *attentionOut, __gm__ uint8_t *workspace,
     TSCM<QuePosition::VECIN, 1, 0x4> vec1ScmPing, TSCM<QuePosition::VECIN, 1, 0x4> vec1ScmPong,
     const FlashAttentionScoreSimplifiedTilingData *__restrict tiling, TPipe *tPipe)
@@ -497,8 +520,8 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Init(
     scm[0] = vec1ScmPing;
     scm[1] = vec1ScmPong;
     this->InitInput(query, key, value, pse, dropMask, paddingMask, attenMask, prefix, deqScaleQ, deqScaleK, deqScaleV, 
-                    blockTable, queryPaddingSize, kvPaddingSize, softmaxMax, softmaxSum, softmaxOut, softmaxLse, attentionOut, 
-                    workspace, tiling, tPipe); // gm设置
+                    queryRope, keyRope, blockTable, queryPaddingSize, kvPaddingSize, softmaxMax, softmaxSum, softmaxOut,
+                    softmaxLse, attentionOut, workspace, tiling, tPipe); // gm设置
 
     this->ComputeConstexpr();
 
@@ -542,7 +565,8 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::GetExtr
         uint32_t tmp1 = NEGATIVE_MIN_VAULE_FP32;
         negativeScalar = *((float *)&tmp1);
         if constexpr (implMode == ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION || IsSameType<INPUT_T, float>::value) {
-            if (this->tilingData->inputParamsRegbase.implMode == static_cast<uint8_t>(ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION)) {
+            if (this->tilingData->inputParamsRegbase.implMode ==
+                static_cast<uint8_t>(ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION)) {
                 uint32_t tmp2 = POSITIVE_MAX_VALUE_FP32;
                 positiveScalar = *((float *)&tmp2);
             }
@@ -551,7 +575,8 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::GetExtr
         uint16_t tmp1 = NEGATIVE_MIN_VAULE_FP16;
         negativeScalar = *((half *)&tmp1);
         if constexpr (implMode == ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION || IsSameType<INPUT_T, float>::value) {
-            if (this->tilingData->inputParamsRegbase.implMode == static_cast<uint8_t>(ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION)) {
+            if (this->tilingData->inputParamsRegbase.implMode ==
+                static_cast<uint8_t>(ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION)) {
                 uint16_t tmp2 = POSITIVE_MAX_VALUE_FP16;
                 positiveScalar = *((half *)&tmp2);
             }
@@ -563,7 +588,8 @@ S1S2_TEMPLATE
 __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::InitInput(
     __gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value, __gm__ uint8_t *pse, __gm__ uint8_t *dropMask,
     __gm__ uint8_t *paddingMask, __gm__ uint8_t *attenMask, __gm__ uint8_t *prefix, __gm__ uint8_t *deqScaleQ,
-    __gm__ uint8_t *deqScaleK, __gm__ uint8_t *deqScaleV, __gm__ uint8_t *blockTable, __gm__ uint8_t *queryPaddingSize, 
+    __gm__ uint8_t *deqScaleK, __gm__ uint8_t *deqScaleV, __gm__ uint8_t *queryRope, __gm__ uint8_t *keyRope,
+    __gm__ uint8_t *blockTable, __gm__ uint8_t *queryPaddingSize,
     __gm__ uint8_t *kvPaddingSize, __gm__ uint8_t *softmaxMax, __gm__ uint8_t *softmaxSum, __gm__ uint8_t *softmaxOut, 
     __gm__ uint8_t *softmaxLse, __gm__ uint8_t *attentionOut, __gm__ uint8_t *workspace,
     const FlashAttentionScoreSimplifiedTilingData *__restrict tiling, TPipe *tPipe)
@@ -604,6 +630,8 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::InitInp
     this->deScaleQGm.SetGlobalBuffer((__gm__ float *)deqScaleQ);
     this->deScaleKGm.SetGlobalBuffer((__gm__ float *)deqScaleK);
     this->deScaleVGm.SetGlobalBuffer((__gm__ float *)deqScaleV);
+    this->queryRopeGm.SetGlobalBuffer((__gm__ INPUT_T *)queryRope);
+    this->keyRopeGm.SetGlobalBuffer((__gm__ INPUT_T *)keyRope);
     this->pseSlope = pse;
 
     this->dropMaskInfo.boolMode = this->tilingData->inputParamsRegbase.needDropMaskOp == 1;
@@ -751,8 +779,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::InitBuf
         }
         if constexpr (IsSameType<INPUT_T, float>::value) {
             this->pipe->InitBuffer(this->stage1OutQue[0], 1, 33280);
-        } else if constexpr (IsSameType<INPUT_T, float8_e5m2_t>::value || IsSameType<INPUT_T, float8_e4m3_t>::value ||
-                             IsSameType<INPUT_T, hifloat8_t>::value) {
+        } else if constexpr (isFp8) {
             this->pipe->InitBuffer(this->stage1OutQue[0], 1, 8320);
             this->pipe->InitBuffer(this->stage1OutQue[1], 1, 8320);
         } else {
@@ -762,16 +789,17 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::InitBuf
         this->pipe->InitBuffer(this->bmm1ResBuf[0], 32768);
         this->pipe->InitBuffer(this->bmm1ResBuf[1], 32768);
     }
-    if constexpr (IsSameType<INPUT_T, float8_e5m2_t>::value || IsSameType<INPUT_T, float8_e4m3_t>::value ||
-                             IsSameType<INPUT_T, hifloat8_t>::value) {
+    if constexpr (isFp8) {
         this->pipe->InitBuffer(this->vselrIndexesBuf[static_cast<int>(VselrIndexEnum::GT_64_AND_LTE_128_INDEX)], 128); // s2realsize (64, 128]
         this->pipe->InitBuffer(this->vselrIndexesBuf[static_cast<int>(VselrIndexEnum::GT_0_AND_LTE_64_INDEX)], 64);  // s2realsize (0, 64]
 
-        LocalTensor<uint8_t> vselrIndexesBuf = this->vselrIndexesBuf[static_cast<int>(VselrIndexEnum::GT_64_AND_LTE_128_INDEX)].template Get<uint8_t>();
+        LocalTensor<uint8_t> vselrIndexesBuf =
+            this->vselrIndexesBuf[static_cast<int>(VselrIndexEnum::GT_64_AND_LTE_128_INDEX)].template Get<uint8_t>();
         for (int i = 0; i < 128; i++) {
             vselrIndexesBuf.SetValue(i, i * 2); 
         }
-        vselrIndexesBuf = this->vselrIndexesBuf[static_cast<int>(VselrIndexEnum::GT_0_AND_LTE_64_INDEX)].template Get<uint8_t>();
+        vselrIndexesBuf =
+            this->vselrIndexesBuf[static_cast<int>(VselrIndexEnum::GT_0_AND_LTE_64_INDEX)].template Get<uint8_t>();
         for (int i = 0; i < 64; i++) {
             vselrIndexesBuf.SetValue(i, i * 4); 
         }
@@ -793,6 +821,11 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Compute
     constInfo.s2BlockCnt = CeilDivision(constInfo.s2Size, FP8_QUANT_BLOCK_SIZE);
     constInfo.dSize = inputParamsRegbase.dSize;
     constInfo.dSizeV = inputParamsRegbase.dSizeV;
+    if constexpr (hasRope) {
+        constInfo.dSizeRope = inputParamsRegbase.dSizeRope;
+    } else {
+        constInfo.dSizeRope = 0;
+    }
     constInfo.gSize = inputParamsRegbase.gSize;
     constInfo.s1OuterSize = this->tilingData->multiCoreParamsRegbase.s1OuterSize;
 
@@ -821,6 +854,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Compute
     constInfo.n2S2Dv = constInfo.n2Size * constInfo.s2Dv;
     constInfo.n2GDv = constInfo.n2Size * constInfo.gDv;
     constInfo.bN2GDv = bSize * constInfo.n2GDv;
+
     constInfo.gS1S2 = constInfo.gSize * constInfo.s1S2;
     constInfo.n2GS1 = constInfo.n2Size * constInfo.gS1;
 
@@ -832,10 +866,26 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Compute
     constInfo.layoutType = inputParamsRegbase.layoutType;
     constInfo.scaleValue = static_cast<float>(inputParamsRegbase.scaleValue);
 
+    if constexpr (hasRope) {
+        constInfo.s1DR = constInfo.s1Size * constInfo.dSizeRope;
+        constInfo.s2DR = constInfo.s2Size * constInfo.dSizeRope;
+        constInfo.gDR = constInfo.gSize * constInfo.dSizeRope;
+        constInfo.n2DR = constInfo.n2Size * constInfo.dSizeRope;
+        constInfo.bN2DR = bSize * constInfo.n2DR;
+        constInfo.gS1DR = constInfo.gSize * constInfo.s1DR;
+        constInfo.n2S2DR = constInfo.n2Size * constInfo.s2DR;
+        constInfo.n2GDR = constInfo.n2Size * constInfo.gDR;
+        constInfo.bN2GDR = bSize * constInfo.n2GDR;
+        constInfo.n2GS1DR = constInfo.n2Size * constInfo.gS1DR;
+        constInfo.s2BaseN2DR = s2BaseSize * constInfo.n2DR;
+    }
     if constexpr (layout == LayOutTypeEnum::LAYOUT_TND) {
         // (BS)ND
         constInfo.s1BaseN2GD = s1BaseSize * constInfo.n2GD;
         constInfo.s1BaseN2GDv = s1BaseSize * constInfo.n2GDv;
+        if constexpr (hasRope) {
+            constInfo.s1BaseN2GDR = s1BaseSize * constInfo.n2GDR;
+        }
         constInfo.mm1Ka = constInfo.n2GD;
         constInfo.mm1Kb = constInfo.n2D;
         constInfo.mm2Kb = constInfo.n2Dv;
@@ -845,6 +895,9 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Compute
             // BSH/BSNGD
             constInfo.s1BaseN2GD = s1BaseSize * constInfo.n2GD;
             constInfo.s1BaseN2GDv = s1BaseSize * constInfo.n2GDv;
+            if constexpr (hasRope) {
+                constInfo.s1BaseN2GDR = s1BaseSize * constInfo.n2GDR;
+            }
             constInfo.mm1Ka = constInfo.n2GD;
             constInfo.mm1Kb = constInfo.n2D;
             constInfo.mm2Kb = constInfo.n2Dv;
@@ -856,6 +909,10 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Compute
             constInfo.s2BaseBN2D = bSize * constInfo.s2BaseN2D;
             constInfo.s1BaseBN2GDv = s1BaseSize * constInfo.bN2GDv;
             constInfo.s2BaseBN2Dv = bSize * constInfo.s2BaseN2Dv;
+            if constexpr (hasRope) {
+                constInfo.s1BaseBN2GDR = s1BaseSize * constInfo.bN2GDR;
+                constInfo.s2BaseBN2DR = bSize * constInfo.s2BaseN2DR;
+            }
             constInfo.mm1Ka = constInfo.bN2GD;
             constInfo.mm1Kb = constInfo.bN2D;
             constInfo.mm2Kb = constInfo.bN2Dv;
@@ -867,6 +924,10 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Compute
             constInfo.s2BaseD = s2BaseSize * constInfo.dSize;
             constInfo.s1BaseDv = s1BaseSize * constInfo.dSizeV;
             constInfo.s2BaseDv = s2BaseSize * constInfo.dSizeV;
+            if constexpr (hasRope) {
+                constInfo.s1BaseDR = s1BaseSize * constInfo.dSizeRope;
+                constInfo.s2BaseDR = s2BaseSize * constInfo.dSizeRope;
+            }
             constInfo.mm1Ka = constInfo.dSize;
             constInfo.mm1Kb = constInfo.dSize;
             constInfo.mm2Kb = constInfo.dSizeV;
@@ -874,9 +935,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Compute
         }
     }
 
-    if constexpr (s2NonSplit || (s1BaseSize == 64 && s2BaseSize == 256) || splitD ||
-                    IsSameType<INPUT_T, float8_e5m2_t>::value || IsSameType<INPUT_T, float8_e4m3_t>::value ||
-                    IsSameType<INPUT_T, hifloat8_t>::value) {
+    if constexpr (s2NonSplit || (s1BaseSize == 64 && s2BaseSize == 256) || splitD || isFp8) {
         enableKVPrefetch = false;
     }
 
@@ -915,10 +974,15 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Compute
         this->dropMaskInfo.dropMaskOuter = inputParamsRegbase.dropMaskOuter;
     }
 
-    if constexpr (!useDn) {
-        this->bmm1.SetOrgShape(constInfo.s1Size, constInfo.s2Size, constInfo.mm1Ka, constInfo.mm1Kb, s2BaseSize);
-    } else {
-        this->bmm1.SetOrgShape(constInfo.s2Size, constInfo.s1Size, constInfo.mm1Kb, constInfo.mm1Ka, s1BaseSize);
+    // if hasRope, kfc-message is larger than 8 bytes, should call mm's func in order
+    if constexpr (!hasRope) {
+        if constexpr (!useDn) {
+            this->bmm1.SetOrgShape(constInfo.s1Size, constInfo.s2Size, constInfo.mm1Ka,
+                constInfo.mm1Kb, s2BaseSize);
+        } else {
+            this->bmm1.SetOrgShape(constInfo.s2Size, constInfo.s1Size, constInfo.mm1Kb,
+                constInfo.mm1Ka, s1BaseSize);
+        }
     }
     this->bmm2.SetOrgShape(constInfo.s1Size, constInfo.mm2Kb, s2BaseSize, constInfo.mm2Kb, dTemplateAlign64);
 
@@ -1158,7 +1222,26 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Process
             this->GetS2LoopRange(runParam);
             s2LoopLimit = CeilDiv(runParam.s2LineEndIdx - runParam.s2LineStartIdx, s2BaseSize) - 1;
         }
-        FAFlagData flag = {0};
+        FAFlagDataWhole<hasRope> flag = {0};
+        if constexpr (hasRope) {
+            if constexpr (layout == LayOutTypeEnum::LAYOUT_TND) {
+                flag.ropeKa = constInfo.n2GDR;
+                flag.ropeKb = constInfo.n2DR;
+            } else {
+                if (constInfo.layoutType == (uint8_t)LayOutTypeEnum::LAYOUT_BSH) {
+                    flag.ropeKa = constInfo.n2GDR;
+                    flag.ropeKb = constInfo.n2DR;
+                } else if (constInfo.layoutType == (uint8_t)LayOutTypeEnum::LAYOUT_SBH) {
+                    flag.ropeKa = constInfo.bN2GDR;
+                    flag.ropeKb = constInfo.bN2DR;
+                } else if (constInfo.layoutType == (uint8_t)LayOutTypeEnum::LAYOUT_BNSD) {
+                    flag.ropeKa = constInfo.dSizeRope;
+                    flag.ropeKb = constInfo.dSizeRope;
+                }
+            }
+            flag.dSize = constInfo.dSize;
+            flag.dSizeRope = constInfo.dSizeRope;
+        }
         if constexpr (implMode == ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION || IsSameType<INPUT_T, float>::value) {
             if (this->tilingData->inputParamsRegbase.implMode == static_cast<uint8_t>(ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION)) {
                 this->softMaxCheckRes = true;
@@ -1173,7 +1256,11 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Process
             if (notLastThreeLoop) {
                 this->SetRunInfo(runInfo[taskId % 4], runParam, taskId, s2LoopCount, s2LoopLimit, multiCoreInnerIdx);
 
-                this->IterateBmm1(runInfo[taskId % 4], runParam, flag, isLastBmm1 && (s2LoopCount == s2LoopLimit));
+                if constexpr (hasRope) {
+                    this->IterateBmm1WithRope(runInfo[taskId % 4], runParam, flag, isLastBmm1 && (s2LoopCount == s2LoopLimit));
+                } else {
+                    this->IterateBmm1(runInfo[taskId % 4], runParam, flag, isLastBmm1 && (s2LoopCount == s2LoopLimit));
+                }
             }
 
             if (taskId >= 1 && notLastTwoLoop) {
@@ -1500,6 +1587,19 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::SetRunI
     runInfo.s1SizeThisBatch = constInfo.s1Size;
     runInfo.s2SizeThisBatch = constInfo.s2Size;
 
+    if constexpr (isFp8) {
+        runInfo.deScaleQOffset = runInfo.boIdx * constInfo.n2G * constInfo.s1BlockCnt +
+                                 runInfo.n2oIdx * constInfo.gSize * constInfo.s1BlockCnt +
+                                 runInfo.goIdx * constInfo.s1BlockCnt + runInfo.s1oIdx;
+        runInfo.deScaleKvOffset = runInfo.boIdx * constInfo.n2Size * constInfo.s2BlockCnt +
+                                  runInfo.n2oIdx * constInfo.s2BlockCnt +
+                                  runInfo.s2StartIdx + runInfo.s2LoopCount;
+        float deSCaleQValue = this->deScaleQGm.GetValue(runInfo.deScaleQOffset);
+        float deSCaleKValue = this->deScaleKGm.GetValue(runInfo.deScaleKvOffset);
+        float descaleQK = deSCaleQValue * deSCaleKValue;
+        runInfo.descaleQK = descaleQK;
+    }
+
     this->ComputeBmm1Tail(runInfo, runParam);
     if constexpr (isInfer) {
         ComputeOffset<S1S2_TEMPLATE_ARGS, useDn>(runInfo, runParam, constInfo, s2LoopCount);
@@ -1562,6 +1662,42 @@ __aicore__ inline int64_t FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Comp
         }
     }
     return nextOffset;
+}
+
+S1S2_TEMPLATE
+__aicore__ inline int64_t FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::ComputeNextRopeOffset(
+    RunInfo<isInfer> &runInfo, int64_t nextRopeOffset)
+{
+    if (runInfo.s2LoopCount == runInfo.s2LoopLimit) {
+        int64_t multiCoreInnerIdxNext = runInfo.multiCoreInnerIdx + 1;
+        int64_t boIdxNext = multiCoreInnerIdxNext / constInfo.n2GS1o;
+        int64_t n2oIdxNext = multiCoreInnerIdxNext % constInfo.n2GS1o / constInfo.gS1o;
+        if (constInfo.layoutType == (uint8_t)LayOutTypeEnum::LAYOUT_BSH) {
+            // BSH/BSND
+            nextRopeOffset = boIdxNext * constInfo.n2S2DR + n2oIdxNext * constInfo.dSizeRope +
+                runInfo.s2StartIdx * constInfo.n2DR;
+        } else if (constInfo.layoutType == (uint8_t)LayOutTypeEnum::LAYOUT_SBH) {
+            // SBH/SBND
+            nextRopeOffset = boIdxNext * constInfo.n2DR + n2oIdxNext * constInfo.dSizeRope +
+                runInfo.s2StartIdx * constInfo.bN2DR;
+        } else if (constInfo.layoutType == (uint8_t)LayOutTypeEnum::LAYOUT_BNSD) {
+            // BNSD
+            nextRopeOffset = boIdxNext * constInfo.n2S2DR + n2oIdxNext * constInfo.s2DR +
+                runInfo.s2StartIdx * constInfo.dSizeRope;
+        }
+    } else {
+        if (constInfo.layoutType == (uint8_t)LayOutTypeEnum::LAYOUT_BSH) {
+            // BSH/BSND
+            nextRopeOffset += constInfo.s2BaseN2DR;
+        } else if (constInfo.layoutType == (uint8_t)LayOutTypeEnum::LAYOUT_SBH) {
+            // SBH/SBND
+            nextRopeOffset += constInfo.s2BaseBN2DR;
+        } else if (constInfo.layoutType == (uint8_t)LayOutTypeEnum::LAYOUT_BNSD) {
+            // BNSD
+            nextRopeOffset += constInfo.s2BaseDR;
+        }
+    }
+    return nextRopeOffset;
 }
 
 S1S2_TEMPLATE
@@ -1631,6 +1767,10 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::SetTndP
 
         nextKeyOffset = nexts2SizeAcc * constInfo.n2D + n2oIdxNext * constInfo.dSize +
             runInfo.s2StartIdx * constInfo.n2D;
+        if constexpr (hasRope) {
+            nextKeyRopeOffset = nexts2SizeAcc * constInfo.n2DR + n2oIdxNext * constInfo.dSizeRope +
+                runInfo.s2StartIdx * constInfo.n2DR;
+        }
     } else {
         if (runInfo.s2LoopCount < runInfo.s2LoopLimit - 1) {
             flag.nextMOrN = s2BaseSize;
@@ -1641,6 +1781,9 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::SetTndP
             }
         }
         nextKeyOffset += constInfo.s2BaseN2D;
+        if constexpr (hasRope) {
+            nextKeyRopeOffset += constInfo.s2BaseN2DR;
+        }
     }
 }
 
@@ -1717,6 +1860,9 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::SetPref
         }
 
         nextKeyOffset = ComputeNextOffset(runInfo, nextKeyOffset);
+        if constexpr (hasRope) {
+            nextKeyRopeOffset = ComputeNextRopeOffset(runInfo, nextKeyRopeOffset);
+        }
     }
     // 预取
     flag.copyCurrent = (runInfo.taskId == 0);
@@ -1728,12 +1874,12 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::SetPref
 
 S1S2_TEMPLATE
 __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::IterateBmm1(
-    RunInfo<isInfer> &runInfo, RunParam<isInfer> &runParam, FAFlagData &flag, bool isLast)
+    RunInfo<isInfer> &runInfo, RunParam<isInfer> &runParam, FAFlagDataWhole<hasRope> &flag, bool isLast)
 {
     if constexpr (useDn) {
         // 硬件限制，splitN场景需要32对齐
         this->bmm1.SetTail(runInfo.s2RealSize, runInfo.s1RealSizeAlign32, constInfo.dSize);
-        flag.mOrNAdditionalSize = runInfo.s1RealSizeAlign32 - runInfo.s1RealSize;
+        flag.baseFlag.mOrNAdditionalSize = runInfo.s1RealSizeAlign32 - runInfo.s1RealSize;
     } else {
         // splitM场景mm内部2对齐
         this->bmm1.SetTail(runInfo.s1RealSize, runInfo.s2RealSize, constInfo.dSize);
@@ -1743,52 +1889,78 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Iterate
     this->Bmm1SetTensorB(runInfo, runParam);
     if constexpr (!s2NonSplit) {
         if (enableKVPrefetch) {
-            SetPrefetchRightArgs(runInfo, flag, isLast);
+            SetPrefetchRightArgs(runInfo, flag.baseFlag, isLast);
         } else {
-            flag.copyCurrent = 1;
-            flag.copyNext = 0;
+            flag.baseFlag.copyCurrent = 1;
+            flag.baseFlag.copyNext = 0;
         }
     }
 
     if constexpr (useDn) {
-        flag.leftBufIdx = runInfo.taskIdMod2; // 0/1
-        flag.rightBufIdx = 4 + runInfo.multiCoreIdxMod2; // 4/5
+        flag.baseFlag.leftBufIdx = runInfo.taskIdMod2; // 0/1
+        flag.baseFlag.rightBufIdx = 4 + runInfo.multiCoreIdxMod2; // 4/5
         this->bmm1.SetSelfDefineData(flag);
-        flag.reuseRight = 1;
+        flag.baseFlag.reuseRight = 1;
     } else {
-        flag.leftBufIdx = runInfo.multiCoreIdxMod2;
+        flag.baseFlag.leftBufIdx = runInfo.multiCoreIdxMod2;
         if constexpr (s2NonSplit) {
-            flag.copyCurrent = 1;
-            flag.copyNext = 0;
+            flag.baseFlag.copyCurrent = 1;
+            flag.baseFlag.copyNext = 0;
             // S2比较小的时候右矩阵可以驻留在L1
             if (lastN2Idx != runInfo.n2oIdx || lastBIdx != runInfo.boIdx) {
                 lastN2Idx = runInfo.n2oIdx;
                 lastBIdx = runInfo.boIdx;
             } else {
-                flag.reuseRight = 1;
+                flag.baseFlag.reuseRight = 1;
             }
-            flag.rightBufIdx = 2 + ((lastBIdx * constInfo.n2Size + lastN2Idx) & 1);
+            flag.baseFlag.rightBufIdx = 2 + ((lastBIdx * constInfo.n2Size + lastN2Idx) & 1);
             this->bmm1.SetSelfDefineData(flag);
         } else {
-            flag.rightBufIdx = 2 + runInfo.taskIdMod2; // 0/1
+            flag.baseFlag.rightBufIdx = 2 + runInfo.taskIdMod2; // 0/1
             this->bmm1.SetSelfDefineData(flag);
-            flag.reuseLeft = 1;
+            flag.baseFlag.reuseLeft = 1;
         }
     }
-    if constexpr (IsSameType<INPUT_T, float8_e5m2_t>::value || IsSameType<INPUT_T, float8_e4m3_t>::value ||
-                  IsSameType<INPUT_T, hifloat8_t>::value) {
-        runInfo.deScaleQOffset = runInfo.boIdx * constInfo.n2G * constInfo.s1BlockCnt +
-                                 runInfo.n2oIdx * constInfo.gSize * constInfo.s1BlockCnt +
-                                 runInfo.goIdx * constInfo.s1BlockCnt + runInfo.s1oIdx;
-        runInfo.deScaleKvOffset = runInfo.boIdx * constInfo.n2Size * constInfo.s2BlockCnt +
-                                  runInfo.n2oIdx * constInfo.s2BlockCnt +
-                                  runInfo.s2StartIdx + runInfo.s2LoopCount;
-        float deSCaleQValue = this->deScaleQGm.GetValue(runInfo.deScaleQOffset);
-        float deSCaleKValue = this->deScaleKGm.GetValue(runInfo.deScaleKvOffset);
-        float descaleQK = deSCaleQValue * deSCaleKValue;
-        runInfo.descaleQK = descaleQK;
+
+    keyFlag[runInfo.taskIdMod3] = flag.baseFlag;
+    LocalTensor<T> stage1PongTensor = this->bmm1ResBuf[runInfo.taskIdMod2].template Get<T>();
+    this->bmm1.template IterateAll<false>(stage1PongTensor, 0, true, true);
+}
+
+S1S2_TEMPLATE
+__aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::IterateBmm1WithRope(
+    RunInfo<isInfer> &runInfo, RunParam<isInfer> &runParam, FAFlagDataWhole<hasRope> &mlaFlag, bool isLast)
+{
+    runInfo.qOffset = runParam.tensorQOffset;
+    runInfo.attentionOutOffset = runParam.attentionOutOffset;
+    keyOffset[runInfo.taskIdMod3] = GetKeyOffset(runInfo);
+    int64_t queryRopeOffset = GetQueryRopeOffset(runInfo);
+    keyRopeOffset[runInfo.taskIdMod3] = GetKeyRopeOffset(runInfo);
+    mlaFlag.qRopeAddr = (uint64_t)this->queryRopeGm[queryRopeOffset].GetPhyAddr();
+    mlaFlag.kRopeAddr = (uint64_t)this->keyRopeGm[keyRopeOffset[runInfo.taskIdMod3]].GetPhyAddr();
+
+    if (enableKVPrefetch) {
+        SetPrefetchRightArgs(runInfo, mlaFlag.baseFlag, isLast);
+        mlaFlag.ropeOffset = mlaFlag.baseFlag.offsetSign ?
+            (uint64_t)(nextKeyRopeOffset - keyRopeOffset[runInfo.taskIdMod3]) :
+            (uint64_t)(keyRopeOffset[runInfo.taskIdMod3] - nextKeyRopeOffset);
+    } else {
+        mlaFlag.baseFlag.copyCurrent = 1;
+        mlaFlag.baseFlag.copyNext = 0;
     }
-    keyFlag[runInfo.taskIdMod3] = flag;
+
+    mlaFlag.baseFlag.leftBufIdx = runInfo.multiCoreIdxMod2;
+    mlaFlag.baseFlag.rightBufIdx = 2 + runInfo.taskIdMod2; // 0/1
+    this->bmm1.SetSelfDefineData(mlaFlag);
+    mlaFlag.baseFlag.reuseLeft = 1;
+    keyFlag[runInfo.taskIdMod3] = mlaFlag.baseFlag;
+
+    this->bmm1.SetOrgShape(constInfo.s1Size, constInfo.s2Size, constInfo.mm1Ka,
+        constInfo.mm1Kb, s2BaseSize);
+    this->bmm1.SetTail(runInfo.s1RealSize, runInfo.s2RealSize,
+        (constInfo.dSize + constInfo.dSizeRope));
+    this->bmm1.SetTensorA(this->queryGm[runInfo.qOffset]);
+    this->bmm1.SetTensorB(this->keyGm[keyOffset[runInfo.taskIdMod3]], true);
     LocalTensor<T> stage1PongTensor = this->bmm1ResBuf[runInfo.taskIdMod2].template Get<T>();
     this->bmm1.template IterateAll<false>(stage1PongTensor, 0, true, true);
 }
@@ -1861,6 +2033,47 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::GetQuer
 }
 
 S1S2_TEMPLATE
+__aicore__ inline int64_t FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::GetQueryRopeOffset(
+    RunInfo<isInfer> &runInfo)
+{
+    // 计算gm上的offset
+    int64_t bOffsetRope = 0;
+    // s1需要考虑inner轴的影响
+    int64_t s1OffsetRope = 0;
+    int64_t n2OffsetRope = 0;
+    int64_t gOffsetRope = 0;
+
+    if constexpr (layout == LayOutTypeEnum::LAYOUT_TND) {
+        // (BS)ND
+        bOffsetRope = runInfo.s1SizeAcc * constInfo.n2GDR;
+        s1OffsetRope = runInfo.s1oIdx * constInfo.s1BaseN2GDR;
+        n2OffsetRope = runInfo.n2oIdx * constInfo.gDR;
+        gOffsetRope = runInfo.goIdx * constInfo.dSizeRope;
+    } else {
+        if (constInfo.layoutType == (uint8_t)LayOutTypeEnum::LAYOUT_BSH) {
+            // BSH/BSNGD
+            bOffsetRope = runInfo.boIdx * constInfo.n2GS1DR;
+            s1OffsetRope = runInfo.s1oIdx * constInfo.s1BaseN2GDR;
+            n2OffsetRope = runInfo.n2oIdx * constInfo.gDR;
+            gOffsetRope = runInfo.goIdx * constInfo.dSizeRope;
+        } else if (constInfo.layoutType == (uint8_t)LayOutTypeEnum::LAYOUT_SBH) {
+            // SBH/SBNGD
+            s1OffsetRope = runInfo.s1oIdx * constInfo.s1BaseBN2GDR;
+            bOffsetRope = runInfo.boIdx * constInfo.n2GDR;
+            n2OffsetRope = runInfo.n2oIdx * constInfo.gDR;
+            gOffsetRope = runInfo.goIdx * constInfo.dSizeRope;
+        } else if (constInfo.layoutType == (uint8_t)LayOutTypeEnum::LAYOUT_BNSD) {
+            // bnsd
+            bOffsetRope = runInfo.boIdx * constInfo.n2GS1DR;
+            n2OffsetRope = runInfo.n2oIdx * constInfo.gS1DR;
+            gOffsetRope = runInfo.goIdx * constInfo.s1DR;
+            s1OffsetRope = runInfo.s1oIdx * constInfo.s1BaseDR;
+        }
+    }
+    return bOffsetRope + n2OffsetRope + gOffsetRope + s1OffsetRope;
+}
+
+S1S2_TEMPLATE
 __aicore__ inline int64_t FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::GetKeyOffset(
     RunInfo<isInfer> &runInfo)
 {
@@ -1903,6 +2116,46 @@ __aicore__ inline int64_t FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::GetK
         nextKeyOffset = bOffset + n2Offset + s2Offset;
     }
     return nextKeyOffset;
+}
+
+S1S2_TEMPLATE
+__aicore__ inline int64_t FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::GetKeyRopeOffset(
+    RunInfo<isInfer> &runInfo)
+{
+    if (enableKVPrefetch && runInfo.taskId != 0) {
+        return nextKeyRopeOffset;
+    }
+    // 计算gm上的offset
+    int64_t bOffsetRope = 0;
+    int64_t n2OffsetRope = 0;
+    int64_t s2OffsetRope = 0;
+
+    if constexpr (layout == LayOutTypeEnum::LAYOUT_TND) {
+        // (BS)ND
+        bOffsetRope = runInfo.s2SizeAcc * constInfo.n2DR;
+        s2OffsetRope = runInfo.s2StartIdx * constInfo.n2DR + runInfo.s2LoopCount * constInfo.s2BaseN2DR;
+        n2OffsetRope = runInfo.n2oIdx * constInfo.dSizeRope;
+    } else {
+        if (constInfo.layoutType == (uint8_t)LayOutTypeEnum::LAYOUT_BSH) {
+            // BSH/BSND
+            bOffsetRope = runInfo.boIdx * constInfo.n2S2DR;
+            s2OffsetRope = runInfo.s2StartIdx * constInfo.n2DR + runInfo.s2LoopCount * constInfo.s2BaseN2DR;
+            n2OffsetRope = runInfo.n2oIdx * constInfo.dSizeRope;
+        } else if (constInfo.layoutType == (uint8_t)LayOutTypeEnum::LAYOUT_SBH) {
+            // SBH/SBND
+            s2OffsetRope = runInfo.s2StartIdx * constInfo.bN2DR + runInfo.s2LoopCount * constInfo.s2BaseBN2DR;
+            bOffsetRope = runInfo.boIdx * constInfo.n2DR;
+            n2OffsetRope = runInfo.n2oIdx * constInfo.dSizeRope;
+        } else if (constInfo.layoutType == (uint8_t)LayOutTypeEnum::LAYOUT_BNSD) {
+            // BNSD
+            bOffsetRope = runInfo.boIdx * constInfo.n2S2DR;
+            n2OffsetRope = runInfo.n2oIdx * constInfo.s2DR;
+            s2OffsetRope = runInfo.s2StartIdx * constInfo.dSizeRope +
+                runInfo.s2LoopCount * constInfo.s2BaseDR;
+        }
+    }
+    nextKeyRopeOffset = bOffsetRope + n2OffsetRope + s2OffsetRope;
+    return nextKeyRopeOffset;
 }
 
 S1S2_TEMPLATE
@@ -1984,15 +2237,15 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Process
 
     if (runInfo.s2RealSize > vec1S2CopyLenDn) {
         DataCopy(scmTensor[constInfo.subBlockIdx * vec1HalfS1BaseSize * runInfo.s2AlignedSize], stage1CastTensor,
-             {vec1S2CopyCountDn, vec1S2CopyLenDn, 1, static_cast<uint16_t>(runInfo.s2AlignedSize - vec1S2CopyLenDn)});
+            {vec1S2CopyCountDn, vec1S2CopyLenDn, 1, static_cast<uint16_t>(runInfo.s2AlignedSize - vec1S2CopyLenDn)});
         DataCopy(scmTensor[constInfo.subBlockIdx * vec1HalfS1BaseSize * runInfo.s2AlignedSize + vec1S2strideDn],
-             stage1CastTensor[vec1ResOffsetDn],
-             {vec1S2CopyCountDn, static_cast<uint16_t>(runInfo.s2AlignedSize - vec1S2CopyLenDn),
-              static_cast<uint16_t>(s2BaseSize - runInfo.s2AlignedSize + 1), vec1S2CopyLenDn});
+            stage1CastTensor[vec1ResOffsetDn],
+            {vec1S2CopyCountDn, static_cast<uint16_t>(runInfo.s2AlignedSize - vec1S2CopyLenDn),
+            static_cast<uint16_t>(s2BaseSize - runInfo.s2AlignedSize + 1), vec1S2CopyLenDn});
     } else {
         DataCopy(scmTensor[constInfo.subBlockIdx * vec1HalfS1BaseSize * runInfo.s2AlignedSize], stage1CastTensor,
-             {vec1S2CopyCountDn, static_cast<uint16_t>(runInfo.s2AlignedSize),
-             static_cast<uint16_t>(vec1S2CopyLenDn - runInfo.s2AlignedSize + 1), 0});
+            {vec1S2CopyCountDn, static_cast<uint16_t>(runInfo.s2AlignedSize),
+            static_cast<uint16_t>(vec1S2CopyLenDn - runInfo.s2AlignedSize + 1), 0});
     }
     scm[runInfo.taskIdMod2].EnQue(scmTensor);
     scm[runInfo.taskIdMod2].template DeQue<INPUT_T>();
@@ -2182,8 +2435,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Process
             DataCopy(scmTensor[constInfo.subBlockIdx * vec1ScmBlockFp32], stage1CastTensor,
                     {16, (uint16_t)runInfo.halfS1RealSize, (uint16_t)(vec1Srcstride - runInfo.halfS1RealSize),
                     (uint16_t)(s1BaseSize - runInfo.halfS1RealSize)});
-        } else if constexpr (IsSameType<INPUT_T, float8_e5m2_t>::value || IsSameType<INPUT_T, float8_e4m3_t>::value ||
-                             IsSameType<INPUT_T, hifloat8_t>::value) {
+        } else if constexpr (isFp8) {
             DataCopy(scmTensor[constInfo.subBlockIdx * vec1ScmBlockFp8], stage1CastTensor,
                     {s2BaseSize / 32, (uint16_t)runInfo.halfS1RealSize, (uint16_t)(vec1Srcstride - runInfo.halfS1RealSize),
                     (uint16_t)(s1BaseSize - runInfo.halfS1RealSize)});
@@ -2282,8 +2534,9 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Iterate
         flag.copyNext = 0;
     } else {
         flag.offsetSign = keyOffset[(runInfo.taskId + 1) % 3] > currentValueOffset ? 1 : 0;
-        flag.curNextAddrOffset = flag.offsetSign ? (uint64_t)(keyOffset[(runInfo.taskId + 1) % 3] - currentValueOffset) :
-                        (uint64_t)(currentValueOffset - keyOffset[(runInfo.taskId + 1) % 3]);
+        flag.curNextAddrOffset = flag.offsetSign ?
+                                 (uint64_t)(keyOffset[(runInfo.taskId + 1) % 3] - currentValueOffset) :
+                                 (uint64_t)(currentValueOffset - keyOffset[(runInfo.taskId + 1) % 3]);
     }
     /* value的BufIdx永远是Key的+2, key的index在dn场景下是左矩阵的index */
     if constexpr (useDn) {
@@ -2293,8 +2546,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Iterate
     }
 
     this->bmm2.SetSelfDefineData(flag);
-    if constexpr (IsSameType<INPUT_T, float8_e5m2_t>::value || IsSameType<INPUT_T, float8_e4m3_t>::value ||
-                             IsSameType<INPUT_T, hifloat8_t>::value) {
+    if constexpr (isFp8) {
         float deSCaleVValue = this->deScaleVGm.GetValue(runInfo.deScaleKvOffset);
         runInfo.deSCaleVValue = deSCaleVValue;
     }
@@ -2332,8 +2584,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Process
     } else {
         LocalTensor<T> expUb = softmaxExpBuf[runInfo.taskIdMod3].template Get<T>();
         float deSCalePreVValue = 1.0f;
-        if constexpr (IsSameType<INPUT_T, float8_e5m2_t>::value || IsSameType<INPUT_T, float8_e4m3_t>::value ||
-            IsSameType<INPUT_T, hifloat8_t>::value) {
+        if constexpr (isFp8) {
             deSCalePreVValue = this->deScaleVGm.GetValue(runInfo.deScaleKvOffset - 1);
         }
         if (runInfo.s2LoopCount < runInfo.s2LoopLimit) {
@@ -2436,8 +2687,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Process
         } else {
             int64_t vec2ExpBufOffset = ComputeOffsetForSoftmax(runInfo, vec2S1Idx);
             float deSCalePreVValue = 1.0f;
-            if constexpr (IsSameType<INPUT_T, float8_e5m2_t>::value || IsSameType<INPUT_T, float8_e4m3_t>::value ||
-                IsSameType<INPUT_T, hifloat8_t>::value) {
+            if constexpr (isFp8) {
                 deSCalePreVValue = this->deScaleVGm.GetValue(runInfo.deScaleKvOffset - 1);
             }
             LocalTensor<T> expUb = softmaxExpBuf[runInfo.taskIdMod3].template Get<T>()[vec2ExpBufOffset];
@@ -2545,8 +2795,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Const<S1S2_TEMPLATE_ARGS>::Process
             } else {
                 int64_t vec2ExpBufOffset = ComputeOffsetForSoftmax(runInfo, vec2S1Idx);
                 float deSCalePreVValue = 1.0f;
-                if constexpr (IsSameType<INPUT_T, float8_e5m2_t>::value || IsSameType<INPUT_T, float8_e4m3_t>::value ||
-                    IsSameType<INPUT_T, hifloat8_t>::value) {
+                if constexpr (isFp8) {
                     deSCalePreVValue = this->deScaleVGm.GetValue(runInfo.deScaleKvOffset - 1);
                 }
                 LocalTensor<T> expUb = softmaxExpBuf[runInfo.taskIdMod3].template Get<T>()[vec2ExpBufOffset];
