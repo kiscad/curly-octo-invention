@@ -1932,6 +1932,8 @@ bool FlashAttentionScoreTilingBase::SetMatMulTiling(int64_t tmpS1BasicBlock, int
     // 当D > 128，由于L0 DB开启的限制，在设置tiling时把baseK切小，在MatmulPolicy中仍然按照不切K搬运
     if (matmulPolicyType == MATMUL_POLICY_UNSPLITK) {
         tilingData.bmm1TilingData.set_baseK(AlignUp(dSize / NUM_2, FRACTAL_NUM));
+        // TSCM 自主管理场景, mm1 开启dbL0C
+        tilingData.bmm1TilingData.set_dbL0C(2);
     }
 
     tilingData.bmm1TilingData.set_shareMode(0);

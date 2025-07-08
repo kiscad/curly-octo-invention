@@ -48,6 +48,7 @@ using AscendC::TPosition;
 using AscendC::TSCM;
 
 constexpr MatmulConfig CFG_EXCEED = GetNormalConfig(true);
+constexpr MatmulConfig CFG_DIS_UNIT_FLAG_EXCEED = GetNormalConfig(true, false, false, BatchMode::BATCH_LESS_THAN_L1, true, IterateOrder::UNDEF, ScheduleType::INNER_PRODUCT, false);
 constexpr MatmulConfig CFG_IBSHARE_EXCEED = GetIBShareNormConfig(true);
 constexpr static uint64_t BLOCK_BYTE = 32;
 constexpr static int32_t SOFTMAX_M_ALIGNED_SIZE = 8;
@@ -62,7 +63,11 @@ constexpr static int64_t attenMaskBN2GS1S2 = 0;
 constexpr static int64_t attenMaskBS1S2 = 1;
 constexpr static int64_t attenMaskS1S2 = 2;
 constexpr static int64_t attenMaskTT = 99;
-
+constexpr static uint32_t Q_VEC1_BUFFER_SIZE = 128 * 512 * 2;
+constexpr static uint32_t K_V_BUFFER_SIZE = 192 * 1024 * 2;
+constexpr static uint32_t Q_VEC1_INDEX = 0;
+constexpr static uint32_t K_V_INDEX = 1;
+constexpr static uint32_t BLOCK_CUBE = 16;
 // 0级接口的block间隔范围需要满足32B对齐
 constexpr static int32_t fp32BaseSize = 8;
 

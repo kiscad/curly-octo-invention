@@ -19,7 +19,6 @@
 #include "util.h"
 #include "dropmask.h"
 #include "flash_attention_score_common.h"
-#include "fa_custom_matmul_policy_s1s2_bn2gs1_sab.h"
 #include "kernel_operator.h"
 #include "kernel_tiling/kernel_tiling.h"
 #include "lib/matmul_intf.h"
@@ -28,6 +27,32 @@
 using matmul::MatmulType;
 using AscendC::CrossCoreSetFlag;
 using AscendC::CrossCoreWaitFlag;
+
+namespace FaTscm {
+// 定义TSCM buffer全局管理结构体
+constexpr int64_t TSCM_BUF_NUM = 2;
+
+struct FaTscmArray {
+  __aicore__ inline FaTscmArray() {};
+  TBuf<TPosition::TSCM> scm;
+  AscendC::TBuffAddr srcAddr;
+  int32_t cacheSize{0}; // 表示已缓存base块的个数
+  int32_t bufferSize{0}; // base块元素个数
+  bool needAlloc{true};
+};
+
+__BLOCK_LOCAL__ __inline__ FaTscmArray *TscmGlobal;
+
+__aicore__ inline void InitTscmBuffer(TPipe *tPipe, FaTscmArray *TscmGlobal)
+{
+  if ASCEND_IS_AIC {
+    tPipe->InitBuffer(TscmGlobal[Q_VEC1_INDEX].scm, Q_VEC1_BUFFER_SIZE);
+    tPipe->InitBuffer(TscmGlobal[K_V_INDEX].scm, K_V_BUFFER_SIZE);
+  }
+}
+} // namespace FaTscm
+
+using namespace FaTscm;
 
 struct SplitSameABExtraInfo {
     int64_t s2StartIdx;
@@ -59,6 +84,7 @@ struct SplitSameABExtraInfo {
     int32_t s2LoopLimit;
     int64_t multiCoreInnerIdx;
     int64_t qCoreOffset;
+    int64_t kCoreOffset;
     int64_t qRopeCoreOffset = 0;
     int64_t pseS2ComputeSize;
     int64_t s1SizeDelta;
@@ -79,19 +105,6 @@ enum class MmPolicyType {
 
 constexpr int64_t VEC_BUFFER_SIZE = 1024;
 
-// L1 extension
-template<MmPolicyType mmPolicyType>
-struct MatmulPolicySelector {
-    template <const auto& MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
-    struct Result : AscendC::Impl::Detail::MatmulPolicy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
-};
-
-template<>
-struct MatmulPolicySelector<MmPolicyType::UNSPLITK> {
-    template <const auto& MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
-    struct Result : AscendC::Impl::Detail::FaMatmulPolicyUnsplitK<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
-};
-
 // INPUT_T - means data type for input
 // T       - means data type when calc
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
@@ -109,24 +122,38 @@ public:
                                 const FlashAttentionScoreGeneralTilingData *__restrict tiling, TPipe *tPipe);
     __aicore__ inline void Process();
 
+    static constexpr MatmulConfig CFG_CUSTOM_EXCEED = (mmPolicyType == MmPolicyType::UNSPLITK) ? CFG_DIS_UNIT_FLAG_EXCEED : CFG_EXCEED;
+
     // define matmul
-    using a1Type = MatmulType<TPosition::GM, CubeFormat::ND, INPUT_T, false, LayoutMode::NONE, true>;
-    using b1Type = MatmulType<TPosition::GM, CubeFormat::ND, INPUT_T, true,  LayoutMode::NONE, true>;
+    using a1Type = typename AscendC::Conditional<
+        (mmPolicyType == MmPolicyType::UNSPLITK),
+        MatmulType<TPosition::TSCM, CubeFormat::ND, INPUT_T, false, LayoutMode::NONE, true>,
+        MatmulType<TPosition::GM, CubeFormat::ND, INPUT_T, false, LayoutMode::NONE, true>>::type;
+    using b1Type = typename AscendC::Conditional<
+        (mmPolicyType == MmPolicyType::UNSPLITK),
+        MatmulType<TPosition::TSCM, CubeFormat::ND, INPUT_T, true, LayoutMode::NONE, true>,
+        MatmulType<TPosition::GM, CubeFormat::ND, INPUT_T, true, LayoutMode::NONE, true>>::type;
     using bias1Type = MatmulType<TPosition::GM, CubeFormat::ND, float>;
     using c1Type = MatmulType<TPosition::GM, CubeFormat::ND, T>;
-    using mm1Type = matmul::MatmulImpl<a1Type, b1Type, c1Type, bias1Type, CFG_EXCEED>;
+    using mm1Type = matmul::MatmulImpl<a1Type, b1Type, c1Type, bias1Type, CFG_CUSTOM_EXCEED>;
     mm1Type bmm1;
 
     using c1NzType = MatmulType<TPosition::GM, CubeFormat::NZ, T>;
-    using mm1NzType = matmul::MatmulImpl<a1Type, b1Type, c1NzType, bias1Type, CFG_EXCEED>;
+    using mm1NzType = matmul::MatmulImpl<a1Type, b1Type, c1NzType, bias1Type, CFG_CUSTOM_EXCEED>;
     mm1NzType bmm1Nz;
 
     // define batchmatmul
-    using a2Type = MatmulType<TPosition::GM, CubeFormat::NZ, INPUT_T, false, LayoutMode::NONE, true>;
-    using b2Type = MatmulType<TPosition::GM, CubeFormat::ND, INPUT_T, false, LayoutMode::NONE, true>;
+    using a2Type = typename AscendC::Conditional<
+        (mmPolicyType == MmPolicyType::UNSPLITK),
+        MatmulType<TPosition::TSCM, CubeFormat::NZ, INPUT_T, false, LayoutMode::NONE, true>,
+        MatmulType<TPosition::GM, CubeFormat::NZ, INPUT_T, false, LayoutMode::NONE, true>>::type;
+    using b2Type = typename AscendC::Conditional<
+        (mmPolicyType == MmPolicyType::UNSPLITK),
+        MatmulType<TPosition::TSCM, CubeFormat::ND, INPUT_T, false, LayoutMode::NONE, true>,
+        MatmulType<TPosition::GM, CubeFormat::ND, INPUT_T, false, LayoutMode::NONE, true>>::type;
     using bias2Type = MatmulType<TPosition::GM, CubeFormat::ND, float>;
     using c2NzType = MatmulType<TPosition::GM, CubeFormat::NZ, T>;
-    using mm2Type = matmul::MatmulImpl<a2Type, b2Type, c2NzType, bias2Type, CFG_EXCEED>;
+    using mm2Type = matmul::MatmulImpl<a2Type, b2Type, c2NzType, bias2Type, CFG_CUSTOM_EXCEED>;
     mm2Type bmm2;
 
 protected:
@@ -138,7 +165,7 @@ protected:
                                      __gm__ uint8_t *attentionOut, __gm__ uint8_t *workspace,
                                      const FlashAttentionScoreGeneralTilingData *__restrict tiling, TPipe *tPipe);
     __aicore__ inline void IterateBmm2(SplitSameABExtraInfo &extraInfo,
-                                       matmul::MatmulImpl<a2Type, b2Type, c2NzType, bias2Type, CFG_EXCEED> &bmm2);
+                                       matmul::MatmulImpl<a2Type, b2Type, c2NzType, bias2Type, CFG_CUSTOM_EXCEED> &bmm2);
     __aicore__ inline void NdToNz(SplitSameABExtraInfo &extraInfo, LocalTensor<INPUT_T> &nzResUb,
                                   LocalTensor<INPUT_T> &vec1ResUb, int64_t loopIdx);
     __aicore__ inline void SetExtraInfo(SplitSameABExtraInfo &extraInfo, int64_t taskId, int64_t s2LoopCount,
@@ -149,19 +176,19 @@ protected:
     __aicore__ inline void ComputeAxisIdx(int64_t multiCoreInnerIdx);
     template <typename T2>
     __aicore__ inline void IterateBmm1(SplitSameABExtraInfo &extraInfo,
-                                       matmul::MatmulImpl<a1Type, b1Type, T2, bias1Type, CFG_EXCEED> &bmm1);
+                                       matmul::MatmulImpl<a1Type, b1Type, T2, bias1Type, CFG_CUSTOM_EXCEED> &bmm1);
     template <typename T2>
     __aicore__ inline void Bmm1SetTensorA(SplitSameABExtraInfo &extraInfo,
-                                          matmul::MatmulImpl<a1Type, b1Type, T2, bias1Type, CFG_EXCEED> &bmm1);
+                                          matmul::MatmulImpl<a1Type, b1Type, T2, bias1Type, CFG_CUSTOM_EXCEED> &bmm1);
     template <typename T2>
     __aicore__ inline void Bmm1SetTensorARope(SplitSameABExtraInfo &extraInfo,
-                                          matmul::MatmulImpl<a1Type, b1Type, T2, bias1Type, CFG_EXCEED> &bmm1);
+                                          matmul::MatmulImpl<a1Type, b1Type, T2, bias1Type, CFG_CUSTOM_EXCEED> &bmm1);
     template <typename T2>
     __aicore__ inline void SetBmm1TensorB(SplitSameABExtraInfo &extraInfo,
-                                          matmul::MatmulImpl<a1Type, b1Type, T2, bias1Type, CFG_EXCEED> &bmm1);
+                                          matmul::MatmulImpl<a1Type, b1Type, T2, bias1Type, CFG_CUSTOM_EXCEED> &bmm1);
     template <typename T2>
     __aicore__ inline void SetBmm1TensorBRope(SplitSameABExtraInfo &extraInfo,
-                                          matmul::MatmulImpl<a1Type, b1Type, T2, bias1Type, CFG_EXCEED> &bmm1);
+                                          matmul::MatmulImpl<a1Type, b1Type, T2, bias1Type, CFG_CUSTOM_EXCEED> &bmm1);
     __aicore__ inline void ComputeBmm1Tail(SplitSameABExtraInfo &extraInfo);
     __aicore__ inline void ProcessVec1(SplitSameABExtraInfo &extraInfo);
     __aicore__ inline void CopyInAttenMask(SplitSameABExtraInfo &extraInfo, int64_t loopIdx, int64_t maskOffset,
@@ -188,6 +215,20 @@ protected:
     __aicore__ inline void GetS1LoopRange(int64_t &multiCoreInnerOffset, int64_t &multiCoreInnerLimit);
     __aicore__ inline void GetS2LoopRange();
 
+    // TSCM mm
+    __aicore__ inline void mm1LoadData(LocalTensor<INPUT_T> &tscmTensor,
+                                    const GlobalTensor<INPUT_T> &globalTensor,
+                                    int32_t tileHeight, int32_t tileWidth, uint8_t tscmIndex,
+                                    int32_t posL1, int32_t baseBlockSize, int32_t orgWidth = 192);
+    __aicore__ inline void mm2LoadDataA(LocalTensor<INPUT_T> &tscmTensor,
+                                    const GlobalTensor<INPUT_T> &globalTensor, const DataCopyParams &copyParams,
+                                    uint8_t tscmIndex, int32_t posL1, int32_t baseBlockSize);
+    __aicore__ inline void mm2LoadDataB(LocalTensor<INPUT_T> &tscmTensor, const GlobalTensor<INPUT_T> &globalTensor,
+                            int32_t tileHeight, int32_t tileWidth, uint8_t tscmIndex,
+                                    int32_t posL1, int32_t baseBlockSize, int32_t orgWidth = 192);
+    __aicore__ inline void CopyGmToL1(LocalTensor<INPUT_T> &l1Tensor, const GlobalTensor<INPUT_T> &gmSrcTensor, uint32_t srcN, 
+                                    uint32_t srcD, uint32_t srcDstride);
+
     uint32_t cubeS1BaseSize;
     uint32_t vecS1BaseSize;
     uint32_t s2BaseSize;
@@ -211,6 +252,19 @@ protected:
     int64_t qCoreOffset;
     int64_t qRopeCoreOffset = 0;
     int32_t softmaxReduceSize = 8;
+
+    // TSCM 参数
+    int32_t mm1BaseM;
+    int32_t mm1BaseN;
+    int32_t mm1BaseK;
+    int32_t mm1ABaseSize;
+    int32_t mm1BBaseSize;
+
+    int32_t mm2BaseM;
+    int32_t mm2BaseN;
+    int32_t mm2BaseK;
+    int32_t mm2ABaseSize;
+    int32_t mm2BBaseSize;
 
     // 资源分配
     TBuf<> maskTBufPing;
@@ -659,6 +713,19 @@ __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType,
     if (this->cubeS1BaseSize > 256) {
         this->softmaxReduceSize = 1;
     }
+    if constexpr (mmPolicyType == MmPolicyType::UNSPLITK) {
+        this->mm1BaseM = this->tilingData->bmm1TilingData.baseM;
+        this->mm1BaseN = this->tilingData->bmm1TilingData.baseN;
+        this->mm1BaseK = this->tilingData->bmm1TilingData.baseK;
+        this->mm1ABaseSize = this->mm1BaseM * this->mm1BaseK;
+        this->mm1BBaseSize = this->mm1BaseK * this->mm1BaseN;
+
+        this->mm2BaseM = this->tilingData->bmm2TilingData.baseM;
+        this->mm2BaseN = this->tilingData->bmm2TilingData.baseN;
+        this->mm2BaseK = this->tilingData->bmm2TilingData.baseK;
+        this->mm2ABaseSize = this->mm2BaseM * this->mm2BaseK;
+        this->mm2BBaseSize = this->mm2BaseK * this->mm2BaseN;
+    }
 }
 
 // sparse functions
@@ -932,16 +999,143 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
           typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType, bool hasRope>
+__aicore__ inline void
+FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
+                                bmm1Format, mmPolicyType, hasRope>::CopyGmToL1(LocalTensor<INPUT_T> &l1Tensor, const GlobalTensor<INPUT_T> &gmSrcTensor,
+                                                     uint32_t srcN, uint32_t srcD, uint32_t srcDstride)
+{
+    Nd2NzParams nd2nzPara;
+    nd2nzPara.ndNum = 1;
+    nd2nzPara.nValue = srcN; // 行数
+    nd2nzPara.dValue = srcD;
+    nd2nzPara.srcDValue = srcDstride;
+    nd2nzPara.dstNzC0Stride = CeilDiv(srcN, 16) * 16; // 对齐到16 单位block
+    nd2nzPara.dstNzNStride = 1;
+    nd2nzPara.srcNdMatrixStride = 0;
+    nd2nzPara.dstNzMatrixStride = 0;
+    AscendC::DataCopy(l1Tensor, gmSrcTensor, nd2nzPara);
+}
+
+template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType, bool hasRope>
+__aicore__ inline void
+FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
+                                bmm1Format, mmPolicyType, hasRope>::mm1LoadData(LocalTensor<INPUT_T> &tscmTensor,
+                                    const GlobalTensor<INPUT_T> &globalTensor,
+                                    int32_t tileHeight, int32_t tileWidth, uint8_t tscmIndex,
+                                    int32_t posL1, int32_t baseBlockSize, int32_t orgWidth)
+{
+    if (posL1 < TscmGlobal[tscmIndex].cacheSize) {
+        LocalTensor<INPUT_T> aL1Tensor;
+        aL1Tensor.SetAddr(TscmGlobal[tscmIndex].srcAddr);
+        tscmTensor = aL1Tensor[posL1 * baseBlockSize];
+        return;
+    }
+    if (TscmGlobal[tscmIndex].needAlloc) {
+        tscmTensor = TscmGlobal[tscmIndex].scm.AllocTensor<INPUT_T>();
+        TscmGlobal[tscmIndex].needAlloc = false;
+        TscmGlobal[tscmIndex].srcAddr = tscmTensor.address_;
+        TscmGlobal[tscmIndex].bufferSize = tscmTensor.GetSize();
+    } else {
+        LocalTensor<INPUT_T> aL1Tensor;
+        aL1Tensor.SetAddr(TscmGlobal[tscmIndex].srcAddr);
+        tscmTensor = aL1Tensor[posL1 * baseBlockSize];
+    }
+
+    CopyGmToL1(tscmTensor, globalTensor[posL1 * baseBlockSize], tileHeight, tileWidth, orgWidth);
+
+    TscmGlobal[tscmIndex].cacheSize += 2;
+    return;
+}
+
+template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType, bool hasRope>
+__aicore__ inline void
+FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
+                                bmm1Format, mmPolicyType, hasRope>::mm2LoadDataA(LocalTensor<INPUT_T> &tscmTensor,
+                                    const GlobalTensor<INPUT_T> &globalTensor, const DataCopyParams &copyParams,
+                                    uint8_t tscmIndex, int32_t posL1, int32_t baseBlockSize)
+{
+    int32_t baseBlockNum = TscmGlobal[tscmIndex].bufferSize / baseBlockSize;
+    posL1 = posL1 % baseBlockNum;
+    if (posL1 == 0) {
+      TscmGlobal[tscmIndex].cacheSize = 0;
+    }
+    if (posL1 < TscmGlobal[tscmIndex].cacheSize) {
+        LocalTensor<INPUT_T> aL1Tensor;
+        aL1Tensor.SetAddr(TscmGlobal[tscmIndex].srcAddr);
+        tscmTensor = aL1Tensor[posL1 * baseBlockSize];
+        return;
+    }
+    if (TscmGlobal[tscmIndex].needAlloc) {
+        tscmTensor = TscmGlobal[tscmIndex].scm.AllocTensor<INPUT_T>();
+        TscmGlobal[tscmIndex].needAlloc = false;
+    } else {
+        LocalTensor<INPUT_T> aL1Tensor;
+        aL1Tensor.SetAddr(TscmGlobal[tscmIndex].srcAddr);
+        tscmTensor = aL1Tensor[posL1 * baseBlockSize];
+    }
+
+    DataCopy(tscmTensor, globalTensor, copyParams);
+
+    if (posL1 == 0) {
+        TscmGlobal[tscmIndex].srcAddr = tscmTensor.address_;
+        TscmGlobal[tscmIndex].bufferSize = tscmTensor.GetSize();
+    }
+
+    TscmGlobal[tscmIndex].cacheSize += 2;
+    return;
+}
+
+template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType, bool hasRope>
+__aicore__ inline void
+FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
+                                bmm1Format, mmPolicyType, hasRope>::mm2LoadDataB(LocalTensor<INPUT_T> &tscmTensor,
+                                    const GlobalTensor<INPUT_T> &globalTensor,
+                                    int32_t tileHeight, int32_t tileWidth, uint8_t tscmIndex,
+                                    int32_t posL1, int32_t baseBlockSize, int32_t orgWidth)
+{
+    // 是否需要缓存,当前一次只搬一个base块
+    if (posL1 < TscmGlobal[tscmIndex].cacheSize) {
+        LocalTensor<INPUT_T> aL1Tensor;
+        aL1Tensor.SetAddr(TscmGlobal[tscmIndex].srcAddr);
+        tscmTensor = aL1Tensor[posL1 * baseBlockSize];
+        return;
+    }
+    if (TscmGlobal[tscmIndex].needAlloc) {
+        tscmTensor = TscmGlobal[tscmIndex].scm.AllocTensor<INPUT_T>();
+        TscmGlobal[tscmIndex].needAlloc = false;
+        TscmGlobal[tscmIndex].srcAddr = tscmTensor.address_;
+    } else {
+        LocalTensor<INPUT_T> aL1Tensor;
+        aL1Tensor.SetAddr(TscmGlobal[tscmIndex].srcAddr);
+        tscmTensor = aL1Tensor[posL1 * baseBlockSize];
+    }
+
+    Nd2NzParams nd2nzPara;
+    nd2nzPara.ndNum = 2;
+    nd2nzPara.nValue = tileHeight; // 行数
+    nd2nzPara.dValue = tileWidth;
+    nd2nzPara.srcDValue = orgWidth;
+    nd2nzPara.dstNzC0Stride = CeilDiv(tileHeight, 16) * 16; // 对齐到16 单位block
+    nd2nzPara.dstNzNStride = 1;
+    nd2nzPara.srcNdMatrixStride = baseBlockSize;
+    nd2nzPara.dstNzMatrixStride = baseBlockSize;
+    AscendC::DataCopy(tscmTensor, globalTensor[posL1 * baseBlockSize], nd2nzPara);
+
+    TscmGlobal[tscmIndex].cacheSize += 2;
+    return;
+}
+
+template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
+          typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType, bool hasRope>
 template <typename T2>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
                                  bmm1Format, mmPolicyType, hasRope>::IterateBmm1(SplitSameABExtraInfo &extraInfo, 
-                                                          matmul::MatmulImpl<a1Type, b1Type, T2, bias1Type, CFG_EXCEED> &bmm1)
+                                                          matmul::MatmulImpl<a1Type, b1Type, T2, bias1Type, CFG_CUSTOM_EXCEED> &bmm1)
 {
-    if constexpr (mmPolicyType == MmPolicyType::UNSPLITK) {
-        bmm1.SetSelfDefineData(AscendC::MM1_INDEX);
-    }
-
     if constexpr (hasRope)
     {
         bmm1.SetOrgShape(extraInfo.cubeS1RealSize, this->mm1Kb, this->mm1Ka2, this->mm1Kb2, extraInfo.s2RealSize);
@@ -954,8 +1148,63 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
     bmm1.SetOrgShape(extraInfo.cubeS1RealSize, this->mm1Kb, this->mm1Ka1, this->mm1Kb1, extraInfo.s2RealSize);
     this->Bmm1SetTensorA(extraInfo, bmm1);
     this->SetBmm1TensorB(extraInfo, bmm1);
-    bmm1.template IterateAll<false>(this->mm1Res[extraInfo.taskIdMod2], hasRope, false, true);
+    if constexpr (mmPolicyType != MmPolicyType::UNSPLITK) {
+        bmm1.template IterateAll<false>(this->mm1Res[extraInfo.taskIdMod2], hasRope, false, true);
+        bmm1.End();
+        return;
+    }
+
+    int32_t aRowNum = extraInfo.cubeS1RealSize / mm1BaseM;
+    int32_t aColNum = this->mm1Ka1 / mm1BaseK;
+    int32_t bRowNum = aColNum;
+    int32_t bColNum = extraInfo.s2RealSize / mm1BaseN;
+    int32_t rowNum = aRowNum;
+    int32_t colNum = bColNum;
+
+    LocalTensor<INPUT_T> scmATensor;
+    LocalTensor<INPUT_T> scmBTensor;
+
+    TscmGlobal[Q_VEC1_INDEX].needAlloc = true;
+    TscmGlobal[K_V_INDEX].needAlloc = true;
+    TscmGlobal[Q_VEC1_INDEX].cacheSize = 0;
+    TscmGlobal[K_V_INDEX].cacheSize = 0;
+
+    int32_t posA = 0;
+    int32_t posB = 0;
+
+    int32_t cOffset = 0;
+    event_t eventIdMte1ToMte2 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE1_MTE2));
+    event_t eventIdMte2ToMte1 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_MTE1));
+    SetFlag<HardEvent::MTE1_MTE2>(eventIdMte1ToMte2);
+    WaitFlag<HardEvent::MTE1_MTE2>(eventIdMte1ToMte2);
+    for (int32_t curCol = 0;curCol < colNum;++curCol) {
+        for (int32_t curRow = 0;curRow < rowNum;++curRow) {
+            for (int32_t curK = 0;curK < aColNum;++curK) {
+                posA = curRow * aColNum + curK;
+                posB = curCol * bRowNum + curK;
+                this->mm1LoadData(scmATensor, this->queryGm[extraInfo.qCoreOffset],
+                            mm1BaseM, mm1BaseK * 2, Q_VEC1_INDEX, posA, mm1ABaseSize);
+                this->mm1LoadData(scmBTensor, this->keyGm[extraInfo.kCoreOffset],
+                            mm1BaseN, mm1BaseK * 2, K_V_INDEX, posB, mm1BBaseSize);
+                SetFlag<HardEvent::MTE2_MTE1>(eventIdMte2ToMte1);
+                WaitFlag<HardEvent::MTE2_MTE1>(eventIdMte2ToMte1);
+                bmm1.SetTensorA(scmATensor);
+                bmm1.SetTensorB(scmBTensor, true);
+                bmm1.SetTail(mm1BaseM, mm1BaseN, mm1BaseK);
+                bmm1.template Iterate<false>(curK != 0);
+                cOffset = curCol * mm1BaseN + curRow * extraInfo.s2RealSize * mm1BaseM;
+            }
+            bmm1.GetTensorC(this->mm1Res[extraInfo.taskIdMod2][cOffset]);
+        }
+    }
+    SetFlag<HardEvent::MTE1_MTE2>(eventIdMte1ToMte2);
+    WaitFlag<HardEvent::MTE1_MTE2>(eventIdMte1ToMte2);
+
     bmm1.End();
+    scmATensor.SetAddr(TscmGlobal[Q_VEC1_INDEX].srcAddr);
+    scmBTensor.SetAddr(TscmGlobal[K_V_INDEX].srcAddr);
+    TscmGlobal[Q_VEC1_INDEX].scm.FreeTensor(scmATensor);
+    TscmGlobal[K_V_INDEX].scm.FreeTensor(scmBTensor);
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
@@ -964,7 +1213,7 @@ template <typename T2>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
                                  bmm1Format, mmPolicyType, hasRope>::Bmm1SetTensorA(SplitSameABExtraInfo &extraInfo,
-                                                             matmul::MatmulImpl<a1Type, b1Type, T2, bias1Type, CFG_EXCEED> &bmm1)
+                                                             matmul::MatmulImpl<a1Type, b1Type, T2, bias1Type, CFG_CUSTOM_EXCEED> &bmm1)
 {
     // 计算gm上的offset
     int64_t bOffset = 0;
@@ -999,7 +1248,9 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
     }
     this->qCoreOffset = bOffset + n2Offset + gOffset + s1Offset;
     extraInfo.qCoreOffset = this->qCoreOffset;
-    bmm1.SetTensorA(this->queryGm[extraInfo.qCoreOffset]);
+    if constexpr (mmPolicyType != MmPolicyType::UNSPLITK) {
+        bmm1.SetTensorA(this->queryGm[extraInfo.qCoreOffset]);
+    }
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
@@ -1008,7 +1259,7 @@ template <typename T2>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
                                  bmm1Format, mmPolicyType, hasRope>::Bmm1SetTensorARope(SplitSameABExtraInfo &extraInfo,
-                                                    matmul::MatmulImpl<a1Type, b1Type, T2, bias1Type, CFG_EXCEED> &bmm1)
+                                                    matmul::MatmulImpl<a1Type, b1Type, T2, bias1Type, CFG_CUSTOM_EXCEED> &bmm1)
 {
     int64_t bOffset = 0;
     int64_t s1Offset = 0;
@@ -1037,7 +1288,7 @@ template <typename T2>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
                                  bmm1Format, mmPolicyType, hasRope>::SetBmm1TensorB(SplitSameABExtraInfo &extraInfo,
-                                                    matmul::MatmulImpl<a1Type, b1Type, T2, bias1Type, CFG_EXCEED> &bmm1)
+                                                    matmul::MatmulImpl<a1Type, b1Type, T2, bias1Type, CFG_CUSTOM_EXCEED> &bmm1)
 {
     // 计算gm上的offset
     int64_t bOffset = 0;
@@ -1064,9 +1315,11 @@ FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasD
         s2Offset = extraInfo.s2StartIdx * this->n2D + extraInfo.s2LoopCount * this->s2BaseNratioN2D;
         n2Offset = extraInfo.n2oIdx * this->dSize;
     }
-    int64_t kCoreOffset = bOffset + n2Offset + s2Offset;
-    bmm1.SetTensorB(this->keyGm[kCoreOffset], true);
-    bmm1.SetTail(extraInfo.cubeS1RealSize, extraInfo.s2RealSize, dSize);
+    extraInfo.kCoreOffset = bOffset + n2Offset + s2Offset;
+    if constexpr (mmPolicyType != MmPolicyType::UNSPLITK) {
+        bmm1.SetTensorB(this->keyGm[extraInfo.kCoreOffset], true);
+        bmm1.SetTail(extraInfo.cubeS1RealSize, extraInfo.s2RealSize, dSize);
+    }
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
@@ -1075,7 +1328,7 @@ template <typename T2>
 __aicore__ inline void
 FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
                                  bmm1Format, mmPolicyType, hasRope>::SetBmm1TensorBRope(SplitSameABExtraInfo &extraInfo,
-                                                    matmul::MatmulImpl<a1Type, b1Type, T2, bias1Type, CFG_EXCEED> &bmm1)
+                                                    matmul::MatmulImpl<a1Type, b1Type, T2, bias1Type, CFG_CUSTOM_EXCEED> &bmm1)
 {
     int64_t bOffset = 0;
     int64_t n2Offset = 0;
@@ -1971,11 +2224,8 @@ template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool ha
           typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType, bool hasRope>
 __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
                                         bmm1Format, mmPolicyType, hasRope>::IterateBmm2(SplitSameABExtraInfo &extraInfo,
-                                            matmul::MatmulImpl<a2Type, b2Type, c2NzType, bias2Type, CFG_EXCEED> &bmm2)
+                                            matmul::MatmulImpl<a2Type, b2Type, c2NzType, bias2Type, CFG_CUSTOM_EXCEED> &bmm2)
 {
-    if constexpr (mmPolicyType == MmPolicyType::UNSPLITK) {
-        bmm2.SetSelfDefineData(AscendC::MM2_INDEX);
-    }
     int64_t bOffset = 0;
     int64_t n2Offset = 0;
     int64_t s2Offset = 0;
@@ -2005,13 +2255,73 @@ __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType,
     int64_t vCoreOffset = bOffset + n2Offset + s2Offset;
     bmm2.SetOrgShape(extraInfo.cubeS1RealSize, this->mm2Kb, extraInfo.s2AlignedSize, this->mm2Kb, this->d2Size);
 
-    bmm2.SetTensorA(this->stage1Res[extraInfo.taskIdMod2]);
+    if constexpr (mmPolicyType != MmPolicyType::UNSPLITK) {
+        bmm2.SetTensorA(this->stage1Res[extraInfo.taskIdMod2]);
+        bmm2.SetTensorB(this->valueGm[vCoreOffset]);
+        bmm2.SetTail(extraInfo.cubeS1RealSize, this->d2Size, extraInfo.s2RealSize);
 
-    bmm2.SetTensorB(this->valueGm[vCoreOffset]);
-    bmm2.SetTail(extraInfo.cubeS1RealSize, this->d2Size, extraInfo.s2RealSize);
+        bmm2.template IterateAll<false>(this->mm2Res[extraInfo.taskIdMod2], false, false, true);
+        bmm2.End();
+        return;
+    }
 
-    bmm2.template IterateAll<false>(this->mm2Res[extraInfo.taskIdMod2], false, false, true);
+    LocalTensor<INPUT_T> scmATensor;
+    LocalTensor<INPUT_T> scmBTensor;
+    
+    int32_t aRowNum = extraInfo.cubeS1RealSize / mm2BaseM;
+    int32_t aColNum = extraInfo.s2AlignedSize / mm2BaseK;
+    int32_t bRowNum = aColNum;
+    int32_t bColNum = this->d2Size / mm2BaseN;
+    int32_t posA = 0;
+    int32_t posB = 0;
+
+    TscmGlobal[Q_VEC1_INDEX].needAlloc = true;
+    TscmGlobal[K_V_INDEX].needAlloc = true;
+    TscmGlobal[Q_VEC1_INDEX].cacheSize = 0;
+    TscmGlobal[K_V_INDEX].cacheSize = 0;
+
+    auto aSrc = this->stage1Res[extraInfo.taskIdMod2];
+    auto bSrc = this->valueGm[vCoreOffset];
+
+    int32_t cOffset = 0;
+    int32_t aSrcOffset = 0;
+
+    const uint16_t blockCount = mm2BaseK * 2 / BLOCK_CUBE;
+    const uint16_t blockLen = BLOCK_CUBE * mm2BaseM * sizeof(INPUT_T) / BLOCK_BYTE;
+    const uint16_t srcStride = aRowNum == 1 ? 0 : blockLen; // singleCoreM == BaseM or 2 * BaseM
+    const uint16_t dstStride = 0;
+    AscendC::DataCopyParams copyParams = {blockCount, blockLen, srcStride, dstStride};
+    event_t eventIdMte1ToMte2 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE1_MTE2));
+    event_t eventIdMte2ToMte1 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_MTE1));
+    SetFlag<HardEvent::MTE1_MTE2>(eventIdMte1ToMte2);
+    WaitFlag<HardEvent::MTE1_MTE2>(eventIdMte1ToMte2);
+    for (int32_t curRow = 0;curRow < aRowNum;curRow++) {
+        for (int32_t curCol = 0;curCol < bColNum;curCol++) {
+            for (int32_t curK = 0;curK < aColNum;curK++) {
+                posA = curRow * aColNum + curK;
+                posB = curK * bColNum + curCol;
+                aSrcOffset = mm2BaseK * extraInfo.cubeS1RealSize * curK + BLOCK_CUBE * mm2BaseM * curRow;
+                this->mm2LoadDataA(scmATensor, aSrc[aSrcOffset], copyParams, Q_VEC1_INDEX, posA, mm2ABaseSize);
+                this->mm2LoadDataB(scmBTensor, bSrc, mm2BaseK, mm2BaseN, K_V_INDEX, posB, mm2BBaseSize);
+                SetFlag<HardEvent::MTE2_MTE1>(eventIdMte2ToMte1);
+                WaitFlag<HardEvent::MTE2_MTE1>(eventIdMte2ToMte1);
+                bmm2.SetTensorA(scmATensor);
+                bmm2.SetTensorB(scmBTensor);
+                bmm2.SetTail(mm2BaseM, mm2BaseN, mm2BaseK);
+                bmm2.template Iterate<false>(curK != 0);
+                cOffset = curRow * mm2BaseM * BLOCK_CUBE;
+            }
+            bmm2.GetTensorC(this->mm2Res[extraInfo.taskIdMod2][cOffset]);
+        }
+    }
+    SetFlag<HardEvent::MTE1_MTE2>(eventIdMte1ToMte2);
+    WaitFlag<HardEvent::MTE1_MTE2>(eventIdMte1ToMte2);
+
     bmm2.End();
+    scmATensor.SetAddr(TscmGlobal[Q_VEC1_INDEX].srcAddr);
+    scmBTensor.SetAddr(TscmGlobal[K_V_INDEX].srcAddr);
+    TscmGlobal[Q_VEC1_INDEX].scm.FreeTensor(scmATensor);
+    TscmGlobal[K_V_INDEX].scm.FreeTensor(scmBTensor);
 }
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,

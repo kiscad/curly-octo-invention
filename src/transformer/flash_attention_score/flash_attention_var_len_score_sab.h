@@ -43,16 +43,18 @@ public:
 
     __aicore__ inline void Process();
 
+    static constexpr MatmulConfig CFG_CUSTOM_EXCEED = (mmPolicyType == MmPolicyType::UNSPLITK) ? CFG_DIS_UNIT_FLAG_EXCEED : CFG_EXCEED;
+
      // define matmul
     using a1TypeL1Carry = MatmulType<TPosition::A1, CubeFormat::NZ, INPUT_T, false, LayoutMode::NONE, true>;
     using b1TypeL1Carry = MatmulType<TPosition::B1, CubeFormat::NZ, INPUT_T, true,  LayoutMode::NONE, true>;
     using bias1TypeL1Carry = MatmulType<TPosition::GM, CubeFormat::ND, float>;
     using c1TypeL1Carry = MatmulType<TPosition::GM, CubeFormat::ND, T>;
-    using mm1TypeL1Carry = matmul::MatmulImpl<a1TypeL1Carry, b1TypeL1Carry, c1TypeL1Carry, bias1TypeL1Carry, CFG_EXCEED>;
+    using mm1TypeL1Carry = matmul::MatmulImpl<a1TypeL1Carry, b1TypeL1Carry, c1TypeL1Carry, bias1TypeL1Carry, CFG_CUSTOM_EXCEED>;
     mm1TypeL1Carry bmm1L1Carry;
 
     using c1NzTypeL1Carry = MatmulType<TPosition::GM, CubeFormat::NZ, T>;
-    using mm1NzTypeL1Carry = matmul::MatmulImpl<a1TypeL1Carry, b1TypeL1Carry, c1NzTypeL1Carry, bias1TypeL1Carry, CFG_EXCEED>;
+    using mm1NzTypeL1Carry = matmul::MatmulImpl<a1TypeL1Carry, b1TypeL1Carry, c1NzTypeL1Carry, bias1TypeL1Carry, CFG_CUSTOM_EXCEED>;
     mm1NzTypeL1Carry bmm1NzL1Carry;
 
     // define batchmatmul
@@ -60,7 +62,7 @@ public:
     using b2TypeL1Carry = MatmulType<TPosition::B1, CubeFormat::NZ, INPUT_T, false, LayoutMode::NONE, true>;
     using bias2TypeL1Carry = MatmulType<TPosition::GM, CubeFormat::ND, float>;
     using c2NzTypeL1Carry = MatmulType<TPosition::GM, CubeFormat::NZ, T>;
-    using mm2TypeL1Carry = matmul::MatmulImpl<a2TypeL1Carry, b2TypeL1Carry, c2NzTypeL1Carry, bias2TypeL1Carry, CFG_EXCEED>;
+    using mm2TypeL1Carry = matmul::MatmulImpl<a2TypeL1Carry, b2TypeL1Carry, c2NzTypeL1Carry, bias2TypeL1Carry, CFG_CUSTOM_EXCEED>;
     mm2TypeL1Carry bmm2L1Carry;
     
 protected:
@@ -80,12 +82,12 @@ protected:
     __aicore__ inline void GetS2LoopRange();
     template <typename T2>
     __aicore__ inline void ComputeMm1(SplitSameABExtraInfo &extraInfo, 
-                                      matmul::MatmulImpl<a1TypeL1Carry, b1TypeL1Carry, T2, bias1TypeL1Carry, CFG_EXCEED> &bmm1);
+                                      matmul::MatmulImpl<a1TypeL1Carry, b1TypeL1Carry, T2, bias1TypeL1Carry, CFG_CUSTOM_EXCEED> &bmm1);
     __aicore__ inline void CopyInMm1AToL1(LocalTensor<INPUT_T> &l1Tensor, SplitSameABExtraInfo &extraInfo);
     __aicore__ inline void CopyInMm1BToL1(LocalTensor<INPUT_T> &bL1Tensor, const SplitSameABExtraInfo &extraInfo, 
                                           uint32_t subNid, uint32_t subNSize, uint32_t nSplitSize);
     __aicore__ inline void ComputeMm2(SplitSameABExtraInfo &extraInfo,
-                                      matmul::MatmulImpl<a2TypeL1Carry, b2TypeL1Carry, c2NzTypeL1Carry, bias2TypeL1Carry, CFG_EXCEED> &bmm2);
+                                      matmul::MatmulImpl<a2TypeL1Carry, b2TypeL1Carry, c2NzTypeL1Carry, bias2TypeL1Carry, CFG_CUSTOM_EXCEED> &bmm2);
     __aicore__ inline void CopyInMm2AToL1(LocalTensor<INPUT_T> &al1Tensor, SplitSameABExtraInfo &extraInfo, 
                                           uint32_t subKid, uint32_t subKSize, uint32_t kSplitSize);
     __aicore__ inline void CopyInMm2BToL1(LocalTensor<INPUT_T> &bL1Tensor, const SplitSameABExtraInfo &extraInfo, 
@@ -678,11 +680,8 @@ template <typename T2>
 __aicore__ inline void
 FlashAttentionVarLenScoreSameAB<layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
                                 bmm1Format, mmPolicyType, implMode, hasRope>::ComputeMm1(SplitSameABExtraInfo &extraInfo, 
-                                    matmul::MatmulImpl<a1TypeL1Carry, b1TypeL1Carry, T2, bias1TypeL1Carry, CFG_EXCEED> &bmm1) {
+                                    matmul::MatmulImpl<a1TypeL1Carry, b1TypeL1Carry, T2, bias1TypeL1Carry, CFG_CUSTOM_EXCEED> &bmm1) {
 
-    if constexpr (mmPolicyType == MmPolicyType::UNSPLITK) {
-        bmm1.SetSelfDefineData(AscendC::MM1_INDEX);
-    }
     bmm1.SetOrgShape(extraInfo.cubeS1RealSize, this->mm1Kb, this->mm1Ka1, this->mm1Kb1, extraInfo.s2RealSize);
 
     LocalTensor<INPUT_T> qTensor = qL1Tensor;
@@ -744,12 +743,8 @@ template <LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, t
           typename T, CubeFormat bmm1Format, MmPolicyType mmPolicyType, ImplModeEnum implMode, bool hasRope>
 __aicore__ inline void FlashAttentionVarLenScoreSameAB<layOutType, hasPse, hasAtten, hasDrop, INPUT_T, T,
                                                        bmm1Format, mmPolicyType, implMode, hasRope>::ComputeMm2(SplitSameABExtraInfo &extraInfo,
-                                                            matmul::MatmulImpl<a2TypeL1Carry, b2TypeL1Carry, c2NzTypeL1Carry, bias2TypeL1Carry, CFG_EXCEED> &bmm2)
+                                                            matmul::MatmulImpl<a2TypeL1Carry, b2TypeL1Carry, c2NzTypeL1Carry, bias2TypeL1Carry, CFG_CUSTOM_EXCEED> &bmm2)
 {
-    if constexpr (mmPolicyType == MmPolicyType::UNSPLITK) {
-        bmm2.SetSelfDefineData(AscendC::MM2_INDEX);
-    }
-
     bmm2.SetOrgShape(extraInfo.cubeS1RealSize, this->mm2Kb, extraInfo.s2AlignedSize, this->mm2Kb, this->d2Size);
 
     int64_t bOffset = 0;

@@ -26,7 +26,6 @@
 #include "flash_attention_score_drop_mask_adapter.h"
 #include "flash_attention_score_s1s2_bn2gs1.h"
 #include "flash_attention_score_s1s2_bn2gs1_sab.h"
-#include "flash_attention_score_mmpolicy_s1s2_bn2gs1_sab.h"
 #include "flash_attention_score_s1_bn2gs1.h"
 #include "flash_attention_score_bn2gs1s2_b.h"
 #include "flash_attention_var_len_score.h"
@@ -77,12 +76,16 @@ using namespace AscendC;
 
 #define INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(templateClass, ...)                                                    \
     do {                                                                                                               \
+        __gm__ uint8_t *user = GetUserWorkspace(workspace);                                                            \
+        COPY_TILING_DATA_SAMEAB(tiling);                                                                               \
         templateClass<__VA_ARGS__> op;                                                                                 \
-        COPY_TILING_DATA(tiling);                                                                                      \
-        matmul::GlobalL1Array l1Array[matmul::L1_BUF_NUM];                                                             \
-        matmul::l1Global = l1Array;                                                                                    \
-        matmul::InitL1Buffer(&tPipe, matmul::l1Global);                                                                \
-        REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.bmm1, bmm1tiling, op.bmm2, bmm2tiling);                     \
+        FaTscm::FaTscmArray tscmArray[FaTscm::TSCM_BUF_NUM];                                                           \
+        FaTscm::TscmGlobal = tscmArray;                                                                                \
+        FaTscm::InitTscmBuffer(&tPipe, FaTscm::TscmGlobal);                                                            \
+        op.Init(query, queryRope, key, keyRope, value, pse, dropMask, paddingMask, prefix, attenMask,                  \
+                softmaxMax, softmaxSum,                                                                                \
+                softmaxOut, attentionOut, user, tilingData, &tPipe);                                                   \
+        op.Process();                                                                                                  \
     } while (0)
 
 #define INVOKE_FA_GENERAL_OP_IMPL_BMM1NZ(templateClass, ...)                                                           \
@@ -213,19 +216,17 @@ using namespace AscendC;
             dropMaskAdapter.Process();                                                                                 \
             tPipe.Reset();                                                                                             \
             templateClass<__VA_ARGS__> op;                                                                             \
-            matmul::GlobalL1Array l1Array[matmul::L1_BUF_NUM];                                                         \
-            matmul::l1Global = l1Array;                                                                                \
-            matmul::InitL1Buffer(&tPipe, matmul::l1Global);                                                            \
-            REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.bmm1, bmm1tiling, op.bmm2, bmm2tiling);                 \
+            FaTscm::FaTscmArray tscmArray[FaTscm::TSCM_BUF_NUM];                                                       \
+            FaTscm::TscmGlobal = tscmArray;                                                                            \
+            FaTscm::InitTscmBuffer(&tPipe, FaTscm::TscmGlobal);                                                        \
             op.Init(query, queryRope, key, keyRope, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax,  \
                     softmaxSum, softmaxOut, attentionOut, user, tilingData, &tPipe);                                   \
             op.Process();                                                                                              \
         } else {                                                                                                       \
             templateClass<__VA_ARGS__> op;                                                                             \
-            matmul::GlobalL1Array l1Array[matmul::L1_BUF_NUM];                                                         \
-            matmul::l1Global = l1Array;                                                                                \
-            matmul::InitL1Buffer(&tPipe, matmul::l1Global);                                                            \
-            REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.bmm1, bmm1tiling, op.bmm2, bmm2tiling);                 \
+            FaTscm::FaTscmArray tscmArray[FaTscm::TSCM_BUF_NUM];                                                       \
+            FaTscm::TscmGlobal = tscmArray;                                                                            \
+            FaTscm::InitTscmBuffer(&tPipe, FaTscm::TscmGlobal);                                                        \
             op.Init(query, queryRope, key, keyRope, value, pse, dropMask, paddingMask, prefix, attenMask, softmaxMax,  \
                     softmaxSum, softmaxOut, attentionOut, user, tilingData, &tPipe);                                   \
             op.Process();                                                                                              \
@@ -4077,67 +4078,67 @@ flash_attention_score(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t
                                   LayOutTypeEnum::LAYOUT_BSH, true, true, true, half, float);
         return;
     #elif TILING_KEY_VAR == 10000001000220330993UL // SameAB SplitS1S2HighPerf: FP16 BMM1-ND
-        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreMMPolicyS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, false, false, false, half, float, CubeFormat::ND, MmPolicyType::UNSPLITK);
         return;
     #elif TILING_KEY_VAR == 10000001001220330993UL // SameAB SplitS1S2HighPerf: FP16 BMM1-ND
-        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreMMPolicyS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, false, false, true, half, float, CubeFormat::ND, MmPolicyType::UNSPLITK);
         return;
     #elif TILING_KEY_VAR == 10000001010220330993UL // SameAB SplitS1S2HighPerf: FP16 BMM1-ND
-        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreMMPolicyS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, false, true, false, half, float, CubeFormat::ND, MmPolicyType::UNSPLITK);
         return;
     #elif TILING_KEY_VAR == 10000001011220330993UL // SameAB SplitS1S2HighPerf: FP16 BMM1-ND
-        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreMMPolicyS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, false, true, true, half, float, CubeFormat::ND, MmPolicyType::UNSPLITK);
         return;
     #elif TILING_KEY_VAR == 10000001100220330993UL // SameAB SplitS1S2HighPerf: FP16 BMM1-ND
-        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreMMPolicyS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, true, false, false, half, float, CubeFormat::ND, MmPolicyType::UNSPLITK);
         return;
     #elif TILING_KEY_VAR == 10000001101220330993UL // SameAB SplitS1S2HighPerf: FP16 BMM1-ND
-        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreMMPolicyS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, true, false, true, half, float, CubeFormat::ND, MmPolicyType::UNSPLITK);
         return;
     #elif TILING_KEY_VAR == 10000001110220330993UL // SameAB SplitS1S2HighPerf: FP16 BMM1-ND
-        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreMMPolicyS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, true, true, false, half, float, CubeFormat::ND, MmPolicyType::UNSPLITK);
         return;
     #elif TILING_KEY_VAR == 10000001111220330993UL // SameAB SplitS1S2HighPerf: FP16 BMM1-ND
-        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreMMPolicyS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, true, true, true, half, float, CubeFormat::ND, MmPolicyType::UNSPLITK);
         return;
     #elif TILING_KEY_VAR == 10000001000220332993UL // SameAB SplitS1S2HighPerf: FP16 BMM1-ND
-        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreMMPolicyS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, false, false, false, half, float, CubeFormat::ND, MmPolicyType::UNSPLITK);
         return;
     #elif TILING_KEY_VAR == 10000001001220332993UL // SameAB SplitS1S2HighPerf: FP16 BMM1-ND
-        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreMMPolicyS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, false, false, true, half, float, CubeFormat::ND, MmPolicyType::UNSPLITK);
         return;
     #elif TILING_KEY_VAR == 10000001010220332993UL // SameAB SplitS1S2HighPerf: FP16 BMM1-ND
-        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreMMPolicyS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, false, true, false, half, float, CubeFormat::ND, MmPolicyType::UNSPLITK);
         return;
     #elif TILING_KEY_VAR == 10000001011220332993UL // SameAB SplitS1S2HighPerf: FP16 BMM1-ND
-        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreMMPolicyS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, false, true, true, half, float, CubeFormat::ND, MmPolicyType::UNSPLITK);
         return;
     #elif TILING_KEY_VAR == 10000001100220332993UL // SameAB SplitS1S2HighPerf: FP16 BMM1-ND
-        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreMMPolicyS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, true, false, false, half, float, CubeFormat::ND, MmPolicyType::UNSPLITK);
         return;
     #elif TILING_KEY_VAR == 10000001101220332993UL // SameAB SplitS1S2HighPerf: FP16 BMM1-ND
-        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreMMPolicyS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, true, false, true, half, float, CubeFormat::ND, MmPolicyType::UNSPLITK);
         return;
     #elif TILING_KEY_VAR == 10000001110220332993UL // SameAB SplitS1S2HighPerf: FP16 BMM1-ND
-        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreMMPolicyS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, true, true, false, half, float, CubeFormat::ND, MmPolicyType::UNSPLITK);
         return;
     #elif TILING_KEY_VAR == 10000001111220332993UL // SameAB SplitS1S2HighPerf: FP16 BMM1-ND
-        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreMMPolicyS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, true, true, true, half, float, CubeFormat::ND, MmPolicyType::UNSPLITK);
         return;
     #endif
@@ -7945,67 +7946,67 @@ flash_attention_score(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t
                                   LayOutTypeEnum::LAYOUT_BSH, true, true, true, bfloat16_t, float);
         return;
     #elif TILING_KEY_VAR == 10000001000220320993UL // SameAB SplitS1S2HighPerf: BF16 BMM1-ND
-        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreMMPolicyS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, false, false, false, bfloat16_t, float, CubeFormat::ND, MmPolicyType::UNSPLITK);
         return;
     #elif TILING_KEY_VAR == 10000001001220320993UL // SameAB SplitS1S2HighPerf: BF16 BMM1-ND
-        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreMMPolicyS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, false, false, true, bfloat16_t, float, CubeFormat::ND, MmPolicyType::UNSPLITK);
         return;
     #elif TILING_KEY_VAR == 10000001010220320993UL // SameAB SplitS1S2HighPerf: BF16 BMM1-ND
-        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreMMPolicyS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, false, true, false, bfloat16_t, float, CubeFormat::ND, MmPolicyType::UNSPLITK);
         return;
     #elif TILING_KEY_VAR == 10000001011220320993UL // SameAB SplitS1S2HighPerf: BF16 BMM1-ND
-        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreMMPolicyS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, false, true, true, bfloat16_t, float, CubeFormat::ND, MmPolicyType::UNSPLITK);
         return;
     #elif TILING_KEY_VAR == 10000001100220320993UL // SameAB SplitS1S2HighPerf: BF16 BMM1-ND
-        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreMMPolicyS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, true, false, false, bfloat16_t, float, CubeFormat::ND, MmPolicyType::UNSPLITK);
         return;
     #elif TILING_KEY_VAR == 10000001101220320993UL // SameAB SplitS1S2HighPerf: BF16 BMM1-ND
-        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreMMPolicyS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, true, false, true, bfloat16_t, float, CubeFormat::ND, MmPolicyType::UNSPLITK);
         return;
     #elif TILING_KEY_VAR == 10000001110220320993UL // SameAB SplitS1S2HighPerf: BF16 BMM1-ND
-        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreMMPolicyS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, true, true, false, bfloat16_t, float, CubeFormat::ND, MmPolicyType::UNSPLITK);
         return;
     #elif TILING_KEY_VAR == 10000001111220320993UL // SameAB SplitS1S2HighPerf: BF16 BMM1-ND
-        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreMMPolicyS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, true, true, true, bfloat16_t, float, CubeFormat::ND, MmPolicyType::UNSPLITK);
         return;
     #elif TILING_KEY_VAR == 10000001000220322993UL // SameAB SplitS1S2HighPerf: BF16 BMM1-ND
-        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreMMPolicyS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, false, false, false, bfloat16_t, float, CubeFormat::ND, MmPolicyType::UNSPLITK);
         return;
     #elif TILING_KEY_VAR == 10000001001220322993UL // SameAB SplitS1S2HighPerf: BF16 BMM1-ND
-        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreMMPolicyS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, false, false, true, bfloat16_t, float, CubeFormat::ND, MmPolicyType::UNSPLITK);
         return;
     #elif TILING_KEY_VAR == 10000001010220322993UL // SameAB SplitS1S2HighPerf: BF16 BMM1-ND
-        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreMMPolicyS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, false, true, false, bfloat16_t, float, CubeFormat::ND, MmPolicyType::UNSPLITK);
         return;
     #elif TILING_KEY_VAR == 10000001011220322993UL // SameAB SplitS1S2HighPerf: BF16 BMM1-ND
-        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreMMPolicyS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, false, true, true, bfloat16_t, float, CubeFormat::ND, MmPolicyType::UNSPLITK);
         return;
     #elif TILING_KEY_VAR == 10000001100220322993UL // SameAB SplitS1S2HighPerf: BF16 BMM1-ND
-        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreMMPolicyS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, true, false, false, bfloat16_t, float, CubeFormat::ND, MmPolicyType::UNSPLITK);
         return;
     #elif TILING_KEY_VAR == 10000001101220322993UL // SameAB SplitS1S2HighPerf: BF16 BMM1-ND
-        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreMMPolicyS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, true, false, true, bfloat16_t, float, CubeFormat::ND, MmPolicyType::UNSPLITK);
         return;
     #elif TILING_KEY_VAR == 10000001110220322993UL // SameAB SplitS1S2HighPerf: BF16 BMM1-ND
-        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreMMPolicyS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, true, true, false, bfloat16_t, float, CubeFormat::ND, MmPolicyType::UNSPLITK);
         return;
     #elif TILING_KEY_VAR == 10000001111220322993UL // SameAB SplitS1S2HighPerf: BF16 BMM1-ND
-        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreMMPolicyS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
+        INVOKE_FA_GENERAL_OP_IMPL_WITH_MMPOLICY(FlashAttentionScoreS1s2Bn2gs1SameAB, ImplModeEnum::AA_INVALID_LINE_HIGH_PRECISION,
                                   LayOutTypeEnum::LAYOUT_BNSD, true, true, true, bfloat16_t, float, CubeFormat::ND, MmPolicyType::UNSPLITK);
         return;
     #endif
