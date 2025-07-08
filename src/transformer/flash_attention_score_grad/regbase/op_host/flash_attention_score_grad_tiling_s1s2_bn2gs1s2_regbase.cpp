@@ -530,16 +530,17 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetShapeAttrsInfo(
         const int64_t *kvValue = actualSeqKvlenTensor->GetData<int64_t>();
         bool isAllSame = true;
         int64_t lastQLen = 0;
+        int64_t lastKvLen = 0;
         for (size_t i = 0; i < seqQShapeSize; i++) {
             if (i == static_cast<size_t>(0)) {
                 fBaseParams.actualSeqQlen.push_back(qValue[i]);
                 fBaseParams.actualSeqKvlen.push_back(kvValue[i]);
-                isAllSame = (qValue[i] == kvValue[i]) && isAllSame;
             } else {
                 lastQLen = fBaseParams.actualSeqQlen[i - 1];
+                lastKvLen = fBaseParams.actualSeqKvlen[i - 1];
                 fBaseParams.actualSeqQlen.push_back(qValue[i] - qValue[i - 1]);
                 fBaseParams.actualSeqKvlen.push_back(kvValue[i] - kvValue[i - 1]);
-                isAllSame = ((qValue[i] - qValue[i - 1]) == (kvValue[i] - kvValue[i - 1])) &&
+                isAllSame = (kvValue[i] - kvValue[i - 1] == lastKvLen) &&
                             (qValue[i] - qValue[i - 1] == lastQLen) && isAllSame;
             }
             fBaseParams.sumS1S2Product += fBaseParams.actualSeqQlen[i] * fBaseParams.actualSeqKvlen[i];
@@ -2632,12 +2633,16 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::SaveToTilingData()
     bool isExceedL2Cache = CheckExceedL2Cache();
     bool isNoMaskCasual = fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::NO_MASK) &&
                           fBaseParams.s1Token >= fBaseParams.s1 && fBaseParams.s2Token == 0;
+    bool isBandCasual = fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::BAND) &&
+                        fBaseParams.s1Token >= fBaseParams.s1 && fBaseParams.s2Token == 0;
     bool isNoMask = fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::NO_MASK) &&
                     fBaseParams.s1Token >= fBaseParams.s1 && fBaseParams.s2Token >= fBaseParams.s2;
-    tilingData.s1s2BNGS1S2BaseParams.set_isSplitByBlockIdx(isExceedL2Cache &&
-        fBaseParams.splitAxis == SplitAxisEnum::BN2GS1S2 && fBaseParams.layoutType != INPUT_FROAMT_TND &&
-        fBaseParams.s1 >= fBaseParams.s2 && fBaseParams.blockOuter == fBaseParams.aicNum &&
-        (isNoMaskCasual || isNoMask || (fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::LEFT_UP_CAUSAL)) ||
+    tilingData.s1s2BNGS1S2BaseParams.set_isSplitByBlockIdx(
+        isExceedL2Cache && fBaseParams.splitAxis == SplitAxisEnum::BN2GS1S2 &&
+        fBaseParams.layoutType != INPUT_FROAMT_TND && fBaseParams.s1 >= fBaseParams.s2 &&
+        fBaseParams.blockOuter == fBaseParams.aicNum &&
+        (isBandCasual || isNoMaskCasual || isNoMask ||
+         (fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::LEFT_UP_CAUSAL)) ||
          (fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::RIGHT_DOWN_CAUSAL))));
     // s1/s2 split
     tilingData.s1s2BNGS1S2SplitCoreParams.set_s1Outer(fBaseParams.s1Outer);
