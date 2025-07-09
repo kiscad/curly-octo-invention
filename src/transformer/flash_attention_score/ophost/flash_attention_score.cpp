@@ -56,12 +56,6 @@ const std::array<const aclTensor *, 4> FlashAttentionScore(
     if (dScaleVOptional == nullptr) {
         dScaleVOptional = executor->AllocTensor(DataType::DT_FLOAT, Format::FORMAT_ND, Format::FORMAT_ND);
     }
-    if (queryRopeOptional == nullptr) {
-        queryRopeOptional = executor->AllocTensor(query->GetDataType(), Format::FORMAT_ND, Format::FORMAT_ND);
-    }
-    if (keyRopeOptional == nullptr) {
-        keyRopeOptional = executor->AllocTensor(query->GetDataType(), Format::FORMAT_ND, Format::FORMAT_ND);
-    }
 
     const aclTensor *prefixOptionalTensor = nullptr;
     if (prefixOptional) {
