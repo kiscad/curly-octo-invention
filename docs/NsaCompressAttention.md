@@ -118,6 +118,7 @@ NsaCompressAttention输入query、key、value的数据排布格式支持从多�
 - compressBlockSize、compressStride、selectBlockSize必须是16的整数倍，并且满足：compressBlockSize>=compressStride && selectBlockSize>=compressBlockSize && selectBlockSize%compressStride==0 && selectBlockCount <= min(SelSkv)
 - 当前仅稳定支持论文参数：compressBlockSize = 32, compressStride = 16, selectBlockSize = 64, selectBlockCount = 16
 - actualSeqQLenOptional, actualCmpSeqKvLenOptional, actualSelSeqKvLenOptional需要是前缀和模式；且TND格式下必须传入。
+- 由于UB限制，CmpSkv需要满足以下约束：CmpSkv <= 14000
 - SelSkv = CeilDiv(CmpSkv, selectBlockSize // compressStride)
 - layoutOptional目前仅支持TND。
 - 输入query、key、value的数据类型必须一致。
