@@ -27,7 +27,7 @@
 #include "exe_graph/runtime/tiling_context.h"
 #include "register/op_def_registry.h"
 #include "incre_flash_attention_tiling_mla.h"
-#include "prompt_flash_attention_tiling.h"
+#include "../../prompt_flash_attention/ophost/prompt_flash_attention_tiling.h"
 
 constexpr uint32_t DEAL_BN2_NUM = 2;
 const uint32_t MAX_CORE_NUM = 50;
