@@ -173,10 +173,9 @@
 
 ## 约束说明
 -   该接口与PyTorch配合使用时，需要保证CANN相关包与PyTorch相关包的版本匹配。
--   入参不支持传入空Tensor。
 -   shape格式字段含义
-    -  B：Batch 表示输入样本批量大小，取值范围：1~65536
-    -  S：Seq-Length 表示输入样本序列长度，取值范围：1~16
+    -  B：Batch 表示输入样本批量大小，取值范围：0~65536
+    -  S：Seq-Length 表示输入样本序列长度，取值范围：0~16
     -  He：Head-Size 表示隐藏层的大小，取值固定为：7168
     -  Hcq：q低秩矩阵维度，取值固定为：1536
     -  N：Head-Num 表示多头数，取值范围：1、2、4、8、16、32、64、128
@@ -184,9 +183,9 @@
     -  D：qk不含位置编码维度，取值固定为：128
     -  Dr：qk位置编码维度，取值固定为：64
     -  Nkv：kv的head数，取值固定为：1
-    -  BlockNum：PagedAttention场景下的块数，取值为计算B*Skv/BlockSize的值后再向上取整，其中Skv表示kv的序列长度
+    -  BlockNum：PagedAttention场景下的块数，取值为计算B*Skv/BlockSize的值后再向上取整，其中Skv表示kv的序列长度，该值允许取0
     -  BlockSize：PagedAttention场景下的块大小，取值范围：16、128
-    -  T：BS合轴后的大小，取值范围：1~1048576
+    -  T：BS合轴后的大小，取值范围：0~1048576
 
 -   shape约束
     -   若tokenX的维度采用BS合轴，即(T, He)
@@ -203,6 +202,9 @@
         - queryOut的shape为(B, S, N, Hckv)
         - queryRopeOut的shape为(B, S, N, Dr)
         - 全量化场景下，dequantScaleQNopeOutOptional的shape为(B*S, N, 1)，其他场景下为(1)
+    -   B、S、T、Skv值允许一个或多个取0，即Shape与B、S、T、Skv值相关的入参允许传入空Tensor，其余入参不支持传入空Tensor。
+        - 如果B、S、T取值为0，则queryOut、queryRopeOut输出空Tensor，kvCacheRef、krCacheRef不做更新。
+        - 如果Skv取值为0，则queryOut、queryRopeOut、dequantScaleQNopeOutOptional正常计算，kvCacheRef、krCacheRef不做更新，即输出空Tensor。
 
   -  当前aclnnMlaPrologV2WeightNz接口支持以下场景：
       <div style="overflow-x: auto; width: 100%;">
