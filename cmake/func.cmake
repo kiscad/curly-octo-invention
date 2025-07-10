@@ -101,6 +101,7 @@ function(op_add_depend_directory)
     endforeach()
 
     list(SORT _OP_DEPEND_DIR_LIST)
+    list(REMOVE_DUPLICATES _OP_DEPEND_DIR_LIST)
     set(${DEP_OP_DIR_LIST} ${_OP_DEPEND_DIR_LIST} PARENT_SCOPE)
 endfunction()
 

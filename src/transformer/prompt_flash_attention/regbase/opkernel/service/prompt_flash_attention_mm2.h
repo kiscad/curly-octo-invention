@@ -166,11 +166,13 @@ __aicore__ inline void PromptFlashAttentionNormalMM2<PFAT, mmType>::IterateAll(
                 dataCopyParams1.dstStride = PFAT::sOuter - taskParam.singleProcessSOuterSize;
                 SetFlag<HardEvent::V_MTE3>(this->nd2NZEvent);  // PFATODO tmpSoftmaxResUb需要改为 OutBuf后可以删除
                 WaitFlag<HardEvent::V_MTE3>(this->nd2NZEvent);
-                if constexpr (IsSameType<T, int8_t>::value || IsSameType<T, float8_e5m2_t>::value || 
-                    IsSameType<T, float8_e4m3_t>::value || IsSameType<T, hifloat8_t>::value) {
-                    DataCopy(scmTensor[constParam.subBlockIdx * PFAT::sOuter * 16], tmpSoftmaxResUb, dataCopyParams1);
-                } else {
-                    DataCopy(scmTensor[constParam.subBlockIdx * PFAT::sOuter * 8], tmpSoftmaxResUb, dataCopyParams1);
+                if (dataCopyParams1.blockLen) {
+                    if constexpr (IsSameType<T, int8_t>::value || IsSameType<T, float8_e5m2_t>::value || 
+                        IsSameType<T, float8_e4m3_t>::value || IsSameType<T, hifloat8_t>::value) {
+                        DataCopy(scmTensor[constParam.subBlockIdx * PFAT::sOuter * 16], tmpSoftmaxResUb, dataCopyParams1);
+                    } else {
+                        DataCopy(scmTensor[constParam.subBlockIdx * PFAT::sOuter * 8], tmpSoftmaxResUb, dataCopyParams1);
+                    }
                 }
                 bmm2Scm.template EnQue(scmTensor);
                 bmm2Scm.template DeQue<T>();

@@ -12,8 +12,8 @@
  * \file infer_flash_attention_kvcache.h
  * \brief
  */
-#ifndef FA_PROMPT_FLASH_ATTENTION_KVCACHE_H
-#define FA_PROMPT_FLASH_ATTENTION_KVCACHE_H
+#ifndef INFER_FLASH_ATTENTION_KVCACHE_H
+#define INFER_FLASH_ATTENTION_KVCACHE_H
 
 #include "kernel_operator.h"
 #include "kernel_operator_list_tensor_intf.h"
@@ -23,7 +23,7 @@
 using namespace matmul;
 
 TEMPLATE_INTF
-__aicore__ inline void InitQueryLeftPaddingSize(RunParam<isInfer>& runParam, const ConstInfo<isInfer>& constInfo, int64_t actualSeqLengthPerBatch)
+__aicore__ inline void InitQueryLeftPaddingSize(RunParamStr<isInfer>& runParam, const ConstInfo<isInfer>& constInfo, int64_t actualSeqLengthPerBatch)
 {
     if (!constInfo.isQHasLeftPadding) {
         runParam.queryLeftPaddingSize = 0;
@@ -34,18 +34,21 @@ __aicore__ inline void InitQueryLeftPaddingSize(RunParam<isInfer>& runParam, con
 }
 
 TEMPLATE_INTF
-__aicore__ inline void InitKVLeftPaddingSize(RunParam<isInfer>& runParam, const ConstInfo<isInfer>& constInfo, int64_t actualSeqLengthKVPerBatch)
+__aicore__ inline void InitKVLeftPaddingSize(RunParamStr<isInfer>& runParam, const ConstInfo<isInfer>& constInfo, int64_t& actualSeqLengthKVPerBatch)
 {
     if (!constInfo.isKVHasLeftPadding) {
         runParam.kvLeftPaddingSize = 0;
     } else {
         int64_t kvLeftPaddingSize = constInfo.s2Size - actualSeqLengthKVPerBatch - constInfo.kvRightPaddingSize;
         runParam.kvLeftPaddingSize = kvLeftPaddingSize > 0 ? kvLeftPaddingSize : 0;
+        if (constInfo.isGqa && kvLeftPaddingSize < 0) {
+            actualSeqLengthKVPerBatch = 0;
+        }
     }
 }
 
 TEMPLATE_INTF
-__aicore__ inline void GetSingleCoreParam(RunParam<isInfer>& runParam, const ConstInfo<isInfer> &constInfo, int32_t sIdx,
+__aicore__ inline void GetSingleCoreParam(RunParamStr<isInfer>& runParam, const ConstInfo<isInfer> &constInfo, int32_t sIdx,
     GlobalTensor<INPUT_T>& keyGm, GlobalTensor<int64_t>& actualSeqLengthsGm,
     GlobalTensor<int64_t>& actualSeqLengthsKVGm)
 {
@@ -99,7 +102,7 @@ __aicore__ inline void GetSingleCoreParam(RunParam<isInfer>& runParam, const Con
     } else {
         if constexpr (layout == LayOutTypeEnum::LAYOUT_TND) {
             actualSeqLengthKVPerBatch = actualSeqLengthsKVGm.GetValue(sIdx);
-            if ((sIdx > 0) && !isPa) {
+            if ((sIdx > 0) && (!isPa)) {
                 actualSeqLengthKVPerBatch -= actualSeqLengthsKVGm.GetValue(sIdx - 1);
             }
         } else {
@@ -158,14 +161,14 @@ __aicore__ inline void GetSingleCoreParam(RunParam<isInfer>& runParam, const Con
     }
 
     if constexpr (layout == LayOutTypeEnum::LAYOUT_BSH) {
-        runParam.qBOffset = sIdx * constInfo.s1Size * constInfo.n2GD + runParam.queryLeftPaddingSize * constInfo.n2GD;
+        runParam.qBOffset = sIdx * constInfo.s1Size * constInfo.n2D + runParam.queryLeftPaddingSize * constInfo.n2D;
     } else if constexpr (layout == LayOutTypeEnum::LAYOUT_TND) {
-        runParam.qBOffset = (sIdx == 0) ? 0 : actualSeqLengthsGm.GetValue(sIdx - 1) * constInfo.n2GD;
+        runParam.qBOffset = (sIdx == 0) ? 0 : actualSeqLengthsGm.GetValue(sIdx - 1) * constInfo.n2D;
         if constexpr (IFA_MLA) {
             runParam.qBOffset *= constInfo.gSize;
         }
     } else {
-        runParam.qBOffset = sIdx * constInfo.s1Size * constInfo.n2GD + runParam.queryLeftPaddingSize * constInfo.dSize;
+        runParam.qBOffset = sIdx * constInfo.s1Size * constInfo.n2D + runParam.queryLeftPaddingSize * constInfo.dSize;
     }
     if constexpr (IFA_MLA) {
         if constexpr (layout == LayOutTypeEnum::LAYOUT_TND) {
@@ -181,7 +184,7 @@ __aicore__ inline void GetSingleCoreParam(RunParam<isInfer>& runParam, const Con
 }
 
 TEMPLATE_INTF
-__aicore__ inline void GetKeyCoreOffsetParam(RunParam<isInfer>& runParam, const ConstInfo<isInfer> &constInfo, int32_t sIdx, GlobalTensor<int64_t>& actualSeqLengthsKVGm)
+__aicore__ inline void GetKeyCoreOffsetParam(RunParamStr<isInfer>& runParam, const ConstInfo<isInfer> &constInfo, int32_t sIdx, GlobalTensor<int64_t>& actualSeqLengthsKVGm)
 {
     uint64_t keyInnerOffsetSize = 0;
     if constexpr (layout == LayOutTypeEnum::LAYOUT_BSH) {
@@ -193,10 +196,10 @@ __aicore__ inline void GetKeyCoreOffsetParam(RunParam<isInfer>& runParam, const 
             //KV tensorlist场景下，我们能直接将KV的GM设置成当前batch的开始地址，所以偏移量总是0
             keyInnerOffsetSize = 0;
         }
-        runParam.keyCoreOffset = keyInnerOffsetSize + runParam.n2oIdx /
-            constInfo.headNumRatio * constInfo.dSize;
+        runParam.keyCoreOffset = keyInnerOffsetSize + (runParam.n2oIdx /
+            constInfo.headNumRatio) * constInfo.dSize;
     } else if constexpr (layout == LayOutTypeEnum::LAYOUT_TND) {
-        if (!isPa) {
+        if constexpr (!isPa) {
             keyInnerOffsetSize = (sIdx == 0) ? 0 : actualSeqLengthsKVGm.GetValue(sIdx - 1) * constInfo.n2D / constInfo.headNumRatio;
         } else {
             keyInnerOffsetSize = sIdx * constInfo.s2Size * constInfo.n2D / constInfo.headNumRatio;
@@ -213,13 +216,13 @@ __aicore__ inline void GetKeyCoreOffsetParam(RunParam<isInfer>& runParam, const 
             headStrideK = constInfo.dSize * runParam.s2InCurrentBatch;
             keyInnerOffsetSize = 0;
         }
-        runParam.keyCoreOffset = keyInnerOffsetSize + runParam.n2oIdx /
-            constInfo.headNumRatio * headStrideK;
+        runParam.keyCoreOffset = keyInnerOffsetSize + (runParam.n2oIdx /
+            constInfo.headNumRatio) * headStrideK;
     }
 }
 
 TEMPLATE_INTF
-__aicore__ inline void GetValueCoreOffsetParam(RunParam<isInfer>& runParam, const ConstInfo<isInfer> &constInfo, int32_t sIdx, GlobalTensor<int64_t>& actualSeqLengthsKVGm)
+__aicore__ inline void GetValueCoreOffsetParam(RunParamStr<isInfer>& runParam, const ConstInfo<isInfer> &constInfo, int32_t sIdx, GlobalTensor<int64_t>& actualSeqLengthsKVGm)
 {
     uint64_t valueInnerOffsetSize = 0;
     if constexpr (layout == LayOutTypeEnum::LAYOUT_BSH) {
@@ -234,7 +237,7 @@ __aicore__ inline void GetValueCoreOffsetParam(RunParam<isInfer>& runParam, cons
         runParam.valueCoreOffset = valueInnerOffsetSize + runParam.n2oIdx /
             constInfo.headNumRatio * constInfo.dSizeV;
     } else if constexpr (layout == LayOutTypeEnum::LAYOUT_TND) {
-        if constexpr (isPa) {
+        if constexpr (!isPa) {
             valueInnerOffsetSize = (sIdx == 0) ? 0 : actualSeqLengthsKVGm.GetValue(sIdx - 1) * constInfo.n2Dv / constInfo.headNumRatio;
         } else {
             valueInnerOffsetSize = sIdx * constInfo.s2Size * constInfo.n2Dv / constInfo.headNumRatio;
@@ -262,7 +265,7 @@ __aicore__ inline void GetValueCoreOffsetParam(RunParam<isInfer>& runParam, cons
 }
 
 TEMPLATE_INTF
-__aicore__ inline void GetKeyRopeCoreOffsetParam(RunParam<isInfer>& runParam, const ConstInfo<isInfer> &constInfo, int32_t sIdx, GlobalTensor<int64_t>& actualSeqLengthsKVGm)
+__aicore__ inline void GetKeyRopeCoreOffsetParam(RunParamStr<isInfer>& runParam, const ConstInfo<isInfer> &constInfo, int32_t sIdx, GlobalTensor<int64_t>& actualSeqLengthsKVGm)
 {
     uint64_t kRopeInnerOffsetSize = 0;
     if constexpr (layout == LayOutTypeEnum::LAYOUT_BSH) {
@@ -287,7 +290,7 @@ __aicore__ inline void GetKeyRopeCoreOffsetParam(RunParam<isInfer>& runParam, co
 }
 
 TEMPLATE_INTF
-__aicore__ inline void ComputeParamBatch(RunParam<isInfer>& runParam, const ConstInfo<isInfer> &constInfo, 
+__aicore__ inline void ComputeParamBatch(RunParamStr<isInfer>& runParam, const ConstInfo<isInfer> &constInfo, 
     GlobalTensor<INPUT_T>& keyGm, GlobalTensor<int64_t>& actualSeqLengthsGm,
     GlobalTensor<int64_t>& actualSeqLengthsKVGm)
 {
@@ -299,22 +302,22 @@ __aicore__ inline void ComputeParamBatch(RunParam<isInfer>& runParam, const Cons
 }
 
 TEMPLATE_INTF
-__aicore__ inline void ComputeS1LoopInfo(RunParam<isInfer>& runParam, const ConstInfo<isInfer> &constInfo, bool lastBN, 
+__aicore__ inline void ComputeS1LoopInfo(RunParamStr<isInfer>& runParam, const ConstInfo<isInfer> &constInfo, bool lastBN, 
     const FlashAttentionScoreSimplifiedTilingData *__restrict tilingData)
 {
-    int32_t sOuterSize = static_cast<uint32_t>(s1TemplateType);
+    uint32_t sOuterSize = static_cast<uint32_t>(s1TemplateType);
     runParam.sOuterBlockNum = (runParam.actualSeqLengthPerBatch + sOuterSize - 1) / sOuterSize;
-    // 不是最后一个bn，赋值souterBlockNum
-    if (tilingData->multiCoreParamsRegbase.bnStartIdx[constInfo.aicIdx + 1] / constInfo.n2Size != runParam.boIdx || 
-        tilingData->multiCoreParamsRegbase.bnStartIdx[constInfo.aicIdx + 1] % constInfo.n2Size != runParam.n2oIdx) {
+    // 不是最后一个bn, 赋值souterBlockNum
+    if (!lastBN) {
         runParam.s1LoopEnd = runParam.sOuterBlockNum;
-    } else { // 最后一个bn，从数组下一个元素取值
-        runParam.s1LoopEnd = tilingData->multiCoreParamsRegbase.sparseStartIdx[constInfo.aicIdx + 1];
+    } else { // 最后一个bn, 从数组下一个元素取值
+        runParam.s1LoopEnd = tilingData->multiCoreParamsRegbase.sparseStartIdx[constInfo.aicIdx + 1] == 0 ? runParam.sOuterBlockNum :\
+            tilingData->multiCoreParamsRegbase.sparseStartIdx[constInfo.aicIdx + 1];
     }
 }
 
 TEMPLATE_INTF
-__aicore__ inline void ComputeSouterParam(RunParam<isInfer>& runParam, const ConstInfo<isInfer> &constInfo,
+__aicore__ inline void ComputeSouterParam(RunParamStr<isInfer>& runParam, const ConstInfo<isInfer> &constInfo,
     uint32_t sOuterLoopIdx)
 {
     int64_t cubeSOuterOffset = sOuterLoopIdx * (uint32_t)s1TemplateType;
@@ -325,7 +328,7 @@ __aicore__ inline void ComputeSouterParam(RunParam<isInfer>& runParam, const Con
         runParam.s1RealSize = (uint32_t)s1TemplateType;
     }
     if constexpr (useDn) { 
-        runParam.s1RealSizeAlilgn32 = ((runParam.s1RealSize + 31) >> 5 << 5) / 2;
+        runParam.s1RealSizeAlign32 = ((runParam.s1RealSize + 31) >> 5 << 5); // 5 and 31 for 32align factor
         runParam.halfS1RealSize = runParam.s1RealSize <= 16 ? runParam.s1RealSize : runParam.s1RealSizeAlign32 / 2;
     } else {
         runParam.halfS1RealSize = (runParam.s1RealSize + 1) >> 1;
@@ -341,13 +344,14 @@ __aicore__ inline void ComputeSouterParam(RunParam<isInfer>& runParam, const Con
 }
 
 TEMPLATE_INTF
-__aicore__ inline void LoopSOuterOffsetInit(RunParam<isInfer>& runParam, const ConstInfo<isInfer> &constInfo, int32_t sIdx, GlobalTensor<int64_t>& actualSeqLengthsGm)
+__aicore__ inline void LoopSOuterOffsetInit(RunParamStr<isInfer>& runParam, const ConstInfo<isInfer> &constInfo,
+    int32_t sIdx, GlobalTensor<int64_t>& actualSeqLengthsGm, PseInfo& pseInfo)
 {
     if constexpr (hasAtten) {
         CalAttenMasktCoreOffset<TEMPLATE_INTF_ARGS>(runParam, constInfo, sIdx, runParam.sOuterOffset);
     }
     if constexpr (pseMode != PseTypeEnum::PSE_NONE_TYPE) {
-        CalPseShiftCoreOffset<TEMPLATE_INTF_ARGS>(runParam, constInfo, sIdx, runParam.sOuterOffset);
+        CalPseShiftCoreOffset<TEMPLATE_INTF_ARGS>(runParam, constInfo, sIdx, runParam.sOuterOffset, pseInfo);
     }
     if constexpr (IFA_MLA) {
         if constexpr (layout == LayOutTypeEnum::LAYOUT_TND) {
@@ -370,7 +374,7 @@ __aicore__ inline void LoopSOuterOffsetInit(RunParam<isInfer>& runParam, const C
                 constInfo.s1Size + runParam.cubeSOuterOffset * constInfo.dSize;
         } else {
             if constexpr (layout == LayOutTypeEnum::LAYOUT_BSH || layout == LayOutTypeEnum::LAYOUT_TND) {
-                runParam.tensorQOffset = runParam.qBOffset + runParam.cubeSOuterOffset * constInfo.n2GD +
+                runParam.tensorQOffset = runParam.qBOffset + runParam.cubeSOuterOffset * constInfo.n2D +
                     runParam.n2oIdx * constInfo.dSize;
             } else {
                 runParam.tensorQOffset = runParam.qBOffset + runParam.n2oIdx * constInfo.dSize *
@@ -381,12 +385,12 @@ __aicore__ inline void LoopSOuterOffsetInit(RunParam<isInfer>& runParam, const C
 
     int64_t attentionOutSeqOffset;
     if constexpr (layout == LayOutTypeEnum::LAYOUT_TND) {
-        attentionOutSeqOffset = (sIdx == 0)? 0 : actualSeqLengthsGm.GetValue(sIdx - 1) * constInfo.n2GDv;
+        attentionOutSeqOffset = (sIdx == 0)? 0 : actualSeqLengthsGm.GetValue(sIdx - 1) * constInfo.n2Dv;
         if constexpr (IFA_MLA) {
             attentionOutSeqOffset *= constInfo.gSize;
         }
     } else {
-        attentionOutSeqOffset = sIdx * constInfo.s1Size * constInfo.n2GDv;
+        attentionOutSeqOffset = sIdx * constInfo.s1Size * constInfo.n2Dv;
     }
     if constexpr (IFA_MLA) {
         if constexpr (layout == LayOutTypeEnum::LAYOUT_TND) {
@@ -405,8 +409,8 @@ __aicore__ inline void LoopSOuterOffsetInit(RunParam<isInfer>& runParam, const C
                 constInfo.s1Size + runParam.sOuterOffset * constInfo.dSizeV;
         } else {
             if (constInfo.isBSNDOut == 1 || layout == LayOutTypeEnum::LAYOUT_BSH || layout == LayOutTypeEnum::LAYOUT_TND) {
-                int64_t multiSeqOffsetBeforeCopyout = attentionOutSeqOffset + runParam.queryLeftPaddingSize * constInfo.n2GDv;
-                runParam.attentionOutOffset = multiSeqOffsetBeforeCopyout + runParam.sOuterOffset * constInfo.n2GDv +
+                int64_t multiSeqOffsetBeforeCopyout = attentionOutSeqOffset + runParam.queryLeftPaddingSize * constInfo.n2Dv;
+                runParam.attentionOutOffset = multiSeqOffsetBeforeCopyout + runParam.sOuterOffset * constInfo.n2Dv +
                     runParam.n2oIdx * constInfo.dSizeV;
             } else {
                 runParam.attentionOutOffset = attentionOutSeqOffset + runParam.n2oIdx * constInfo.dSizeV *
@@ -419,7 +423,7 @@ __aicore__ inline void LoopSOuterOffsetInit(RunParam<isInfer>& runParam, const C
     if constexpr (layout == LayOutTypeEnum::LAYOUT_TND) {
         int64_t totalSOfTND = (sIdx == 0) ? 0 : actualSeqLengthsGm.GetValue(sIdx - 1);
         runParam.softmaxLseOffset = totalSOfTND * constInfo.n2Size + runParam.sOuterOffset * constInfo.n2Size +
-            runParam.n2oIdx + runParam.queryLeftPaddingSize;
+            runParam.n2oIdx;
         if constexpr (IFA_MLA) {
             runParam.softmaxLseOffset *= constInfo.gSize;
         }
@@ -430,8 +434,8 @@ __aicore__ inline void LoopSOuterOffsetInit(RunParam<isInfer>& runParam, const C
 }
 
 TEMPLATE_INTF
-__aicore__ inline bool ComputeParamS1(RunParam<isInfer>& runParam, const ConstInfo<isInfer> &constInfo,
-    uint32_t sOuterLoopIdx, GlobalTensor<int64_t>& actualSeqLengthsGm)
+__aicore__ inline bool ComputeParamS1(RunParamStr<isInfer>& runParam, const ConstInfo<isInfer> &constInfo,
+    uint32_t sOuterLoopIdx, GlobalTensor<int64_t>& actualSeqLengthsGm, PseInfo& pseInfo)
 {
     bool s1NeedCalc = true;
     // 后续的函数依赖 sOuterOffset
@@ -444,7 +448,7 @@ __aicore__ inline bool ComputeParamS1(RunParam<isInfer>& runParam, const ConstIn
         return s1NeedCalc;
     }
 
-    LoopSOuterOffsetInit<TEMPLATE_INTF_ARGS>(runParam, constInfo, runParam.boIdx, actualSeqLengthsGm);
+    LoopSOuterOffsetInit<TEMPLATE_INTF_ARGS>(runParam, constInfo, runParam.boIdx, actualSeqLengthsGm, pseInfo);
     return s1NeedCalc;
 }
 
@@ -457,17 +461,24 @@ __aicore__ inline int64_t ClipSInnerTokenCube(int64_t sInnerToken, int64_t minVa
 }
 
 TEMPLATE_INTF
-__aicore__ inline bool ComputeS2LoopInfo(RunParam<isInfer>& runParam, const ConstInfo<isInfer> &constInfo)
+__aicore__ inline bool ComputeS2LoopInfo(RunParamStr<isInfer>& runParam, const ConstInfo<isInfer> &constInfo)
 {
+    if constexpr (isFd) {
+        runParam.s2LoopStartIdx = 0;
+        runParam.s2LoopEndIdx = CeilDivision(runParam.actualSInnerLoopSize, constInfo.s2BaseSize);
+        runParam.s2LineEndIdx = runParam.actualSInnerLoopSize;
+        return true;
+    }
+
     bool s2NeedCalc = true;
-    runParam.s2LineStartIdx = ClipSInnerTokenCube<TEMPLATE_INTF_ARGS>(runParam.cubeSOuterOffset - runParam.preTokensPerBatch,
+    int64_t sInnerFirstToken = ClipSInnerTokenCube<TEMPLATE_INTF_ARGS>(runParam.cubeSOuterOffset - runParam.preTokensPerBatch,
         0, runParam.actualSeqLengthKVPerBatch);
     runParam.s2LineEndIdx = ClipSInnerTokenCube<TEMPLATE_INTF_ARGS>(runParam.cubeSOuterOffset + runParam.nextTokensPerBatch +
         runParam.s1RealSize, 0, runParam.actualSeqLengthKVPerBatch);
 
-    runParam.s2LoopStartIdx = runParam.s2LineStartIdx / (int32_t)constInfo.s2BaseSize;
-    runParam.s2LoopEndIdx = (runParam.s2LineEndIdx + (int32_t)constInfo.s2BaseSize - 1) /
-        (int32_t)constInfo.s2BaseSize;
+    runParam.s2LoopStartIdx = sInnerFirstToken / static_cast<int32_t>(constInfo.s2BaseSize);
+    runParam.s2LoopEndIdx = (runParam.s2LineEndIdx + static_cast<int32_t>(constInfo.s2BaseSize - 1)) /
+        static_cast<int32_t>(constInfo.s2BaseSize);
 
     if (runParam.s2LoopStartIdx <= 0) {
         runParam.s2LoopStartIdx = 0;
@@ -479,25 +490,43 @@ __aicore__ inline bool ComputeS2LoopInfo(RunParam<isInfer>& runParam, const Cons
         s2NeedCalc = false;
         return s2NeedCalc;
     }
+    if constexpr (hasAtten) {
+        runParam.s2LineStartIdx = runParam.s2LoopStartIdx * static_cast<int32_t>(constInfo.s2BaseSize);
+    } else {
+        runParam.s2LineStartIdx = sInnerFirstToken;
+    }
     return s2NeedCalc;
 }
 
 TEMPLATE_INTF
-__aicore__ inline void ComputeOffset(RunInfo<isInfer> &runInfo, RunParam<isInfer>& runParam,
+__aicore__ inline void ComputeOffset(RunInfo<isInfer> &runInfo, RunParamStr<isInfer>& runParam,
     const ConstInfo<isInfer> &constInfo, uint32_t sInnerLoopIdx)
 {
     int64_t sInnerOffsetDataSize = sInnerLoopIdx * constInfo.s2BaseSize;
     if constexpr (pseMode != PseTypeEnum::PSE_NONE_TYPE) {
         runInfo.pseShiftOffset = ComputePseShiftOffset<TEMPLATE_INTF_ARGS>(runParam, sInnerOffsetDataSize);
+        if constexpr (isFd) {
+            runInfo.pseShiftOffset += runInfo.flashDecodeS2Idx * constInfo.sInnerLoopSize;
+        }
     } else {
         runInfo.pseShiftOffset = 0;
     }
-    
-    runInfo.attenMaskOffset = 0;
-    runInfo.attenMaskOffsetPre = 0;
+    if constexpr (hasAtten) {
+        runInfo.attenMaskOffset = ComputeAttenMaskOffset<TEMPLATE_INTF_ARGS>(runParam, constInfo, sInnerOffsetDataSize);
+        runInfo.attenMaskOffsetPre = ComputeAttenMaskOffsetPre<TEMPLATE_INTF_ARGS>(runParam, constInfo, sInnerOffsetDataSize);
+        if constexpr (isFd) {
+            runInfo.attenMaskOffset += runInfo.flashDecodeS2Idx * constInfo.sInnerLoopSize;
+        }
+    } else {
+        runInfo.attenMaskOffset = 0;
+        runInfo.attenMaskOffsetPre = 0;
+    }
 
     if constexpr (layout == LayOutTypeEnum::LAYOUT_BSH || layout == LayOutTypeEnum::LAYOUT_TND) {
         runInfo.valueOffset = runParam.valueCoreOffset + sInnerOffsetDataSize * constInfo.n2Dv / constInfo.headNumRatio;
+        if constexpr (isFd) {
+            runInfo.valueOffset += runInfo.flashDecodeS2Idx * constInfo.sInnerLoopSize * constInfo.n2D;
+        }
         if (constInfo.dSize != constInfo.dSizeV) {
             runInfo.tensorBOffset = runParam.keyCoreOffset + sInnerOffsetDataSize * constInfo.n2D / constInfo.headNumRatio;
         } else {
@@ -508,6 +537,9 @@ __aicore__ inline void ComputeOffset(RunInfo<isInfer> &runInfo, RunParam<isInfer
         }
     } else {
         runInfo.valueOffset = runParam.valueCoreOffset + sInnerOffsetDataSize * constInfo.dSizeV;
+        if constexpr (isFd) {
+            runInfo.valueOffset += runInfo.flashDecodeS2Idx * constInfo.sInnerLoopSize * constInfo.dSize;
+        }
         if (constInfo.dSize != constInfo.dSizeV) {
             runInfo.tensorBOffset = runParam.keyCoreOffset + sInnerOffsetDataSize * constInfo.dSize;
         } else {
@@ -517,47 +549,15 @@ __aicore__ inline void ComputeOffset(RunInfo<isInfer> &runInfo, RunParam<isInfer
             runInfo.kRopeOffset = runParam.kRopeNBGOffset + sInnerOffsetDataSize * constInfo.ropeDSize;
         }
     }
-
     runInfo.sInnerOffsetDataSize = sInnerOffsetDataSize;
 }
 
 TEMPLATE_INTF
-__aicore__ inline void ComputeParamS2(RunInfo<isInfer> &runInfo, RunParam<isInfer>& runParam,
-    const ConstInfo<isInfer> &constInfo, uint32_t sInnerLoopIdx)
+__aicore__ inline void InitTaskParamByRun(RunInfo<isInfer> &runInfo, RunParamStr<isInfer>& runParam)
 {
-    runInfo.isFirstInnerIter = (sInnerLoopIdx == runParam.startIndex);
-    runInfo.isSecondInnerIter = (sInnerLoopIdx == (runParam.startIndex + 1));
-    runInfo.isLastInnerIter = (sInnerLoopIdx == runParam.endIndex - 1);
-
-    // 是否为S2全载 isS2Load
-    if (runParam.maxInnerLoopTimes == 1) {
-        runInfo.isInnerTail = true;
-    } else {
-        runInfo.isInnerTail = (sInnerLoopIdx == runParam.maxInnerLoopTimes - 1);
-    }
-    if (runInfo.isInnerTail) {
-        runInfo.mm1SingleCoreN = runParam.singleProcessSInnerSizeTail;
-        runInfo.singleProcessSInnerSizeNow = runParam.singleProcessSInnerSizeTail;
-        runInfo.singleProcessSInnerBmmTail = runParam.unalignSInner;
-        runInfo.maskCopyInCol = runParam.maskInnerTailAlign;
-        runInfo.pseShiftCopyInCol = runParam.pseShiftInnerTailAlign;
-    } else {
-        runInfo.mm1SingleCoreN = constInfo.s2BaseSize;
-        runInfo.singleProcessSInnerSizeNow = constInfo.s2BaseSize;
-        runInfo.singleProcessSInnerBmmTail = constInfo.s2BaseSize;
-        runInfo.maskCopyInCol = constInfo.s2BaseSize;
-        runInfo.pseShiftCopyInCol = constInfo.s2BaseSize;
-    }
-
-    ComputeOffset<TEMPLATE_INTF_ARGS>(runInfo, runParam, constInfo, sInnerLoopIdx);
-}
-
-TEMPLATE_INTF
-__aicore__ inline void InitTaskParamByRun(RunInfo<isInfer> &runInfo, RunParam<isInfer>& runParam)
-{
-    runInfo.tensorQOffset = runParam.tensorQOffset;
     runInfo.qRopeOffset = runParam.qRopeNBGOffset;
     runInfo.taskBatch = runParam.taskBatch;
+    runInfo.s1oIdx = runParam.s1oIdx;
     runInfo.n2oIdx = runParam.n2oIdx;
     runInfo.halfS1RealSize = runParam.halfS1RealSize;
     runInfo.padSize = runParam.padSize;
@@ -568,22 +568,22 @@ __aicore__ inline void InitTaskParamByRun(RunInfo<isInfer> &runInfo, RunParam<is
     runInfo.actualSeqLengthPerBatch = runParam.actualSeqLengthPerBatch;
     runInfo.actualSeqLengthOfMlaPerBatch = runParam.actualSeqLengthOfMlaPerBatch;
     runInfo.actualSeqLengthKVPerBatch = runParam.actualSeqLengthKVPerBatch;
-    runInfo.sOuterOffset = runParam.sOuterOffset;
-    runInfo.attentionOutOffset = runParam.attentionOutOffset;
     runInfo.softmaxLseOffset = runParam.softmaxLseOffset;
 }
 
 TEMPLATE_INTF
-__aicore__ inline void IterateAllPreProcess(RunParam<isInfer>& runParam, const ConstInfo<isInfer> &constInfo,
+__aicore__ inline void IterateAllPreProcess(RunInfo<isInfer>& runInfo, const ConstInfo<isInfer> &constInfo,
     GlobalTensor<INPUT_T>& keyValueGm, GlobalTensor<INPUT_T>& tempKeyValueGm)
 {
-    if (constInfo.isKvContinuous != 0) {
-        return;
+    if constexpr (isInfer) {
+        if (constInfo.isKvContinuous != 0) {
+            return;
+        }
+        ListTensorDesc keyValueListTensorDesc((__gm__ void*)keyValueGm.GetPhyAddr());
+        __gm__ uint8_t* tempKeyValueGmPtr =
+            (__gm__ uint8_t*)keyValueListTensorDesc.GetDataPtr<__gm__ uint8_t>(runInfo.taskBatch);
+        tempKeyValueGm.SetGlobalBuffer((__gm__ INPUT_T*)tempKeyValueGmPtr);
     }
-    ListTensorDesc keyValueListTensorDesc((__gm__ void*)keyValueGm.GetPhyAddr());
-    __gm__ uint8_t* tempKeyValueGmPtr =
-        (__gm__ uint8_t*)keyValueListTensorDesc.GetDataPtr<__gm__ uint8_t>(runParam.taskBatch);
-    tempKeyValueGm.SetGlobalBuffer((__gm__ INPUT_T*)tempKeyValueGmPtr);
 }
 
-#endif  // FA_PROMPT_FLASH_ATTENTION_KVCACHE_H
+#endif  // INFER_FLASH_ATTENTION_KVCACHE_H

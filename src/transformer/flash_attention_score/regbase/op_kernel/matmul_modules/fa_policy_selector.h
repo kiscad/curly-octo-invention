@@ -222,6 +222,29 @@ struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned256, S2TemplateType:
     struct Result : FACustomMatmulPolicyS1s2DoubleBaseAlign<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
+template<>
+struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned64, S2TemplateType::Aligned256, S1TemplateType::Aligned64, true, false, false, false> {
+    template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
+    struct Result : FACustomMatmulPolicyS1s2Align<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
+};
+
+template<>
+struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned128, S2TemplateType::Aligned256, S1TemplateType::Aligned64, true, false, false, false> {
+    template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
+    struct Result : FACustomMatmulPolicyS1s2Align<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
+};
+
+template<>
+struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned192, S2TemplateType::Aligned256, S1TemplateType::Aligned64, true, false, false, false> {
+    template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
+    struct Result : FACustomMatmulPolicyS1s2DoubleBaseAlign<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
+};
+
+template<>
+struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned256, S2TemplateType::Aligned256, S1TemplateType::Aligned64, true, false, false, false> {
+    template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
+    struct Result : FACustomMatmulPolicyS1s2DoubleBaseAlign<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
+};
 /* ========================================== Bmm2 Policy ========================================= */
 /* ------------------------------- S1 Base128 S2 Split ------------------------------- */
 template<bool isFp32, DTemplateType dTemplateType, S2TemplateType s2TemplateType, S1TemplateType s1TemplateType, bool s2NonSplit, bool isFp8, bool isPa>

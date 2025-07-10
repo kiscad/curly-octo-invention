@@ -92,6 +92,20 @@ constexpr uint32_t TLIMIT = 1048576; // T <= 1M
 constexpr uint32_t MLA_QKD_SIZE = 192;
 constexpr uint32_t MLA_VD_SIZE = 128; // typical scene for PFA MLA, can be deleted after subsequent generalization.
 
+static const int64_t GM_ALIGN = 512;
+
+template <typename T>
+static auto AlignUp(T num1, T num2) -> T
+{
+    if (num2 == 0) {
+        return 0;
+    }
+    if (num1 < 0) {
+        return -(-num1 / num2) * num2;
+    }
+    return (num1 + num2 - 1) / num2 * num2;
+}
+
 template <typename T>
 static auto CeilDivision(T num1, T num2) -> T
 {
@@ -1036,9 +1050,14 @@ void PromptFlashAttentionTilingV2::SetSparseModeData(ContextParamsForPFATiling& 
             sparseNextTokens = SPARSE_MODE_INT_MAX;
         } else if (*sparseMode == SPARSE_MODE_BAND) {
             isBandMode = true;
-        } 
+        }
+        if (enableIFA && !enableIFAMLA) {
+            sparseModeVal = SPARSE_MODE_NO_MASK;
+            sparsePreTokens = SPARSE_MODE_INT_MAX;
+            sparseNextTokens = SPARSE_MODE_INT_MAX;
+        }
         sparseModeVal = *sparseMode;
-        OPS_LOG_I(contextKeyParams.opName, "sparseMode is %d.", *sparseMode);
+        OPS_LOG_I(contextKeyParams.opName, "sparseMode is %d.", sparseModeVal);
     }
     if ((sparseMode != nullptr) && (*sparseMode == SPARSE_MODE_NO_MASK)) {
         // sparse mode need process attention mask when empty tensor scenes as same.
@@ -1140,6 +1159,7 @@ bool PromptFlashAttentionTilingV2::CheckIO(ContextParamsForPFATiling& contextKey
     }
     if (queryShapeInfo.d == MLA_QKD_SIZE && valueShapeInfo.d == MLA_VD_SIZE) {
         enablePFAMLA = true;
+        faRunFlag_ = false;
     }
     // check query and output consistency
     OPS_ERR_IF((!CheckQueryOutParamsConsistency(contextKeyParams, queryShape, outShape)),
@@ -1634,6 +1654,9 @@ bool PromptFlashAttentionTilingV2::CheckMaskTypeAndShape(ContextParamsForPFATili
 
 void PromptFlashAttentionTilingV2::SetSparseType(uint32_t qS)
 {
+    if (!faRunFlag_) {
+        return;
+    }
     if (sparseModeVal == SPARSE_MODE_NO_MASK) {
         if (sparsePreTokens >= qS && sparseNextTokens == 0) {
             sparseType = static_cast<uint8_t>(PfaSparseEnum::PFA_CAUSAL);
@@ -1712,7 +1735,6 @@ bool PromptFlashAttentionTilingV2::CheckSparseMode(ContextParamsForPFATiling& co
         return false);
 
     SetSparseType(qS);
-
     return true;
 }
 
@@ -1871,6 +1893,7 @@ bool PromptFlashAttentionTilingV2::ParseActualSeqLengths(ContextParamsForPFATili
                 needInit = 1;
             }
         }
+        maxActualseqKV = std::max(maxActualseqKV, actualSeqLengthsKV[i]);
     }
 
     return true;
@@ -1995,7 +2018,6 @@ void PromptFlashAttentionTilingV2::GetEnableDN(ContextParamsForPFATiling& contex
     PromptFlashAttentionTilingData& tilingData, PFAShapeInfo& queryShapeInfo, PFAShapeInfo& valueShapeInfo,
     std::vector<int64_t>& actualSeqLengths, std::vector<int64_t>& actualSeqLengthsKV) {
     // 使能DN条件：1.sOuter >= 128; 2.d等长且不大于128; 3.输入类型为fp16/bf16; 4.不带mask、pse、MLA等高阶特性
-    bool isQKVActualSeqLengthsRight = true;
     constexpr uint32_t dLimitDN = 128;
     constexpr uint32_t vecCoreNum = 2;
     constexpr uint32_t sOuterLimitDN = 64;
@@ -2004,15 +2026,6 @@ void PromptFlashAttentionTilingV2::GetEnableDN(ContextParamsForPFATiling& contex
         (queryShapeInfo.d <= dLimitDN) && (valueShapeInfo.d <= dLimitDN) &&
         (contextKeyParams.inputDataType == ge::DT_FLOAT16 || contextKeyParams.inputDataType == ge::DT_BF16) &&
         (tilingData.promptAttentionSingleCoreParams.get_singleProcessSOuterSize() * vecCoreNum > sOuterLimitDN));
-    for (uint32_t i = LOOP_BEGIN_NUM; i < queryShapeInfo.b; i++) {
-        if ((actualSeqLengths[i] % 32 > 0) || (actualSeqLengthsKV[i] < 128)) { // 32: 只针对对齐场景修改基本块大小; 128: 扩大sInner的KV_S限制
-            isQKVActualSeqLengthsRight = false;
-            break;
-        }
-    }
-    if (enableDN && isQKVActualSeqLengthsRight && (queryShapeInfo.d == valueShapeInfo.d) && (queryShapeInfo.d <= 64)) { // 64：扩大sInner的dsize限制 
-        tilingData.promptAttentionSingleCoreParams.set_singleProcessSInnerSize(256U);
-    }
 }
 
 void PromptFlashAttentionTilingV2::SetTilingData(ContextParamsForPFATiling& contextKeyParams, PFAShapeInfo& queryShapeInfo,
@@ -2300,12 +2313,22 @@ bool PromptFlashAttentionTilingV2::AdjustCVTilingCVDiff(const ContextParamsForPF
             softmaxSOuterFactor = SOUTER_FACTOR_SUB;
         }
     } else if (tilingData.promptAttentionBaseParams.get_vHeadSize() > 128 && !enableIFAMLA && !enableIFA) { // 128 : D size
-        minFactor = SOUTER_FACTOR_SUB;
-        rectangleFactor = SINNER_FACTOR_SUB;
+        if (!faRunFlag_) {
+            minFactor = SOUTER_FACTOR_SUB;
+            rectangleFactor = SINNER_FACTOR_SUB;
+        } else {
+            minFactor = SOUTER_FACTOR_DEFAULT;
+            rectangleFactor = SINNER_FACTOR_DEFAULT;
+        }
         softmaxSOuterFactor = SOUTER_FACTOR_SUB;
     } else if (enableIFAMLA || (enableIFA && tilingData.promptAttentionBaseParams.get_vHeadSize() > 128)) { // IFA VD > 128
-        minFactor = SOUTER_FACTOR_SUB;
-        rectangleFactor = SINNER_FACTOR_DEFAULT;
+        if (!faRunFlag_) {
+            minFactor = SOUTER_FACTOR_SUB;
+            rectangleFactor = SINNER_FACTOR_DEFAULT;
+        } else {
+            minFactor = SOUTER_FACTOR_DEFAULT;
+            rectangleFactor = SINNER_FACTOR_DEFAULT;
+        }
         softmaxSOuterFactor = SOUTER_FACTOR_SUB;
     }
     sOuterFactor = minFactor;
@@ -2654,14 +2677,17 @@ void PromptFlashAttentionTilingV2::ComputeSplitNBSeq(PromptFlashAttentionTilingD
     std::vector<uint32_t> coreSidStart(tilingElementArrayLen, 0U);
     std::vector<uint32_t> coreNidEnd(tilingElementArrayLen, 0U);
     std::vector<uint32_t> coreNidStart(tilingElementArrayLen, 0U);
+    std::vector<int64_t> sparseStartIdx(tilingElementArrayLen, 0L);
+    std::vector<uint32_t> bnStartIdx(tilingElementArrayLen, 0U);
+    std::vector<int64_t> gS1StartIdx(tilingElementArrayLen, 0L);
     // Temporary algorithm to be optimized
     int64_t curWight = 0;
     curCore = 0;
     uint32_t tmpCoreNidEnd = 0; // actual seq为0时不分配核
     uint32_t tmpCoreSidEnd = 0;
     uint32_t tmpCoreSposEnd = 0;
-    for (uint32_t headNum = 0; headNum < baseParams->get_headNumSize(); headNum++) {
-        for (uint32_t sIdx = 0; sIdx < batchSize; sIdx++) {
+    for (uint32_t sIdx = 0; sIdx < batchSize; sIdx++) {
+        for (uint32_t headNum = 0; headNum < baseParams->get_headNumSize(); headNum++) {
             // 针对行无效情况修正actualseqlen
             int64_t preTokensLeftUp = 0;
             int64_t nextTokensLeftUp = 0;
@@ -2673,6 +2699,7 @@ void PromptFlashAttentionTilingV2::ComputeSplitNBSeq(PromptFlashAttentionTilingD
                 preTokensLeftUp, nextTokensLeftUp);
 
             int64_t outerBlockNums = (actualSeqLength + sOuterSize - 1) / sOuterSize;
+
             int64_t innerBlockNums = (actualSeqLengthKV + sInnerSize - 1) / sInnerSize +
                 (actualSharedPrefixLen + sInnerSize - 1) / sInnerSize;
             for (uint32_t sOuterIndex = 0; sOuterIndex < outerBlockNums; sOuterIndex++) {
@@ -2684,7 +2711,7 @@ void PromptFlashAttentionTilingV2::ComputeSplitNBSeq(PromptFlashAttentionTilingD
                 
                 // The number of innerBlock blocks in each outBlock row represents the calculation amount of each outBlock row.
                 int64_t sInnerBlockNums = GetSInnerBlockNums(sInnerIndexStart, sInnerIndexEnd, innerBlockNums);
-                if (sInnerBlockNums - dif > dif) {
+                if (sInnerBlockNums - dif > dif && !(tmpCoreNidEnd == 0 && tmpCoreSidEnd == 0 && tmpCoreSposEnd == 0)) {
                     coreNidEnd[curCore] = tmpCoreNidEnd;
                     coreSidEnd[curCore] = tmpCoreSidEnd;
                     coreSposEnd[curCore] = tmpCoreSposEnd;
@@ -2692,6 +2719,8 @@ void PromptFlashAttentionTilingV2::ComputeSplitNBSeq(PromptFlashAttentionTilingD
                     coreNidStart[curCore] = headNum;
                     coreSidStart[curCore] = sIdx;
                     coreSposStart[curCore] = sOuterIndex;
+                    bnStartIdx[curCore] = sIdx * baseParams->get_headNumSize() + headNum;
+                    gS1StartIdx[curCore] = sOuterIndex;
                 }
                 tmpCoreNidEnd = headNum + 1;
                 tmpCoreSidEnd = sIdx + 1;
@@ -2706,6 +2735,8 @@ void PromptFlashAttentionTilingV2::ComputeSplitNBSeq(PromptFlashAttentionTilingD
     coreNidEnd[curCore] = tmpCoreNidEnd;
     coreSidEnd[curCore] = tmpCoreSidEnd;
     coreSposEnd[curCore] = tmpCoreSposEnd;
+    bnStartIdx[curCore + 1] = batchSize * baseParams->get_headNumSize();
+    gS1StartIdx[curCore + 1] = tmpCoreSposEnd;
 
     PromptAttentionSeqParams* seqParams = &tilingData.promptAttentionSeqParams;
     seqParams->set_CoreHeadNumTail(coreNidStart.data());
@@ -2714,6 +2745,17 @@ void PromptFlashAttentionTilingV2::ComputeSplitNBSeq(PromptFlashAttentionTilingD
     seqParams->set_singleCoreHeadNumSize(coreSidEnd.data());
     seqParams->set_coreSeqPosStart(coreSposStart.data());
     seqParams->set_coreSeqPosEnd(coreSposEnd.data());
+
+    faTilingAdapter.multiCoreParamsRegbase.set_bnStartIdx(bnStartIdx.data());
+    faTilingAdapter.multiCoreParamsRegbase.set_sparseStartIdx(gS1StartIdx.data());
+}
+
+void PromptFlashAttentionTilingV2::SetMultiCoreParamsRegbase(int64_t totalSize, int64_t actualUsedCoreNum)
+{
+    faTilingAdapter.multiCoreParamsRegbase.set_coreNum(static_cast<int32_t>(actualUsedCoreNum));
+    faTilingAdapter.multiCoreParamsRegbase.set_totalSize(totalSize);
+    faTilingAdapter.multiCoreParamsRegbase.set_splitFactorSize(CeilDivision(totalSize, actualUsedCoreNum));
+    faTilingAdapter.multiCoreParamsRegbase.set_splitFactorTailSize(CalcTailSize(totalSize, faTilingAdapter.multiCoreParamsRegbase.get_splitFactorSize()));
 }
 
 void PromptFlashAttentionTilingV2::PromptFlashAttentionSplitNBSeq(PromptFlashAttentionTilingData& tilingData,
@@ -2757,6 +2799,9 @@ void PromptFlashAttentionTilingV2::PromptFlashAttentionSplitNBSeq(PromptFlashAtt
     // Amount of computation per core
     double coreWightTarget = (double(totalBlockNumsOneHead * baseParams->get_headNumSize()) / double(curCoreNum));
 
+    int64_t s1OuterSize = (baseParams->get_seqSize() + sOuterSize - 1) / sOuterSize;
+    faTilingAdapter.multiCoreParamsRegbase.set_s1OuterSize(s1OuterSize);
+
     // The tiling structure element needs to have a length greater than or equal to the length specified
     // by TILING_DATA_FIELD_DEF_ARR. If the tiling structure definition specifies a length of 64,
     // the vector definition needs to compare its size with coreNum and take the larger value
@@ -2767,6 +2812,8 @@ void PromptFlashAttentionTilingV2::PromptFlashAttentionSplitNBSeq(PromptFlashAtt
 
     uint32_t actualCoreNums = (splitCoreMode == SplitCoreMode::SPLIT_NBS_CUBE) ? (curIndx + 1) * CV_RATIO : curIndx + 1;
     singleCoreParams->set_actualCoreNums(actualCoreNums);
+    int64_t sinnerBlocknum = (baseParams->get_seqInnerSize() + sInnerSize - 1) / sInnerSize;
+    SetMultiCoreParamsRegbase((totalBlockNumsOneHead / sinnerBlocknum) * baseParams->get_headNumSize(), static_cast<int64_t>((curIndx + 1)));
 }
 
 void PromptFlashAttentionTilingV2::PromptFlashAttentionInitSoftmaxLseOutputSplit(int64_t totalSize,
@@ -2838,6 +2885,10 @@ bool PromptFlashAttentionTilingV2::TilingGetTilingKeyAttentionAscendC(uint64_t& 
         tilingKey += static_cast<uint64_t>(1e8); // 1e8: the situation of prefix
     }
 
+    if (enableFlashDecode) {
+        tilingKey += static_cast<uint64_t>(1e10); // 1e8: the situation of FD
+    }
+
     return true;
 };
 
@@ -2851,13 +2902,54 @@ size_t PromptFlashAttentionTilingV2::GetPFAWorkSpaceSize(PromptFlashAttentionTil
         tilingData.promptAttentionSingleCoreParams.get_singleProcessSInnerSize();
     int64_t mm2ResSize = tilingData.promptAttentionSingleCoreParams.get_singleProcessSOuterSize() *
         tilingData.promptAttentionBaseParams.get_headSize();
-    // 2:use 2mm ub
-    curWorkspaceSize = sysWorkspaceSize + coreNum * softmaxDataTypeSize * (maxSpmSize + mm1ResSize * MM2_UB_NUM + mm2ResSize * MM2_UB_NUM);
 
-    if (enableKVAntiquant) {
-        int32_t KvAntiquantSize = tilingData.promptAttentionSingleCoreParams.get_singleProcessSInnerSize() *
-            tilingData.promptAttentionBaseParams.get_alignedHeadSize();
-        curWorkspaceSize += static_cast<uint64_t>(coreNum) * dataTypeSize * KvAntiquantSize * 2; // 2 ensure key value alignment
+    // 2:use 2mm ub
+    if (!faRunFlag_) {
+        curWorkspaceSize = sysWorkspaceSize + coreNum * softmaxDataTypeSize * (maxSpmSize + mm1ResSize * MM2_UB_NUM + mm2ResSize * MM2_UB_NUM);
+        if (enableKVAntiquant) {
+            int32_t KvAntiquantSize = tilingData.promptAttentionSingleCoreParams.get_singleProcessSInnerSize() *
+                tilingData.promptAttentionBaseParams.get_alignedHeadSize();
+            curWorkspaceSize += static_cast<uint64_t>(coreNum) * dataTypeSize * KvAntiquantSize * 2; // 2 ensure key value alignment
+        }
+    } else {
+        uint32_t kvSplitPart = faTilingAdapter.inputParamsRegbase.get_kvSplitPart();
+        auto batchSize = tilingData.promptAttentionBaseParams.get_batchSize();
+        auto headNumSize = tilingData.promptAttentionBaseParams.get_headNumSize();
+        auto vHeadSize = tilingData.promptAttentionBaseParams.get_vHeadSize();
+        size_t accumOutSize = batchSize * gSize * headNumSize * kvSplitPart * vHeadSize * sizeof(float);
+        size_t logSumExpSize = batchSize * gSize * headNumSize * kvSplitPart * BYTE_BLOCK * 2;
+
+        int64_t bmm2Bytes = 0;
+        int64_t vec2Bytes = 0;
+        uint32_t dSize = tilingData.promptAttentionBaseParams.get_vHeadSize();
+        uint32_t dVBasicBlock = 0;
+        if (dSize <= 64) { // 64: headsize is 64
+            dVBasicBlock = 64;
+        } else if (dSize <= 128) { // 128: headsize is 128
+            dVBasicBlock = 128;
+        } else if (dSize <= 256) { // 256: headsize is 256
+            dVBasicBlock = 256;
+        } else if (dSize <= 512) { // 512: headsize is 512
+            dVBasicBlock = 512;
+        }
+        int64_t bmm2ResBlockSize = dVBasicBlock;
+        if (dVBasicBlock > 256) { // 256: headsize is 256
+            bmm2ResBlockSize = 512L; // 512: headsize is 512
+        }
+        uint32_t s1BasicBlock = tilingData.promptAttentionSingleCoreParams.get_singleProcessSOuterSize() * 2;
+        uint32_t calcTypeSize = softmaxDataTypeSize;
+        if ((!enableDN && dSize > 128) || // 128: headsize is 128
+            (enableDN && dSize > 192)) {  // 192: headsize is 192
+            bmm2Bytes = s1BasicBlock * bmm2ResBlockSize * calcTypeSize;
+            if (dVBasicBlock > 256) { // 256: headsize is 256
+                vec2Bytes = s1BasicBlock * dVBasicBlock * calcTypeSize;
+            }
+        }
+        bmm2Bytes = AlignUp(bmm2Bytes, GM_ALIGN);
+        vec2Bytes = AlignUp(vec2Bytes, GM_ALIGN);
+        // 3 for WorkspaceSize calculation
+        curWorkspaceSize = static_cast<size_t>((bmm2Bytes + vec2Bytes) * 3 *
+            coreNum) + sysWorkspaceSize + accumOutSize + logSumExpSize;
     }
     if (enablePA) {
         // 2 bmm, db, ensure alignment of each structure 64B, dcci cacheline needs
@@ -2963,6 +3055,14 @@ ge::graphStatus PromptFlashAttentionTilingV2::SetAttributeInfo(ContextParamsForP
 
     // LeftPadding check
     enableLeftPadding = ((contextKeyParams.queryPaddingSize != nullptr) || (contextKeyParams.kvPaddingSize != nullptr));
+
+    // fa run check
+    if (contextKeyParams.queryRopeInputShape != nullptr || enablePA) {
+        faRunFlag_ = false;
+    }
+    if (contextKeyParams.inputDataType != ge::DT_FLOAT16 && contextKeyParams.inputDataType != ge::DT_BF16) {
+        faRunFlag_ = false;
+    }
     return ge::GRAPH_SUCCESS;
 }
 
@@ -3126,6 +3226,40 @@ ge::graphStatus PromptFlashAttentionTilingV2::AdjustTilingData(ContextParamsForP
     return ge::GRAPH_SUCCESS;
 }
 
+bool PromptFlashAttentionTilingV2::IsFlashDecode(ContextParamsForPFATiling& contextKeyParams, uint64_t bng) {
+    float flashDecodeBNRatio = 0.4F; // 0.4, 经验值
+    if (maxActualseqKV < SINNER_FACTOR_DOUBLE) {
+        return false;
+    }
+    if ((bng < flashDecodeBNRatio * aicNum) && (gSize == 1)) {
+        OPS_LOG_D(contextKeyParams.opName, "Flash decode dplit key/value.");
+        return true;
+    }
+
+    if ((bng < flashDecodeBNRatio * aicNum) && (maxActualseqKV >= 2048)) { // 2048, 在flash decode + gqa时的经验值
+        OPS_LOG_D(contextKeyParams.opName, "Flash decode And GQA split key/value.");
+        return true;
+    }
+    return false;
+}
+
+ge::graphStatus PromptFlashAttentionTilingV2::SplitBNS(PromptFlashAttentionTilingData& tilingData, uint64_t bng) {
+    uint64_t batchSize = tilingData.promptAttentionBaseParams.get_batchSize();
+    uint64_t headNumSize = tilingData.promptAttentionBaseParams.get_headNumSize() * gSize;
+    uint64_t headDimAlign = AlignUp(tilingData.promptAttentionBaseParams.get_vHeadSize(), BYTE_BLOCK);
+    uint32_t kvSplitLimit = 256U; // 256: 经验值
+    int64_t kvSplitPart = aicNum / bng;
+    while(((maxActualseqKV / kvSplitPart) < kvSplitLimit) && (kvSplitPart > 1)) {
+        kvSplitPart--;
+    }
+
+    faTilingAdapter.inputParamsRegbase.set_kvSplitPart(kvSplitPart);
+    faTilingAdapter.inputParamsRegbase.set_accumOutSize(batchSize * headNumSize * kvSplitPart * headDimAlign);
+    faTilingAdapter.inputParamsRegbase.set_logSumExpSize(batchSize * headNumSize * kvSplitPart * (BYTE_BLOCK / sizeof(float)));
+
+    return ge::GRAPH_SUCCESS;
+}
+
 ge::graphStatus PromptFlashAttentionTilingV2::ComputeTilingData(ContextParamsForPFATiling& contextKeyParams,
     std::vector<int64_t>& actualSeqLengths, std::vector<int64_t>& actualSeqLengthsKV,
     PromptFlashAttentionTilingData& tilingData) {
@@ -3142,6 +3276,18 @@ ge::graphStatus PromptFlashAttentionTilingV2::ComputeTilingData(ContextParamsFor
     if (contextKeyParams.isSoftMaxLseEnable) {
         PromptFlashAttentionInitSoftmaxLseOutputSplit(contextKeyParams.lseoutputShape->GetStorageShape().GetShapeSize(),
             tilingData);
+    }
+
+    if (!enablePA && enableIFA){
+        PromptAttentionSingleCoreParams* singleCoreParams = &tilingData.promptAttentionSingleCoreParams;
+        uint32_t sOuterSize = singleCoreParams->get_singleProcessSOuterSize();
+        uint64_t batchSize = tilingData.promptAttentionBaseParams.get_batchSize();
+        uint64_t headNumKVSize = tilingData.promptAttentionBaseParams.get_headNumSize(); // IFA kv N
+        uint64_t bng = batchSize * headNumKVSize * (gSize + sOuterSize - 1) / sOuterSize;
+        if(IsFlashDecode(contextKeyParams, bng)) {
+            enableFlashDecode = true;
+            return SplitBNS(tilingData, bng);
+        }
     }
     return ge::GRAPH_SUCCESS;
 }
@@ -3179,7 +3325,9 @@ void PromptFlashAttentionTilingV2::SetAttenMaskCompressMode()
 }
 
 void PromptFlashAttentionTilingV2::PFATilingDataconvert(PromptFlashAttentionTilingData& tilingData) {
-
+    if (!faRunFlag_) {
+        return;
+    }
     auto &inputParams = faTilingAdapter.inputParamsRegbase;
     inputParams.set_bSize(tilingData.promptAttentionBaseParams.get_batchSize());
     inputParams.set_n2Size(tilingData.promptAttentionBaseParams.get_headNumSize());
@@ -3189,6 +3337,7 @@ void PromptFlashAttentionTilingV2::PFATilingDataconvert(PromptFlashAttentionTili
     inputParams.set_alignedS2(0); // 默认值
     inputParams.set_dSize(tilingData.promptAttentionBaseParams.get_headSize());
     inputParams.set_dSizeV(tilingData.promptAttentionBaseParams.get_vHeadSize());
+    inputParams.set_dSizeRope(64);
     inputParams.set_keepProb(0); // 默认值
     inputParams.set_scaleValue(tilingData.promptAttentionBaseParams.get_scaleValue());
     inputParams.set_preTokens(tilingData.promptAttentionBaseParams.get_preTokens());
@@ -3202,7 +3351,7 @@ void PromptFlashAttentionTilingV2::PFATilingDataconvert(PromptFlashAttentionTili
     inputParams.set_attenMaskDataType(1); // 默认值
     SetAttenMaskCompressMode();
     inputParams.set_implMode(static_cast<uint8_t>(HIGH_PRECISION));
-    inputParams.set_sparseType(sparseType); 
+    inputParams.set_sparseType(sparseType);
     inputParams.set_needDropMaskOp(0); // 默认值
     inputParams.set_dropMaskOuter(0); // 默认值
     inputParams.set_pseEncodeType(0); // 默认值
@@ -3227,22 +3376,22 @@ void PromptFlashAttentionTilingV2::PFATilingDataconvert(PromptFlashAttentionTili
     inputParams.set_prefixSeqInnerSize(tilingData.promptAttentionBaseParams.get_prefixSeqInnerSize());
     inputParams.set_paLayoutType(tilingData.promptAttentionBaseParams.get_PAlayoutType());
     inputParams.set_attenMaskS1Size(tilingData.promptAttentionBaseParams.get_maskQsSize());
-    inputParams.set_isActualSeqLengthsNull(static_cast<uint8_t>(tilingData.promptAttentionBaseParams.get_isActualSeqLengthsNull()));
-    inputParams.set_isActualSeqLengthsKVNull(static_cast<uint8_t>(tilingData.promptAttentionBaseParams.get_isActualSeqLengthsKVNull()));
+    inputParams.set_isActualSeqLengthsNull(tilingData.promptAttentionBaseParams.get_isActualSeqLengthsNull());
+    inputParams.set_isActualSeqLengthsKVNull(tilingData.promptAttentionBaseParams.get_isActualSeqLengthsKVNull());
     inputParams.set_actualSeqLengthsSize(tilingData.promptAttentionBaseParams.get_actualSeqLengthsSize());
     inputParams.set_actualSeqLengthsKVSize(tilingData.promptAttentionBaseParams.get_actualSeqLengthsKVSize());
-    inputParams.set_deqScaleFlag(static_cast<uint8_t>(tilingData.promptAttentionBaseParams.get_deqScaleFlag()));
-    inputParams.set_deqScale2Flag(static_cast<uint8_t>(tilingData.promptAttentionBaseParams.get_deqScale2Flag()));
-    inputParams.set_isKvContinuous(static_cast<uint8_t>(tilingData.promptAttentionBaseParams.get_isKvContinuous()));
-    inputParams.set_fromFused(static_cast<uint8_t>(tilingData.promptAttentionBaseParams.get_fromFused()));
-    inputParams.set_isBSNDOut(static_cast<uint8_t>(tilingData.promptAttentionBaseParams.get_isBSNDOut()));
-    inputParams.set_isGqa(static_cast<uint8_t>(tilingData.promptAttentionBaseParams.get_isIFA()));
-    inputParams.set_isSoftMaxLseEnable(static_cast<uint8_t>(tilingData.promptAttentionBaseParams.get_isSoftMaxLseEnable()));
-    inputParams.set_isActualSharedPrefixLenNull(static_cast<uint8_t>(tilingData.promptAttentionBaseParams.get_isActualSharedPrefixLenNull()));
-    inputParams.set_isQHasLeftPadding(static_cast<uint8_t>(tilingData.promptAttentionBaseParams.get_isQHasLeftPadding()));
-    inputParams.set_isKVHasLeftPadding(static_cast<uint8_t>(tilingData.promptAttentionBaseParams.get_isKVHasLeftPadding()));
+    inputParams.set_deqScaleFlag(tilingData.promptAttentionBaseParams.get_deqScaleFlag());
+    inputParams.set_deqScale2Flag(tilingData.promptAttentionBaseParams.get_deqScale2Flag());
+    inputParams.set_isKvContinuous(tilingData.promptAttentionBaseParams.get_isKvContinuous());
+    inputParams.set_fromFused(tilingData.promptAttentionBaseParams.get_fromFused());
+    inputParams.set_isBSNDOut(tilingData.promptAttentionBaseParams.get_isBSNDOut());
+    inputParams.set_isGqa(tilingData.promptAttentionBaseParams.get_isIFA());
+    inputParams.set_isSoftMaxLseEnable(tilingData.promptAttentionBaseParams.get_isSoftMaxLseEnable());
+    inputParams.set_isActualSharedPrefixLenNull(tilingData.promptAttentionBaseParams.get_isActualSharedPrefixLenNull());
+    inputParams.set_isQHasLeftPadding(tilingData.promptAttentionBaseParams.get_isQHasLeftPadding());
+    inputParams.set_isKVHasLeftPadding(tilingData.promptAttentionBaseParams.get_isKVHasLeftPadding());
     inputParams.set_ropeHeadSize(tilingData.promptAttentionBaseParams.get_ropeHeadSize());
-    inputParams.set_isRowInvalid(tilingData.promptAttentionBaseParams.get_isRowInvalid());
+    inputParams.set_isRowInvalid(static_cast<uint8_t>(tilingData.promptAttentionBaseParams.get_isRowInvalid()));
     inputParams.set_headNumRatio(tilingData.promptAttentionBaseParams.get_headNumRatio());
 
     auto &initOutputParams = faTilingAdapter.initOutputParams;
@@ -3262,7 +3411,7 @@ ge::graphStatus PromptFlashAttentionTilingV2::PromptFlashAttentionSetTilingData(
         tilingData.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
         context->GetRawTilingData()->SetDataSize(tilingData.GetDataSize());
     }
-    
+
     return ge::GRAPH_SUCCESS;
 }
 ge::graphStatus PromptFlashAttentionTilingV2::RunBigKernelTilingWithParams(ContextParamsForPFATiling& contextKeyParams,

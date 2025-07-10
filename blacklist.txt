@@ -63,6 +63,7 @@ src/transformer/flash_attention_score/regbase/op_kernel/vf/vf_div_cast.h
 src/transformer/flash_attention_score/regbase/op_kernel/vf/vf_flashupdate_new.h
 src/transformer/flash_attention_score/regbase/op_kernel/vf/vf_mul_sel_softmaxflashv2_cast_nz.h
 src/transformer/flash_attention_score/regbase/op_kernel/vf/vf_mul_sel_softmaxflashv2_cast_nz_dn.h
+src/transformer/flash_attention_score/regbase/op_kernel/vf/vf_flash_decode.h
 src/transformer/flash_attention_score_grad/ophost/flash_attention_score_grad_tiling_s1s2_bn2gs1s2.cpp
 src/transformer/flash_attention_score_grad/ophost/aclnn_flash_attention_score_grad.h
 src/transformer/flash_attention_score_grad/ophost/flash_attention_score_grad_tiling_common.h
@@ -287,6 +288,7 @@ src/transformer/prompt_flash_attention/pfa_service_matmul_kv_nd.h
 src/transformer/prompt_flash_attention/regbase/opkernel/prompt_flash_attention.cpp
 src/transformer/prompt_flash_attention/regbase/opkernel/prompt_flash_attention_entry_regbase.h
 src/transformer/prompt_flash_attention/regbase/opkernel/prompt_flash_attention_zero_output.h
+src/transformer/prompt_flash_attention/regbase/opkernel/prompt_flash_attention_dummy.h
 src/transformer/prompt_flash_attention/regbase/opkernel/vf_flashupdate.h
 src/transformer/prompt_flash_attention/regbase/opkernel/vf_row_invalid.h
 src/transformer/prompt_flash_attention/regbase/opkernel/vf_softmaxflashv3.h

@@ -19,32 +19,7 @@
 #include "regbase/attenmask.h"
 #include "regbase/pse.h"
 
-constexpr int32_t PFA_PARAMS_QUEUE_CAPBABILITY = 4;
-constexpr uint32_t ATTENTION_MASK_MAX_SIZE = 2048;
-constexpr uint32_t SOFTMAX_COLUMN_SIZE = 1;
-
-constexpr uint32_t ANTIQUANT_SOUTER_BASE_SIZE = 32;
-constexpr uint32_t ANTIQUANT_SINNER_BASE_SIZE = 128;
-constexpr uint32_t ANTIQUANT_SOFTMAX_COLUMN_SIZE = 8;
-
-constexpr uint32_t NO_CONSTANT = 0;
-constexpr uint32_t SOUTER_CONST_32 = 32;
-constexpr uint32_t SOUTER_CONST_64 = 64;
-constexpr uint32_t SOUTER_CONST_96 = 96;
-constexpr uint32_t SOUTER_CONST_128 = 128;
-constexpr uint32_t SINNER_CONST_64 = 64;
-constexpr uint32_t SINNER_CONST_128 = 128;
-constexpr uint32_t SINNER_CONST_256 = 256;
-constexpr uint32_t DSIZE_CONST_64 = 64;
-constexpr uint32_t DSIZE_CONST_128 = 128;
-constexpr uint32_t DSIZE_CONST_256 = 256;
-constexpr uint32_t DSIZE_CONST_512 = 512;
-constexpr uint32_t DSIZE_CONST_576 = 576;
-
-// 遗留问题：PFA_NEGATIVE_MIN_VAULE_FP16 训练和推理定义不一致
-constexpr static uint32_t NEGATIVE_MAX_VAULE_FP32 = 0x7F7FFFFF;
-
-constexpr static int64_t SPARSE_MODE_INT_MAX = 2147483647;
+constexpr static int64_t SPARSE_MODE_INT_DEFAULT = 2147483647;
 
 static constexpr bool IFA_MLA = false;
 
@@ -54,20 +29,20 @@ static constexpr bool IFA_MLA = false;
     template <typename INPUT_T, typename T, ImplModeEnum implMode, LayOutTypeEnum layout, \
     S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType, \
     DTemplateType dVTemplateType, PseTypeEnum pseMode, bool hasAtten, bool hasDrop, bool hasRope, \
-    bool s2NonSplit, typename OUTPUT_T, bool isInfer, bool isPa>
+    bool s2NonSplit, typename OUTPUT_T, bool isInfer, bool isPa, bool isFd>
 
 #define S1S2_TEMPLATE_ARGS \
     INPUT_T, T, implMode, layout, s1TemplateType, s2TemplateType, dTemplateType, dVTemplateType, \
-    pseMode, hasAtten, hasDrop, hasRope, s2NonSplit, OUTPUT_T, isInfer, isPa
+    pseMode, hasAtten, hasDrop, hasRope, s2NonSplit, OUTPUT_T, isInfer, isPa, isFd
 
 #define TEMPLATE_INTF \
     template <typename INPUT_T, typename T, ImplModeEnum implMode, LayOutTypeEnum layout, \
     S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType, \
     DTemplateType dVTemplateType, PseTypeEnum pseMode, bool hasAtten, bool hasDrop, bool hasRope,\
-    bool s2NonSplit, typename OUTPUT_T, bool isInfer, bool isPa, bool useDn>
+    bool s2NonSplit, typename OUTPUT_T, bool isInfer, bool isPa, bool isFd, bool useDn>
 
 #define TEMPLATE_INTF_ARGS \
     INPUT_T, T, implMode, layout, s1TemplateType, s2TemplateType, dTemplateType, dVTemplateType, \
-    pseMode, hasAtten, hasDrop, hasRope, s2NonSplit, OUTPUT_T, isInfer, isPa, useDn
+    pseMode, hasAtten, hasDrop, hasRope, s2NonSplit, OUTPUT_T, isInfer, isPa, isFd, useDn
 
 #endif  // INFER_FLASH_ATTENTION_COMM_H

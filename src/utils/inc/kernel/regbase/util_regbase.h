@@ -55,12 +55,10 @@ enum class S2TemplateType {
     Aligned256 = 256,
     NotAligned,
 };
-
 template<bool isInfer = false>
-struct RunParam;
-
+struct RunParamStr;
 template<>
-struct RunParam<false> {  // 分核与切块需要使用到参数
+struct RunParamStr<false> {  // 分核与切块需要使用到参数
     int64_t boIdx;
     int64_t s1oIdx;
     int64_t n2oIdx;
@@ -71,7 +69,7 @@ struct RunParam<false> {  // 分核与切块需要使用到参数
     int64_t s2LineStartIdx;        // S2方向按行的起始位置
     int64_t s2LineEndIdx;          // S2方向按行的结束位置
 
-    uint32_t s1RealSize;           // cube视角的souter，在SAMEAB场景中cubeSOuterSize为两倍的 halfS1RealSize souter层确定
+    uint32_t s1RealSize;           // cube视角的sOuter，在SAMEAB场景中cubeSOuterSize为两倍的 halfS1RealSize souter层确定
     uint32_t s1RealSizeAlign32;    // dn场景使用
     uint32_t halfS1RealSize;
     uint32_t firstHalfS1RealSize;
@@ -79,9 +77,8 @@ struct RunParam<false> {  // 分核与切块需要使用到参数
     int64_t tensorQOffset;         // query的offset  souter层确定
     int64_t attentionOutOffset;    // attentionOut的offset  souter层确定
 };
-
 template<>
-struct RunParam<true> {  // 分核与切块需要使用到参数
+struct RunParamStr<true> {  // 分核与切块需要使用到参数
     int64_t boIdx;
     int64_t s1oIdx;
     int64_t n2oIdx;
@@ -92,20 +89,18 @@ struct RunParam<true> {  // 分核与切块需要使用到参数
     int64_t s2LineStartIdx;        // S2方向按行的起始位置
     int64_t s2LineEndIdx;          // S2方向按行的结束位置
 
-    uint32_t s1RealSize;           // cube视角的souter，在SAMEAB场景中cubeSOuterSize为两倍的 halfS1RealSize souter层确定
+    uint32_t s1RealSize;           // cube视角的sOuter，在SAMEAB场景中cubeSOuterSize为两倍的 halfS1RealSize souter层确定
     uint32_t s1RealSizeAlign32;    // dn场景使用
     uint32_t halfS1RealSize;
     uint32_t firstHalfS1RealSize;
 
-    int64_t tensorQOffset;         // query的offset  souter层确定
+    int64_t tensorQOffset;         // Query的Offset  souter层确定
     int64_t attentionOutOffset;    // attentionOut的offset  souter层确定
-
     /* 推理新增 */
-
     // N循环生产的数据
     int32_t batchLoopEnd;       // batch方向的循环控制信息 结束idx
 
-    // NB循环生产的数据
+    // BN循环生产的数据
     int64_t s2InCurrentBatch;                 // Tensorlist场景，不同batch的S2长度，后续用计算KvStride
     int64_t actualSeqLengthPerBatch = 0;      // Q的actualSeqLength
     int64_t actualSeqLengthOfMlaPerBatch = 0; // 在mla场景下Q的actualSeqLength
@@ -147,7 +142,10 @@ struct RunParam<true> {  // 分核与切块需要使用到参数
     int64_t kvLeftPaddingSize;
 
     // lse 输出offset
-    int64_t softmaxLseOffset;
+    int64_t softmaxLseOffset;       // souter层确定
+
+    // FD相关
+    int64_t actualSInnerLoopSize; // FD 考虑s2尾块场景
 };
 
 template<bool isInfer = false>
@@ -158,6 +156,7 @@ struct RunInfo<true> {
     int64_t s2StartIdx; // s2的起始位置，sparse场景下可能不是0
     int64_t s2EndIdx;
     int64_t s2LoopCount; // s2循环当前的循环index
+    int64_t s2LoopStartIdx;
     int64_t s2LoopLimit;
     int64_t s1oIdx = 0; // s1轴的index
     int64_t boIdx = 0; // b轴的index
@@ -193,6 +192,10 @@ struct RunInfo<true> {
     uint8_t multiCoreIdxMod2 = 0;
     uint8_t multiCoreIdxMod3 = 0;
 
+
+    /* taskparam */
+    //bool isValid = false;                   // 新增：当前索引的任务是不是有效的
+
     // 这4个变量，后续可以改成枚举，变成1个变量
     bool isInnerTail;              // 是否为s2方向的尾块
     bool isFirstInnerIter;         // s2方向的控制信息，是否为首轮
@@ -204,7 +207,6 @@ struct RunInfo<true> {
 
     int64_t sInnerOffsetDataSize;         // mm1 PageAttention 记录s2轴的偏移
     int32_t taskBatch;                    // mm1 PageAttention sIdx
-    int64_t tensorAOffset;                // mm1 拷贝自RunParam中的tensorAOffset，后续更名为qFinalOffset
     int64_t tensorBOffset;                // mm1 Key 的 offset，后续更名为kFinalOffset
     int64_t qRopeOffset;
     int64_t kRopeOffset;
@@ -217,8 +219,8 @@ struct RunInfo<true> {
 
     uint32_t maskCopyInCol;               // vector1 s2方向非尾块时等于singleProcessSInnerSize，尾块时等于maskInnerTailAlign
     uint32_t padSize;                     // vector1 maskInnerTailAlign - unalignSInner
-    uint64_t attenMaskOffset;             // vector1 mask的 offset，后续更名为???
-    uint64_t attenMaskOffsetPre;          // vector1 band场景 第二个mask的 offset，后续更名为???
+    uint64_t attenMaskOffset;             // vector1 mask的 offset
+    uint64_t attenMaskOffsetPre;          // vector1 band场景 第二个mask的 offset
 
     uint32_t pseShiftCopyInCol;           // vector1 s2方向非尾块时等于singleProcessSInnerSize，尾块时等于pseShiftInnerTailAlign
     uint32_t pseShiftPadSize;             // vector1 pseShiftInnerTailAlign - unalignSInner
@@ -230,7 +232,6 @@ struct RunInfo<true> {
     int64_t actualSeqLengthPerBatch;      // vector2 Q的actualSeqLength
     int64_t actualSeqLengthOfMlaPerBatch; // vector2 在mla场景下Q的actualSeqLength
     int64_t actualSeqLengthKVPerBatch;    // vector2 KV的actualSeqLength
-    int64_t sOuterOffset;                 // vector2 单个S内 souter的 souterIdx * singleProcessSOuterSize
 
     // 伪量化相关
     int32_t antiKVRowLoopTimes;           // 新增：antiquantKV循环搬入次数
@@ -238,6 +239,12 @@ struct RunInfo<true> {
 
     // lse 输出offset
     int64_t softmaxLseOffset;
+
+    // FD相关
+    // int64_t sInnerLoopSize; // FD s2 总大小
+    //int64_t actualSInnerLoopSize; // FD 考虑s2尾块场景
+
+    int64_t flashDecodeS2Idx;
 };
 
 template<>
@@ -245,6 +252,7 @@ struct RunInfo<false> {
     int64_t s2StartIdx; // s2的起始位置，sparse场景下可能不是0
     int64_t s2EndIdx;
     int64_t s2LoopCount; // s2循环当前的循环index
+    int64_t s2LoopStartIdx;
     int64_t s2LoopLimit;
     int64_t s1oIdx = 0; // s1轴的index
     int64_t boIdx = 0; // b轴的index
@@ -296,6 +304,9 @@ struct ConstInfo<true> {
     int64_t n2Size;
     int64_t s1Size; // s1总大小
     int64_t s2Size; // s2总大小
+    int64_t sInnerLoopSize; // FD s2总大小
+    int64_t actualCombineLoopSize; // 实际规约块数
+    int64_t splitKVNum;
     int64_t s1BlockCnt;
     int64_t s2BlockCnt;
     int64_t attenMaskS2Size; // attention mask的s2的总大小，TND场景下，且format=attenMaskTT的时候等于所有batch中的最大的s2
@@ -420,6 +431,7 @@ struct ConstInfo<true> {
     // q k v attenMask不同轴的stride
     uint32_t maskKVsSize;
     uint64_t rStride;
+    uint8_t compressMode;
 
     // 左padding
     bool isQHasLeftPadding;

@@ -124,6 +124,9 @@ public:
     uint32_t paLayoutType;
     int32_t attenMaskS1Size;
     uint32_t isRowInvalid;
+    uint32_t kvSplitPart;
+    uint32_t accumOutSize;
+    uint32_t logSumExpSize;
 
     int64_t get_bSize() const {return bSize;}
 

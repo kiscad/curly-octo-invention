@@ -18,16 +18,18 @@
 #include "kernel/prompt_flash_attention_normal_bns1_preload.h"
 #include "matmul_modules/pfa_policy_data.h"
 #include "prompt_flash_attention_zero_output.h"
+#include "prompt_flash_attention_dummy.h"
+namespace optiling {};
+#include "../../../flash_attention_score/regbase/op_kernel/flash_attention_score_s1s2_const.h"
+#include "../../../flash_attention_score/regbase/op_kernel/matmul_modules/fa_flag_data.h"
 
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
 #if defined(__DAV_C310_CUBE__) || (defined __DAV_310R6_CUBE__)
 #define INVOKE_PFA_TILING_DATA_95(tiling)                                                                               \
     GET_TILING_DATA_MEMBER(PromptFlashAttentionTilingData, bmm1TilingDataRect, bmm1TilingData, tiling);                 \
     GET_TILING_DATA_MEMBER(PromptFlashAttentionTilingData, bmm2TilingDataRect, bmm2TilingData, tiling);                 \
     const TCubeTiling* __restrict bmm1tiling = &bmm1TilingData;                                                         \
     const TCubeTiling* __restrict bmm2tiling = &bmm2TilingData;                                                         \
-    GET_TILING_DATA_MEMBER(PromptFlashAttentionTilingData, promptAttentionBaseParams, baseParams, tiling);              \
-    auto maskByteNum = baseParams.maskTypeByteNum;                                                                      \
-    auto outputTypeByteNum = baseParams.outputTypeByteNum;                                                              \
     const PromptFlashAttentionTilingData* __restrict tiling_data = nullptr;                                             \
     AscendC::Impl::Detail::PFAGlobalTscmArray tscmArray;                                                                   \
     AscendC::Impl::Detail::tscmGlobalPFA = &tscmArray;                                                                     \
@@ -47,9 +49,6 @@
     GET_TILING_DATA_MEMBER(PromptFlashAttentionTilingData, bmm2TilingDataRect, bmm2TilingData, tiling);                 \
     const TCubeTiling* __restrict bmm1tiling = &bmm1TilingData;                                                         \
     const TCubeTiling* __restrict bmm2tiling = &bmm2TilingData;                                                         \
-    GET_TILING_DATA_MEMBER(PromptFlashAttentionTilingData, promptAttentionBaseParams, baseParams, tiling);              \
-    auto maskByteNum = baseParams.maskTypeByteNum;                                                                      \
-    auto outputTypeByteNum = baseParams.outputTypeByteNum;                                                              \
     const PromptFlashAttentionTilingData* __restrict tiling_data = nullptr;                                             \
     AscendC::Impl::Detail::PFAGlobalTscmArray tscmArray;                                                                   \
     AscendC::Impl::Detail::tscmGlobalPFA = &tscmArray;                                                                     \
@@ -68,9 +67,7 @@
     GET_TILING_DATA_WITH_STRUCT(PromptFlashAttentionTilingData, tiling_data_in, tiling);                              \
     const PromptFlashAttentionTilingData* __restrict tiling_data = &tiling_data_in;                                   \
     const TCubeTiling* __restrict bmm1tiling = &(tiling_data->bmm1TilingDataRect);                                    \
-    const TCubeTiling* __restrict bmm2tiling = &(tiling_data->bmm2TilingDataRect);                                    \
-    auto maskByteNum = tiling_data->promptAttentionBaseParams.maskTypeByteNum;                                        \
-    auto outputTypeByteNum = tiling_data->promptAttentionBaseParams.outputTypeByteNum
+    const TCubeTiling* __restrict bmm2tiling = &(tiling_data->bmm2TilingDataRect);
 
 #define INVOKE_PFA_TILING_DATA_95(tiling)           \
     INVOKE_PFA_TILING_DATA_V2(tiling)
@@ -79,52 +76,15 @@
     INVOKE_PFA_TILING_DATA_V2(tiling)
 #endif
 
-#define INVOKE_PFA_GENERAL_OP_IMPL_V2(templateClass, ...)                                                                  \
-    do {                                                                                                                \
-        if (query == nullptr) {return;}                                                                                 \
-        INVOKE_PFA_TILING_DATA_95(tiling);                                                                              \
-        templateClass<__VA_ARGS__> op;                                                                                  \
-        REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.mm1.mm, (TCubeTiling*)nullptr, op.mm2.mm, (TCubeTiling*)nullptr);                        \
-        op.Init(query, key, value, pseShift, attenMask, actualSeqLengths, actualSeqLengthsKV, blocktable, queryPaddingSize,         \
-                kvPaddingSize, queryRope, keyRope, attentionOut, softmaxLse, user, tiling_data, &tPipe);                                    \
-        op.Process();                                                                                                   \
-    } while (0)
-#define INVOKE_PFA_INT8_OP_IMPL_V2(templateClass, ...)                                                                  \
-    do {                                                                                                                \
-        if (query == nullptr) {return;}                                                                                 \
-        INVOKE_PFA_TILING_DATA_95(tiling);                                                                              \
-        templateClass<__VA_ARGS__> op;                                                                                  \
-        REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.mm1.mm, (TCubeTiling*)nullptr, op.mm2.mm, (TCubeTiling*)nullptr);                        \
-        op.Init(query, key, value, pseShift, attenMask, actualSeqLengths, actualSeqLengthsKV, blocktable, queryPaddingSize,         \
-                kvPaddingSize, queryRope, keyRope, attentionOut, softmaxLse, user, tiling_data, &tPipe);                                    \
-        op.InitQuant(deq_scale1, quant_scale1, deq_scale2, quant_scale2, quant_offset2);                                \
-        op.Process();                                                                                                   \
-    } while (0)
-#define INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_55(templateClass, ...)                                                                  \
-    do {                                                                                                                \
-        if (query == nullptr) {return;}                                                                                 \
-        INVOKE_PFA_TILING_DATA_55(tiling);                                                                              \
-        templateClass<__VA_ARGS__> op;                                                                                  \
-        REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.mm1.mm, bmm1tiling, op.mm2.mm, bmm2tiling);                        \
-        op.Init(query, key, value, pseShift, attenMask, actualSeqLengths, actualSeqLengthsKV, blocktable, queryPaddingSize,         \
-                kvPaddingSize, queryRope, keyRope, attentionOut, softmaxLse, user, tiling_data, &tPipe);                                    \
-        op.Process();                                                                                                   \
-    } while (0)
-// kv is empty tensor, return zero output
-#define INVOKE_PFA_ZERO_OP_IMPL_V2(templateClass, ...)                                                  \
-    INVOKE_PFA_TILING_DATA_95(tiling);                                                                  \
-    PromptFlashAttentionZeroOutPut<half> op;                                                            \
-    op.Init(attentionOut, tiling_data);                                                                 \
-    op.Process();                                                                                       \
-    return
-
 #ifdef __DAV_C310_CUBE__ // CUBE 实现
 
-#define REGBASE_COPY_TILING_DATA(tiling)                                                                                            \
+#define PFA_REGBASE_COPY_TILING_DATA(tiling)                                                                     \
+    const FlashAttentionScoreSimplifiedTilingData *__restrict tilingData = nullptr
 
 #define INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(templateClass, vec1ResultSize, qkvSize, ...)                                     \
     do {                                                                                                     \
         templateClass<__VA_ARGS__> op;                                                                       \
+        TPipe tPipe;                                                                                         \
         AscendC::Impl::Detail::GlobalTscmArray tscmArray;                                                    \
         AscendC::Impl::Detail::tscmGlobal = &tscmArray;                                                      \
         TSCM<QuePosition::VECIN, 1, 0x4> vec1ScmPing;                                                        \
@@ -139,16 +99,17 @@
         tPipe.InitBuffer(AscendC::Impl::Detail::tscmGlobal->localQue[5], 1, qkvSize);                        \
         REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.bmm1, (TCubeTiling *)nullptr, op.bmm2, (TCubeTiling *)nullptr);           \
   } while (0)
-#else // VECTOR 实现
 
-#define REGBASE_COPY_TILING_DATA(tiling)                                                                                                \
+#else // VECTOR 实现
+#define PFA_REGBASE_COPY_TILING_DATA(tiling)                                                                                                \
     GET_TILING_DATA_WITH_STRUCT(FlashAttentionScoreSimplifiedTilingData, tilingDataIn, tiling);                                           \
     const FlashAttentionScoreSimplifiedTilingData *__restrict tilingData = &tilingDataIn;                                                 \
 
 #define INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(templateClass, vec1ResultSize, qkvSize, ...)\
     do {                                                                                                 \
         if (query == nullptr) {return;}                                                                  \
-        REGBASE_COPY_TILING_DATA(tiling);                                                                \
+        PFA_REGBASE_COPY_TILING_DATA(tiling);                                                            \
+        TPipe tPipe;                                                                                     \
         templateClass<__VA_ARGS__> op;                                                                   \
         TSCM<QuePosition::VECIN, 1, 0x4> vec1ScmPing;                                                    \
         TSCM<QuePosition::VECIN, 1, 0x4> vec1ScmPong;                                                    \
@@ -156,11 +117,61 @@
         tPipe.InitBuffer(vec1ScmPong, 1, vec1ResultSize);                                                \
         REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.bmm1, (TCubeTiling *)nullptr, op.bmm2, (TCubeTiling *)nullptr);              \
         op.Init(query, key, value, pseShift, nullptr, nullptr, attenMask, nullptr, actualSeqLengths,                                    \
-            actualSeqLengthsKV, blockTable, queryPaddingSize, kvPaddingSize, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,      \
+            actualSeqLengthsKV, blocktable, queryPaddingSize, kvPaddingSize, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,      \
             softmaxLse, attentionOut, user, vec1ScmPing, vec1ScmPong, tilingData, &tPipe);                                              \
         op.Process();                                                                                                                   \
     } while (0)
 #endif
+
+#define INVOKE_PFA_GENERAL_OP_IMPL_V2(templateClass, ...)                                                                  \
+    do {                                                                                                                \
+        if (query == nullptr) {return;}                                                                                 \
+        TPipe tPipe;                                                                                                    \
+        INVOKE_PFA_TILING_DATA_95(tiling);                                                                              \
+        templateClass<__VA_ARGS__> op;                                                                                  \
+        REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.mm1.mm, (TCubeTiling*)nullptr, op.mm2.mm, (TCubeTiling*)nullptr);                        \
+        op.Init(query, key, value, pseShift, attenMask, actualSeqLengths, actualSeqLengthsKV, blocktable, queryPaddingSize,         \
+                kvPaddingSize, queryRope, keyRope, attentionOut, softmaxLse, user, tiling_data, &tPipe);                                    \
+        op.Process();                                                                                                   \
+    } while (0)
+#define INVOKE_PFA_INT8_OP_IMPL_V2(templateClass, ...)                                                                  \
+    do {                                                                                                                \
+        if (query == nullptr) {return;}                                                                                 \
+        TPipe tPipe;                                                                                                    \
+        INVOKE_PFA_TILING_DATA_95(tiling);                                                                              \
+        templateClass<__VA_ARGS__> op;                                                                                  \
+        REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.mm1.mm, (TCubeTiling*)nullptr, op.mm2.mm, (TCubeTiling*)nullptr);                        \
+        op.Init(query, key, value, pseShift, attenMask, actualSeqLengths, actualSeqLengthsKV, blocktable, queryPaddingSize,         \
+                kvPaddingSize, queryRope, keyRope, attentionOut, softmaxLse, user, tiling_data, &tPipe);                                    \
+        op.InitQuant(deq_scale1, quant_scale1, deq_scale2, quant_scale2, quant_offset2);                                \
+        op.Process();                                                                                                   \
+    } while (0)
+#define INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_55(templateClass, ...)                                                                  \
+    do {                                                                                                                \
+        if (query == nullptr) {return;}                                                                                 \
+        TPipe tPipe;                                                                                                    \
+        INVOKE_PFA_TILING_DATA_55(tiling);                                                                              \
+        templateClass<__VA_ARGS__> op;                                                                                  \
+        REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.mm1.mm, bmm1tiling, op.mm2.mm, bmm2tiling);                        \
+        op.Init(query, key, value, pseShift, attenMask, actualSeqLengths, actualSeqLengthsKV, blocktable, queryPaddingSize,         \
+                kvPaddingSize, queryRope, keyRope, attentionOut, softmaxLse, user, tiling_data, &tPipe);                                    \
+        op.Process();                                                                                                   \
+    } while (0)
+// kv is empty tensor, return zero output
+#define INVOKE_PFA_ZERO_OP_IMPL_V2(templateClass, ...)                                                  \
+    TPipe tPipe;                                                                                        \
+    INVOKE_PFA_TILING_DATA_95(tiling);                                                                  \
+    PromptFlashAttentionZeroOutPut<half> op;                                                            \
+    op.Init(attentionOut, tiling_data);                                                                 \
+    op.Process();                                                                                       \
+    return
+#define INVOKE_PFA_DUMMY(templateClass, ...)                                                            \
+    TPipe tPipe;                                                                                        \
+    PFA_REGBASE_COPY_TILING_DATA(tiling);                                                               \
+    PromptFlashAttentionDummy<half> op;                                                                 \
+    op.Init(attentionOut, tilingData);                                                                  \
+    op.Process();                                                                                       \
+    return
 
 constexpr uint32_t L1BUFSIZE = 65536; // D最大支持256, 65536: 128 * 256 * 2
 
@@ -175,7 +186,6 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
     __gm__ uint8_t * queryRope, __gm__ uint8_t * keyRope, __gm__ uint8_t *attentionOut,
     __gm__ uint8_t *softmaxLse, __gm__ uint8_t* workspace, __gm__ uint8_t* tiling)
 {
-    TPipe tPipe;
     __gm__ uint8_t* user = GetUserWorkspace(workspace);
 #if (__CCE_AICORE__ == 310) && (!defined (__DAV_310R6__))
     KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_MIX_AIC_1_2);
@@ -184,60 +194,93 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
     TILING_KEY_IS(1000000000000001612);
     TILING_KEY_IS(1001311000001001612);
     TILING_KEY_IS(1001121000001001612);
+    TILING_KEY_IS(1001121010001001612);
     TILING_KEY_IS(1001311000041001612);
     TILING_KEY_IS(1001321000041001612);
     TILING_KEY_IS(1001311001001001612);
     TILING_KEY_IS(1001121001001001612);
+    TILING_KEY_IS(1001121011001001612);
     TILING_KEY_IS(1002312000001001612);
     TILING_KEY_IS(1002122000001001612);
-    TILING_KEY_IS(1003103000001001612);
-    TILING_KEY_IS(1003103000041001612);
+    TILING_KEY_IS(1002122010001001612);
+    TILING_KEY_IS(1003313000001001612);
+    TILING_KEY_IS(1003313000041001612);
+    TILING_KEY_IS(1003313010041001612);
     TILING_KEY_IS(1002312000041001612);
-    TILING_KEY_IS(1004104000001001612);
+    TILING_KEY_IS(1004314000001001612);
+    TILING_KEY_IS(1004314010001001612);
     TILING_KEY_IS(1002312001001001612);
     TILING_KEY_IS(1002122001001001612);
-    TILING_KEY_IS(1003103001001001612);
-    TILING_KEY_IS(1004104001001001612);
+    TILING_KEY_IS(1002122011001001612);
+    TILING_KEY_IS(1003313001001001612);
+    TILING_KEY_IS(1003313011001001612);
+    TILING_KEY_IS(1004314001001001612);
+    TILING_KEY_IS(1004314011001001612);
     TILING_KEY_IS(1001311000101001612);
     TILING_KEY_IS(1001121000101001612);
+    TILING_KEY_IS(1001121010101001612);
     TILING_KEY_IS(1001311001101001612);
     TILING_KEY_IS(1001121001101001612);
+    TILING_KEY_IS(1001121011101001612);
     TILING_KEY_IS(1002312000101001612);
     TILING_KEY_IS(1002122000101001612);
-    TILING_KEY_IS(1003103000101001612);
-    TILING_KEY_IS(1004104000101001612);
+    TILING_KEY_IS(1002122010101001612);
+    TILING_KEY_IS(1003313000101001612);
+    TILING_KEY_IS(1003313010101001612);
+    TILING_KEY_IS(1004314000101001612);
+    TILING_KEY_IS(1004314010101001612);
     TILING_KEY_IS(1002312001101001612);
     TILING_KEY_IS(1002122001101001612);
-    TILING_KEY_IS(1003103001101001612);
-    TILING_KEY_IS(1004104001101001612);
+    TILING_KEY_IS(1002122011101001612);
+    TILING_KEY_IS(1003313001101001612);
+    TILING_KEY_IS(1003313011101001612);
+    TILING_KEY_IS(1004314001101001612);
+    TILING_KEY_IS(1004314011101001612);
     TILING_KEY_IS(1001311000001101612);
     TILING_KEY_IS(1001121000001101612);
+    TILING_KEY_IS(1001121010001101612);
     TILING_KEY_IS(1001311000041101612);
     TILING_KEY_IS(1001321000041101612);
     TILING_KEY_IS(1001311001001101612);
     TILING_KEY_IS(1001121001001101612);
+    TILING_KEY_IS(1001121011001101612);
     TILING_KEY_IS(1002312000001101612);
     TILING_KEY_IS(1002122000001101612);
-    TILING_KEY_IS(1003103000001101612);
-    TILING_KEY_IS(1003103000041101612);
+    TILING_KEY_IS(1002122010001101612);
+    TILING_KEY_IS(1003313000001101612);
+    TILING_KEY_IS(1003313010001101612);
+    TILING_KEY_IS(1003313000041101612);
+    TILING_KEY_IS(1003313010041101612);
     TILING_KEY_IS(1002312000041101612);
-    TILING_KEY_IS(1004104000001101612);
+    TILING_KEY_IS(1004314000001101612);
+    TILING_KEY_IS(1004314010001101612);
     TILING_KEY_IS(1002312001001101612);
     TILING_KEY_IS(1002122001001101612);
-    TILING_KEY_IS(1003103001001101612);
-    TILING_KEY_IS(1004104001001101612);
+    TILING_KEY_IS(1002122011001101612);
+    TILING_KEY_IS(1003313001001101612);
+    TILING_KEY_IS(1003313011001101612);
+    TILING_KEY_IS(1004314001001101612);
+    TILING_KEY_IS(1004314011001101612);
     TILING_KEY_IS(1001311000101101612);
     TILING_KEY_IS(1001121000101101612);
+    TILING_KEY_IS(1001121010101101612);
     TILING_KEY_IS(1001311001101101612);
     TILING_KEY_IS(1001121001101101612);
+    TILING_KEY_IS(1001121011101101612);
     TILING_KEY_IS(1002312000101101612);
     TILING_KEY_IS(1002122000101101612);
-    TILING_KEY_IS(1003103000101101612);
-    TILING_KEY_IS(1004104000101101612);
+    TILING_KEY_IS(1002122010101101612);
+    TILING_KEY_IS(1003313000101101612);
+    TILING_KEY_IS(1003313010101101612);
+    TILING_KEY_IS(1004314000101101612);
+    TILING_KEY_IS(1004314010101101612);
     TILING_KEY_IS(1002312001101101612);
     TILING_KEY_IS(1002122001101101612);
-    TILING_KEY_IS(1003103001101101612);
-    TILING_KEY_IS(1004104001101101612);
+    TILING_KEY_IS(1002122011101101612);
+    TILING_KEY_IS(1003313001101101612);
+    TILING_KEY_IS(1003313011101101612);
+    TILING_KEY_IS(1004314001101101612);
+    TILING_KEY_IS(1004314011101101612);
     TILING_KEY_IS(1001311000021001612);
     TILING_KEY_IS(1001121000021001612);
     TILING_KEY_IS(1001311001021001612);
@@ -288,28 +331,44 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
     TILING_KEY_IS(1004104001121101612);
     TILING_KEY_IS(1001311000201001612);
     TILING_KEY_IS(1001121000201001612);
+    TILING_KEY_IS(1001121010201001612);
     TILING_KEY_IS(1001311001201001612);
     TILING_KEY_IS(1001121001201001612);
+    TILING_KEY_IS(1001121011201001612);
     TILING_KEY_IS(1002312000201001612);
     TILING_KEY_IS(1002122000201001612);
-    TILING_KEY_IS(1003103000201001612);
-    TILING_KEY_IS(1004104000201001612);
+    TILING_KEY_IS(1002122010201001612);
+    TILING_KEY_IS(1003313000201001612);
+    TILING_KEY_IS(1003313010201001612);
+    TILING_KEY_IS(1004314000201001612);
+    TILING_KEY_IS(1004314010201001612);
     TILING_KEY_IS(1002312001201001612);
     TILING_KEY_IS(1002122001201001612);
-    TILING_KEY_IS(1003103001201001612);
-    TILING_KEY_IS(1004104001201001612);
+    TILING_KEY_IS(1002122011201001612);
+    TILING_KEY_IS(1003313001201001612);
+    TILING_KEY_IS(1003313011201001612);
+    TILING_KEY_IS(1004314001201001612);
+    TILING_KEY_IS(1004314011201001612);
     TILING_KEY_IS(1001311000201101612);
     TILING_KEY_IS(1001121000201101612);
+    TILING_KEY_IS(1001121010201101612);
     TILING_KEY_IS(1001311001201101612);
     TILING_KEY_IS(1001121001201101612);
+    TILING_KEY_IS(1001121011201101612);
     TILING_KEY_IS(1002312000201101612);
     TILING_KEY_IS(1002122000201101612);
-    TILING_KEY_IS(1003103000201101612);
-    TILING_KEY_IS(1004104000201101612);
+    TILING_KEY_IS(1002122010201101612);
+    TILING_KEY_IS(1003313000201101612);
+    TILING_KEY_IS(1003313010201101612);
+    TILING_KEY_IS(1004314000201101612);
+    TILING_KEY_IS(1004314010201101612);
     TILING_KEY_IS(1002312001201101612);
     TILING_KEY_IS(1002122001201101612);
-    TILING_KEY_IS(1003103001201101612);
-    TILING_KEY_IS(1004104001201101612);
+    TILING_KEY_IS(1002122011201101612);
+    TILING_KEY_IS(1003313001201101612);
+    TILING_KEY_IS(1003313011201101612);
+    TILING_KEY_IS(1004314001201101612);
+    TILING_KEY_IS(1004314011201101612);
     TILING_KEY_IS(1001311000221001612);
     TILING_KEY_IS(1001121000221001612);
     TILING_KEY_IS(1001311001221001612);
@@ -364,32 +423,48 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
     TILING_KEY_IS(1002313001221101612);
     TILING_KEY_IS(1001311000001201612);
     TILING_KEY_IS(1001121000001201612);
+    TILING_KEY_IS(1001121010001201612);
     TILING_KEY_IS(1001311000041201612);
     TILING_KEY_IS(1001321000041201612);
     TILING_KEY_IS(1001311001001201612);
     TILING_KEY_IS(1001121001001201612);
+    TILING_KEY_IS(1001121011001201612);
     TILING_KEY_IS(1002312000001201612);
     TILING_KEY_IS(1002122000001201612);
-    TILING_KEY_IS(1003103000001201612);
-    TILING_KEY_IS(1003103000041201612);
+    TILING_KEY_IS(1002122010001201612);
+    TILING_KEY_IS(1003313000001201612);
+    TILING_KEY_IS(1003313010001201612);
+    TILING_KEY_IS(1003313000041201612);
+    TILING_KEY_IS(1003313010041201612);
     TILING_KEY_IS(1002312000041201612);
     TILING_KEY_IS(1004104000001201612);
     TILING_KEY_IS(1002312001001201612);
     TILING_KEY_IS(1002122001001201612);
-    TILING_KEY_IS(1003103001001201612);
-    TILING_KEY_IS(1004104001001201612);
+    TILING_KEY_IS(1002122011001201612);
+    TILING_KEY_IS(1003313001001201612);
+    TILING_KEY_IS(1003313011001201612);
+    TILING_KEY_IS(1004314001001201612);
+    TILING_KEY_IS(1004314011001201612);
     TILING_KEY_IS(1001311000101201612);
     TILING_KEY_IS(1001121000101201612);
+    TILING_KEY_IS(1001121010101201612);
     TILING_KEY_IS(1001311001101201612);
     TILING_KEY_IS(1001121001101201612);
+    TILING_KEY_IS(1001121011101201612);
     TILING_KEY_IS(1002312000101201612);
     TILING_KEY_IS(1002122000101201612);
-    TILING_KEY_IS(1003103000101201612);
-    TILING_KEY_IS(1004104000101201612);
+    TILING_KEY_IS(1002122010101201612);
+    TILING_KEY_IS(1003313000101201612);
+    TILING_KEY_IS(1003313010101201612);
+    TILING_KEY_IS(1004314000101201612);
+    TILING_KEY_IS(1004314010101201612);
     TILING_KEY_IS(1002312001101201612);
     TILING_KEY_IS(1002122001101201612);
-    TILING_KEY_IS(1003103001101201612);
-    TILING_KEY_IS(1004104001101201612);
+    TILING_KEY_IS(1002122011101201612);
+    TILING_KEY_IS(1003313001101201612);
+    TILING_KEY_IS(1003313011101201612);
+    TILING_KEY_IS(1004314001101201612);
+    TILING_KEY_IS(1004314011101201612);
     TILING_KEY_IS(1001311000021201612);
     TILING_KEY_IS(1001121000021201612);
     TILING_KEY_IS(1001311001021201612);
@@ -416,16 +491,24 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
     TILING_KEY_IS(1004104001121201612);
     TILING_KEY_IS(1001311000201201612);
     TILING_KEY_IS(1001121000201201612);
+    TILING_KEY_IS(1001121010201201612);
     TILING_KEY_IS(1001311001201201612);
     TILING_KEY_IS(1001121001201201612);
+    TILING_KEY_IS(1001121011201201612);
     TILING_KEY_IS(1002312000201201612);
     TILING_KEY_IS(1002122000201201612);
-    TILING_KEY_IS(1003103000201201612);
-    TILING_KEY_IS(1004104000201201612);
+    TILING_KEY_IS(1002122010201201612);
+    TILING_KEY_IS(1003313000201201612);
+    TILING_KEY_IS(1003313010201201612);
+    TILING_KEY_IS(1004314000201201612);
+    TILING_KEY_IS(1004314010201201612);
     TILING_KEY_IS(1002312001201201612);
     TILING_KEY_IS(1002122001201201612);
-    TILING_KEY_IS(1003103001201201612);
-    TILING_KEY_IS(1004104001201201612);
+    TILING_KEY_IS(1002122011201201612);
+    TILING_KEY_IS(1003313001201201612);
+    TILING_KEY_IS(1003313011201201612);
+    TILING_KEY_IS(1004314001201201612);
+    TILING_KEY_IS(1004314011201201612);
     TILING_KEY_IS(1001311000221201612);
     TILING_KEY_IS(1001121000221201612);
     TILING_KEY_IS(1001311001221201612);
@@ -482,340 +565,634 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
                                    NO_CONSTANT, NO_CONSTANT, NO_CONSTANT>);
     #elif TILING_KEY_VAR == 1001311000001001612
         // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1001121000001001612
         // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false, false);
+    #elif TILING_KEY_VAR == 1001121010001001612
+        // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D64, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1001311000041001612
         // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D64, useDN
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64, DSIZE_CONST_64, PFAMatMulType::MM_DN>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1001321000041001612
         // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D64, useDN
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_256, DSIZE_CONST_64, DSIZE_CONST_64, PFAMatMulType::MM_DN>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1001311001001001612
         // BNSD layout HighPrecision, No mask, pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1001121001001001612
         // BNSD layout HighPrecision, No mask, pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, half, true, false, false);
+    #elif TILING_KEY_VAR == 1001121011001001612
+        // BNSD layout HighPrecision, No mask, pse, Cube split, 常量化, D64, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1002312000001001612
         // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1002122000001001612
         // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103000001001612
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false, false);
+    #elif TILING_KEY_VAR == 1002122010001001612
+        // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D128, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1003313000001001612
         // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D256
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1003103000041001612
-    // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D256, useDN
-    INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_DN>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1003313010001001612
+        // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D256, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1003313000041001612
+		// BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D256, useDN
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1003313010041001612
+		// BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D256, useDN, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1002312000041001612
         // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D128, useDN
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128, DSIZE_CONST_128, PFAMatMulType::MM_DN>);
-    #elif TILING_KEY_VAR == 1004104000001001612
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1004314000001001612
         // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D512
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1004314010001001612
+        // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D512, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1002312001001001612
         // BNSD layout HighPrecision, No mask, pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1002122001001001612
         // BNSD layout HighPrecision, No mask, pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103001001001612
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1002122011001001612
+        // BNSD layout HighPrecision, No mask, pse, Cube split, 常量化, D128, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1003313001001001612
         // BNSD layout HighPrecision, No mask, pse, Cube split, 常量化, D256
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1004104001001001612
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1003313011001001612
+        // BNSD layout HighPrecision, No mask, pse, Cube split, 常量化, D256, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1004314001001001612
         // BNSD layout HighPrecision, No mask, pse, Cube split, 常量化, D512
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1004314011001001612
+        // BNSD layout HighPrecision, No mask, pse, Cube split, 常量化, D512, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1001311000101001612
         // BNSD layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1001121000101001612
         // BNSD layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1001121010101001612
+        // BNSD layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D64, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1001311001101001612
         // BNSD layout HighPrecision, mask int8 no band, pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1001121001101001612
         // BNSD layout HighPrecision, mask int8 no band, pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1001121011101001612
+        // BNSD layout HighPrecision, mask int8 no band, pse, Cube split, 常量化, D64, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1002312000101001612
         // BNSD layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1002122000101001612
         // BNSD layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103000101001612
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1002122010101001612
+        // BNSD layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D128, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1003313000101001612
         // BNSD layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D256
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1004104000101001612
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1003313010101001612
+        // BNSD layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D256, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1004314000101001612
         // BNSD layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D512
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1004314010101001612
+        // BNSD layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D512, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1002312001101001612
         // BNSD layout HighPrecision, mask int8 no band, pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1002122001101001612
         // BNSD layout HighPrecision, mask int8 no band, pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103001101001612
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1002122011101001612
+        // BNSD layout HighPrecision, mask int8 no band, pse, Cube split, 常量化, D128, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1003313001101001612
         // BNSD layout HighPrecision, mask int8 no band, pse, Cube split, 常量化, D256
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1004104001101001612
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1003313011101001612
+        // BNSD layout HighPrecision, mask int8 no band, pse, Cube split, 常量化, D256, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1004314001101001612
         // BNSD layout HighPrecision, mask int8 no band, pse, Cube split, 常量化, D512
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1004314011101001612
+        // BNSD layout HighPrecision, mask int8 no band, pse, Cube split, 常量化, D512, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1001311000001101612
         // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1001121000001101612
         // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1001121010001101612
+        // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D64, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1001311000041101612
         // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D64, useDN
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64, DSIZE_CONST_64, PFAMatMulType::MM_DN>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1001321000041101612
         // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D64, useDN
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_256, DSIZE_CONST_64, DSIZE_CONST_64, PFAMatMulType::MM_DN>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1001311001001101612
         // BSH layout HighPrecision, No mask, pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1001121001001101612
         // BSH layout HighPrecision, No mask, pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1001121011001101612
+        // BSH layout HighPrecision, No mask, pse, Cube split, 常量化, D64, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1002312000001101612
         // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1002122000001101612
         // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103000001101612
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1002122010001101612
+        // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D128, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1003313000001101612
         // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D256
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1003103000041101612
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1003313010001101612
+        // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D256, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1003313000041101612
     // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D256, useDN
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_DN>);
+	constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1003313010041101612
+    // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D256, useDN, FD
+	constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1002312000041101612
         // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D128, useDN
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128, DSIZE_CONST_128, PFAMatMulType::MM_DN>);
-    #elif TILING_KEY_VAR == 1004104000001101612
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1004314000001101612
         // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D512
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1004314010001101612
+        // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D512, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1002312001001101612
         // BSH layout HighPrecision, No mask, pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1002122001001101612
         // BSH layout HighPrecision, No mask, pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103001001101612
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1002122011001101612
+        // BSH layout HighPrecision, No mask, pse, Cube split, 常量化, D128, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1003313001001101612
         // BSH layout HighPrecision, No mask, pse, Cube split, 常量化, D256
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1004104001001101612
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1003313011001101612
+        // BSH layout HighPrecision, No mask, pse, Cube split, 常量化, D256, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1004314001001101612
         // BSH layout HighPrecision, No mask, pse, Cube split, 常量化, D512
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1004314011001101612
+        // BSH layout HighPrecision, No mask, pse, Cube split, 常量化, D512, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1001311000101101612
         // BSH layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1001121000101101612
         // BSH layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1001121010101101612
+        // BSH layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D64, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1001311001101101612
         // BSH layout HighPrecision, mask int8 no band, pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1001121001101101612
         // BSH layout HighPrecision, mask int8 no band, pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1001121011101101612
+        // BSH layout HighPrecision, mask int8 no band, pse, Cube split, 常量化, D64, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1002312000101101612
         // BSH layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1002122000101101612
         // BSH layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103000101101612
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1002122010101101612
+        // BSH layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D128, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1003313000101101612
         // BSH layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D256
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1004104000101101612
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1003313010101101612
+        // BSH layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D256, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1004314000101101612
         // BSH layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D512
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1004314010101101612
+        // BSH layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D512, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1002312001101101612
         // BSH layout HighPrecision, mask int8 no band, pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1002122001101101612
         // BSH layout HighPrecision, mask int8 no band, pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103001101101612
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1002122011101101612
+        // BSH layout HighPrecision, mask int8 no band, pse, Cube split, 常量化, D128, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1003313001101101612
         // BSH layout HighPrecision, mask int8 no band, pse, Cube split, 常量化, D256
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1004104001101101612
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1003313011101101612
+        // BSH layout HighPrecision, mask int8 no band, pse, Cube split, 常量化, D256, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1004314001101101612
         // BSH layout HighPrecision, mask int8 no band, pse, Cube split, 常量化, D512
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1004314011101101612
+        // BSH layout HighPrecision, mask int8 no band, pse, Cube split, 常量化, D512, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1001311000021001612
         // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D64, Page Attention
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
@@ -846,6 +1223,7 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
                                    PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128, DSIZE_CONST_128,PFAMatMulType::MM_PA>);
+
     #elif TILING_KEY_VAR == 1002122000021001612
         // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D128, Page Attention
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
@@ -864,6 +1242,7 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
                                    PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
+
     #elif TILING_KEY_VAR == 1004104000021001612
         // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D512, Page Attention
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
@@ -894,7 +1273,7 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
                                    PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_PA>);
-    #elif TILING_KEY_VAR == 1003113001021001612
+        #elif TILING_KEY_VAR == 1003113001021001612
         // BNSD layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D256, Page Attention IFA PA
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
                                    PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
@@ -1202,148 +1581,284 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
                                    SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1001311000201001612
         // BNSD layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1001121000201001612
         // BNSD layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1001121010201001612
+        // BNSD layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D64, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1001311001201001612
         // BNSD layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1001121001201001612
         // BNSD layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1001121011201001612
+        // BNSD layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D64, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1002312000201001612
         // BNSD layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1002122000201001612
         // BNSD layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103000201001612
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1002122010201001612
+        // BNSD layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D128, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1003313000201001612
         // BNSD layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D256
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1004104000201001612
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1003313010201001612
+        // BNSD layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D256, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1004314000201001612
         // BNSD layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D512
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1004314010201001612
+        // BNSD layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D512, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1002312001201001612
         // BNSD layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1002122001201001612
         // BNSD layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103001201001612
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1002122011201001612
+        // BNSD layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D128, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1003313001201001612
         // BNSD layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D256
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1004104001201001612
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1003313011201001612
+        // BNSD layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D256, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1004314001201001612
         // BNSD layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D512
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1004314011201001612
+        // BNSD layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D512, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1001311000201101612
         // BSH layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1001121000201101612
         // BSH layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1001121010201101612
+        // BSH layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D64, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1001311001201101612
         // BSH layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1001121001201101612
         // BSH layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1001121011201101612
+        // BSH layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D64, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1002312000201101612
         // BSH layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1002122000201101612
         // BSH layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103000201101612
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1002122010201101612
+        // BSH layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D128, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1003313000201101612
         // BSH layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D256
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1004104000201101612
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1003313010201101612
+        // BSH layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D256, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1004314000201101612
         // BSH layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D512
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1004314010201101612
+        // BSH layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D512, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1002312001201101612
         // BSH layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1002122001201101612
         // BSH layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103001201101612
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1002122011201101612
+        // BSH layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D128, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1003313001201101612
         // BSH layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D256
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1004104001201101612
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1003313011201101612
+        // BSH layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D256, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1004314001201101612
         // BSH layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D512
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1004314011201101612
+        // BSH layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D512, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1001311000221001612
         // BNSD layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D64, Page Attention
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, half, uint8_t, half, half,
@@ -1658,172 +2173,307 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
                                    SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_256, DSIZE_CONST_128, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1001311000001201612
         // TND layout HighPrecision, No mask, No pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1001121000001201612
         // TND layout HighPrecision, No mask, No pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1001121010001201612
+        // TND layout HighPrecision, No mask, No pse, Cube split, 常量化, D64, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1001311000041201612
         // TND layout HighPrecision, No mask, No pse, Cube split, 常量化, D64, useDN
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64, DSIZE_CONST_64, PFAMatMulType::MM_DN>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1001321000041201612
         // TND layout HighPrecision, No mask, No pse, Cube split, 常量化, D64, useDN
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                    PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                    SOUTER_CONST_128, SINNER_CONST_256, DSIZE_CONST_64, DSIZE_CONST_64, PFAMatMulType::MM_DN>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1001311001001201612
         // TND layout HighPrecision, No mask, pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1001121001001201612
         // TND layout HighPrecision, No mask, pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1001121011001201612
+        // TND layout HighPrecision, No mask, pse, Cube split, 常量化, D64, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1002312000001201612
         // TND layout HighPrecision, No mask, No pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1002122000001201612
         // TND layout HighPrecision, No mask, No pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103000001201612
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1002122010001201612
+        // TND layout HighPrecision, No mask, No pse, Cube split, 常量化, D128, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1003313000001201612
         // TND layout HighPrecision, No mask, No pse, Cube split, 常量化, D256
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1003103000041201612
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1003313010001201612
+        // TND layout HighPrecision, No mask, No pse, Cube split, 常量化, D256, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1003313000041201612
     // TND layout HighPrecision, No mask, No pse, Cube split, 常量化, D256, useDN
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_DN>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1003313010041201612
+    // TND layout HighPrecision, No mask, No pse, Cube split, 常量化, D256, useDN, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1002312000041201612
         // TND layout HighPrecision, No mask, No pse, Cube split, 常量化, D128, useDN
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128, DSIZE_CONST_128, PFAMatMulType::MM_DN>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1004104000001201612
         // TND layout HighPrecision, No mask, No pse, Cube split, 常量化, D512
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
     #elif TILING_KEY_VAR == 1002312001001201612
         // TND layout HighPrecision, No mask, pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1002122001001201612
         // TND layout HighPrecision, No mask, pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103001001201612
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1002122011001201612
+        // TND layout HighPrecision, No mask, pse, Cube split, 常量化, D128, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1003313001001201612
         // TND layout HighPrecision, No mask, pse, Cube split, 常量化, D256
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1004104001001201612
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1003313011001201612
+        // TND layout HighPrecision, No mask, pse, Cube split, 常量化, D256, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1004314001001201612
         // TND layout HighPrecision, No mask, pse, Cube split, 常量化, D512
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1004314011001201612
+        // TND layout HighPrecision, No mask, pse, Cube split, 常量化, D512, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1001311000101201612
         // TND layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1001121000101201612
         // TND layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1001121010101201612
+        // TND layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D64, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1001311001101201612
         // TND layout HighPrecision, mask int8 no band, pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1001121001101201612
         // TND layout HighPrecision, mask int8 no band, pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1001121011101201612
+        // TND layout HighPrecision, mask int8 no band, pse, Cube split, 常量化, D64, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1002312000101201612
         // TND layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1002122000101201612
         // TND layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103000101201612
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1002122010101201612
+        // TND layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D128, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1003313000101201612
         // TND layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D256
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1004104000101201612
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1003313010101201612
+        // TND layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D256, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1004314000101201612
         // TND layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D512
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1004314010101201612
+        // TND layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D512, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1002312001101201612
         // TND layout HighPrecision, mask int8 no band, pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1002122001101201612
         // TND layout HighPrecision, mask int8 no band, pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103001101201612
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1002122011101201612
+        // TND layout HighPrecision, mask int8 no band, pse, Cube split, 常量化, D128, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1003313001101201612
         // TND layout HighPrecision, mask int8 no band, pse, Cube split, 常量化, D256
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1004104001101201612
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1003313011101201612
+        // TND layout HighPrecision, mask int8 no band, pse, Cube split, 常量化, D256, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1004314001101201612
         // TND layout HighPrecision, mask int8 no band, pse, Cube split, 常量化, D512
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1004314011101201612
+        // TND layout HighPrecision, mask int8 no band, pse, Cube split, 常量化, D512, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1001311000021201612
         // TND layout HighPrecision, No mask, No pse, Cube split, 常量化, D64, Page Attention
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
@@ -1856,10 +2506,11 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
                                    SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128, DSIZE_CONST_128, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1002122000021201612
         // TND layout HighPrecision, No mask, No pse, Cube split, 常量化, D128, Page Attention
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128, DSIZE_CONST_128, PFAMatMulType::MM_PA>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1003103000021201612
         // TND layout HighPrecision, No mask, No pse, Cube split, 常量化, D256, Page Attention
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
@@ -1970,76 +2621,144 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA_D512>);
     #elif TILING_KEY_VAR == 1001311000201201612
         // TND layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1001121000201201612
         // TND layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1001121010201201612
+        // TND layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D64, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1001311001201201612
         // TND layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1001121001201201612
         // TND layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D64
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1001121011201201612
+        // TND layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D64, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1002312000201201612
         // TND layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1002122000201201612
         // TND layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103000201201612
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1002122010201201612
+        // TND layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D128, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1003313000201201612
         // TND layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D256
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1004104000201201612
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1003313010201201612
+        // TND layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D256, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1004314000201201612
         // TND layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D512
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1004314010201201612
+        // TND layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D512, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1002312001201201612
         // TND layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
     #elif TILING_KEY_VAR == 1002122001201201612
         // TND layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D128
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103001201201612
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1002122011201201612
+        // TND layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D128, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1003313001201201612
         // TND layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D256
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1004104001201201612
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1003313011201201612
+        // TND layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D256, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false, true);
+    #elif TILING_KEY_VAR == 1004314001201201612
         // TND layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D512
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false);
+    #elif TILING_KEY_VAR == 1004314011201201612
+        // TND layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D512, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, half, true, false, true);
     #elif TILING_KEY_VAR == 1001311000221201612
         // TND layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D64, Page Attention
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, half, uint8_t, half, half,
@@ -2237,60 +2956,94 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
 #if (ORIG_DTYPE_QUERY == DT_BF16 && ORIG_DTYPE_KEY == DT_BF16 && ORIG_DTYPE_ATTENTION_OUT == DT_BF16)
     TILING_KEY_IS(1001311000001011112);
     TILING_KEY_IS(1001121000001011112);
+    TILING_KEY_IS(1001121010001011112);
     TILING_KEY_IS(1001311000041011112);
     TILING_KEY_IS(1001321000041011112);
     TILING_KEY_IS(1001311001001011112);
     TILING_KEY_IS(1001121001001011112);
+    TILING_KEY_IS(1001121011001011112);
     TILING_KEY_IS(1002312000001011112);
     TILING_KEY_IS(1002122000001011112);
-    TILING_KEY_IS(1003103000001011112);
-    TILING_KEY_IS(1003103000041011112);
+    TILING_KEY_IS(1002122010001011112);
+    TILING_KEY_IS(1003313000001011112);
+    TILING_KEY_IS(1003313010001011112);
+    TILING_KEY_IS(1003313000041011112);
+    TILING_KEY_IS(1003313010041011112);
     TILING_KEY_IS(1002312000041011112);
-    TILING_KEY_IS(1004104000001011112);
+    TILING_KEY_IS(1004314000001011112);
+    TILING_KEY_IS(1004314010001011112);
     TILING_KEY_IS(1002312001001011112);
     TILING_KEY_IS(1002122001001011112);
-    TILING_KEY_IS(1003103001001011112);
-    TILING_KEY_IS(1004104001001011112);
+    TILING_KEY_IS(1002122011001011112);
+    TILING_KEY_IS(1003313001001011112);
+    TILING_KEY_IS(1003313011001011112);
+    TILING_KEY_IS(1004314001001011112);
+    TILING_KEY_IS(1004314011001011112);
     TILING_KEY_IS(1001311000101011112);
     TILING_KEY_IS(1001121000101011112);
+    TILING_KEY_IS(1001121010101011112);
     TILING_KEY_IS(1001311001101011112);
     TILING_KEY_IS(1001121001101011112);
+    TILING_KEY_IS(1001121011101011112);
     TILING_KEY_IS(1002312000101011112);
     TILING_KEY_IS(1002122000101011112);
-    TILING_KEY_IS(1003103000101011112);
-    TILING_KEY_IS(1004104000101011112);
+    TILING_KEY_IS(1002122010101011112);
+    TILING_KEY_IS(1003313000101011112);
+    TILING_KEY_IS(1003313010101011112);
+    TILING_KEY_IS(1004314000101011112);
+    TILING_KEY_IS(1004314010101011112);
     TILING_KEY_IS(1002312001101011112);
     TILING_KEY_IS(1002122001101011112);
-    TILING_KEY_IS(1003103001101011112);
-    TILING_KEY_IS(1004104001101011112);
+    TILING_KEY_IS(1002122011101011112);
+    TILING_KEY_IS(1003313001101011112);
+    TILING_KEY_IS(1003313011101011112);
+    TILING_KEY_IS(1004314001101011112);
+    TILING_KEY_IS(1004314011101011112);
     TILING_KEY_IS(1001311000001111112);
     TILING_KEY_IS(1001121000001111112);
+    TILING_KEY_IS(1001121010001111112);
     TILING_KEY_IS(1001311000041111112);
     TILING_KEY_IS(1001321000041111112);
     TILING_KEY_IS(1001311001001111112);
     TILING_KEY_IS(1001121001001111112);
+    TILING_KEY_IS(1001121011001111112);
     TILING_KEY_IS(1002312000001111112);
     TILING_KEY_IS(1002122000001111112);
-    TILING_KEY_IS(1003103000001111112);
-    TILING_KEY_IS(1003103000041111112);
+    TILING_KEY_IS(1002122010001111112);
+    TILING_KEY_IS(1003313000001111112);
+    TILING_KEY_IS(1003313010001111112);
+    TILING_KEY_IS(1003313000041111112);
+    TILING_KEY_IS(1003313010041111112);
     TILING_KEY_IS(1002312000041111112);
-    TILING_KEY_IS(1004104000001111112);
+    TILING_KEY_IS(1004314000001111112);
+    TILING_KEY_IS(1004314010001111112);
     TILING_KEY_IS(1002312001001111112);
     TILING_KEY_IS(1002122001001111112);
-    TILING_KEY_IS(1003103001001111112);
-    TILING_KEY_IS(1004104001001111112);
+    TILING_KEY_IS(1002122011001111112);
+    TILING_KEY_IS(1003313001001111112);
+    TILING_KEY_IS(1003313011001111112);
+    TILING_KEY_IS(1004314001001111112);
+    TILING_KEY_IS(1004314011001111112);
     TILING_KEY_IS(1001311000101111112);
     TILING_KEY_IS(1001121000101111112);
+    TILING_KEY_IS(1001121010101111112);
     TILING_KEY_IS(1001311001101111112);
     TILING_KEY_IS(1001121001101111112);
+    TILING_KEY_IS(1001121011101111112);
     TILING_KEY_IS(1002312000101111112);
     TILING_KEY_IS(1002122000101111112);
-    TILING_KEY_IS(1003103000101111112);
-    TILING_KEY_IS(1004104000101111112);
+    TILING_KEY_IS(1002122010101111112);
+    TILING_KEY_IS(1003313000101111112);
+    TILING_KEY_IS(1003313010101111112);
+    TILING_KEY_IS(1004314000101111112);
+    TILING_KEY_IS(1004314010101111112);
     TILING_KEY_IS(1002312001101111112);
     TILING_KEY_IS(1002122001101111112);
-    TILING_KEY_IS(1003103001101111112);
-    TILING_KEY_IS(1004104001101111112);
+    TILING_KEY_IS(1002122011101111112);
+    TILING_KEY_IS(1003313001101111112);
+    TILING_KEY_IS(1003313011101111112);
+    TILING_KEY_IS(1004314001101111112);
+    TILING_KEY_IS(1004314011101111112);
     TILING_KEY_IS(1001311000021011112);
     TILING_KEY_IS(1001121000021011112);
     TILING_KEY_IS(1001311001021011112);
@@ -2341,28 +3094,44 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
     TILING_KEY_IS(1004104001121111112);
     TILING_KEY_IS(1001311000201011112);
     TILING_KEY_IS(1001121000201011112);
+    TILING_KEY_IS(1001121010201011112);
     TILING_KEY_IS(1001311001201011112);
     TILING_KEY_IS(1001121001201011112);
+    TILING_KEY_IS(1001121011201011112);
     TILING_KEY_IS(1002312000201011112);
     TILING_KEY_IS(1002122000201011112);
-    TILING_KEY_IS(1003103000201011112);
-    TILING_KEY_IS(1004104000201011112);
+    TILING_KEY_IS(1002122010201011112);
+    TILING_KEY_IS(1003313000201011112);
+    TILING_KEY_IS(1003313010201011112);
+    TILING_KEY_IS(1004314000201011112);
+    TILING_KEY_IS(1004314010201011112);
     TILING_KEY_IS(1002312001201011112);
     TILING_KEY_IS(1002122001201011112);
-    TILING_KEY_IS(1003103001201011112);
-    TILING_KEY_IS(1004104001201011112);
+    TILING_KEY_IS(1002122011201011112);
+    TILING_KEY_IS(1003313001201011112);
+    TILING_KEY_IS(1003313011201011112);
+    TILING_KEY_IS(1004314001201011112);
+    TILING_KEY_IS(1004314011201011112);
     TILING_KEY_IS(1001311000201111112);
     TILING_KEY_IS(1001121000201111112);
+    TILING_KEY_IS(1001121010201111112);
     TILING_KEY_IS(1001311001201111112);
     TILING_KEY_IS(1001121001201111112);
+    TILING_KEY_IS(1001121011201111112);
     TILING_KEY_IS(1002312000201111112);
     TILING_KEY_IS(1002122000201111112);
-    TILING_KEY_IS(1003103000201111112);
-    TILING_KEY_IS(1004104000201111112);
+    TILING_KEY_IS(1002122010201111112);
+    TILING_KEY_IS(1003313000201111112);
+    TILING_KEY_IS(1003313010201111112);
+    TILING_KEY_IS(1004314000201111112);
+    TILING_KEY_IS(1004314010201111112);
     TILING_KEY_IS(1002312001201111112);
     TILING_KEY_IS(1002122001201111112);
-    TILING_KEY_IS(1003103001201111112);
-    TILING_KEY_IS(1004104001201111112);
+    TILING_KEY_IS(1002122011201111112);
+    TILING_KEY_IS(1003313001201111112);
+    TILING_KEY_IS(1003313011201111112);
+    TILING_KEY_IS(1004314001201111112);
+    TILING_KEY_IS(1004314011201111112);
     TILING_KEY_IS(1001311000221011112);
     TILING_KEY_IS(1001121000221011112);
     TILING_KEY_IS(1001311001221011112);
@@ -2417,31 +3186,49 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
     TILING_KEY_IS(1002313001221111112);
     TILING_KEY_IS(1001311000001211112);
     TILING_KEY_IS(1001121000001211112);
+    TILING_KEY_IS(1001121010001211112);
     TILING_KEY_IS(1001311000041211112);
     TILING_KEY_IS(1001321000041211112);
     TILING_KEY_IS(1001311001001211112);
     TILING_KEY_IS(1001121001001211112);
+    TILING_KEY_IS(1001121011001211112);
     TILING_KEY_IS(1002312000001211112);
-    TILING_KEY_IS(1003103000001211112);
-    TILING_KEY_IS(1003103000041211112);
+    TILING_KEY_IS(1002122000001211112);
+    TILING_KEY_IS(1002122010001211112);
+    TILING_KEY_IS(1003313000001211112);
+    TILING_KEY_IS(1003313010001211112);
+    TILING_KEY_IS(1003313000041211112);
+    TILING_KEY_IS(1003313010041211112);
     TILING_KEY_IS(1002312000041211112);
-    TILING_KEY_IS(1004104000001211112);
+    TILING_KEY_IS(1004314000001211112);
+    TILING_KEY_IS(1004314010001211112);
     TILING_KEY_IS(1002312001001211112);
     TILING_KEY_IS(1002122001001211112);
-    TILING_KEY_IS(1003103001001211112);
-    TILING_KEY_IS(1004104001001211112);
+    TILING_KEY_IS(1002122011001211112);
+    TILING_KEY_IS(1003313001001211112);
+    TILING_KEY_IS(1003313011001211112);
+    TILING_KEY_IS(1004314001001211112);
+    TILING_KEY_IS(1004314011001211112);
     TILING_KEY_IS(1001311000101211112);
     TILING_KEY_IS(1001121000101211112);
+    TILING_KEY_IS(1001121010101211112);
     TILING_KEY_IS(1001311001101211112);
     TILING_KEY_IS(1001121001101211112);
+    TILING_KEY_IS(1001121011101211112);
     TILING_KEY_IS(1002312000101211112);
     TILING_KEY_IS(1002122000101211112);
-    TILING_KEY_IS(1003103000101211112);
-    TILING_KEY_IS(1004104000101211112);
+    TILING_KEY_IS(1002122010101211112);
+    TILING_KEY_IS(1003313000101211112);
+    TILING_KEY_IS(1003313010101211112);
+    TILING_KEY_IS(1004314000101211112);
+    TILING_KEY_IS(1004314010101211112);
     TILING_KEY_IS(1002312001101211112);
     TILING_KEY_IS(1002122001101211112);
-    TILING_KEY_IS(1003103001101211112);
-    TILING_KEY_IS(1004104001101211112);
+    TILING_KEY_IS(1002122011101211112);
+    TILING_KEY_IS(1003313001101211112);
+    TILING_KEY_IS(1003313011101211112);
+    TILING_KEY_IS(1004314001101211112);
+    TILING_KEY_IS(1004314011101211112);
     TILING_KEY_IS(1001311000021211112);
     TILING_KEY_IS(1001121000021211112);
     TILING_KEY_IS(1001311001021211112);
@@ -2468,16 +3255,24 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
     TILING_KEY_IS(1004104001121211112);
     TILING_KEY_IS(1001311000201211112);
     TILING_KEY_IS(1001121000201211112);
+    TILING_KEY_IS(1001121010201211112);
     TILING_KEY_IS(1001311001201211112);
     TILING_KEY_IS(1001121001201211112);
+    TILING_KEY_IS(1001121011201211112);
     TILING_KEY_IS(1002312000201211112);
     TILING_KEY_IS(1002122000201211112);
-    TILING_KEY_IS(1003103000201211112);
-    TILING_KEY_IS(1004104000201211112);
+    TILING_KEY_IS(1002122010201211112);
+    TILING_KEY_IS(1003313000201211112);
+    TILING_KEY_IS(1003313010201211112);
+    TILING_KEY_IS(1004314000201211112);
+    TILING_KEY_IS(1004314010201211112);
     TILING_KEY_IS(1002312001201211112);
     TILING_KEY_IS(1002122001201211112);
-    TILING_KEY_IS(1003103001201211112);
-    TILING_KEY_IS(1004104001201211112);
+    TILING_KEY_IS(1002122011201211112);
+    TILING_KEY_IS(1003313001201211112);
+    TILING_KEY_IS(1003313011201211112);
+    TILING_KEY_IS(1004314001201211112);
+    TILING_KEY_IS(1004314011201211112);
     TILING_KEY_IS(1001311000221211112);
     TILING_KEY_IS(1001121000221211112);
     TILING_KEY_IS(1001311001221211112);
@@ -2528,340 +3323,634 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
     TILING_KEY_IS(1004114001121111112);
     #if TILING_KEY_VAR == 1001311000001011112
         // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1001121000001011112
         // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1001121010001011112
+        // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D64, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1001311000041011112
         // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D64, bf16, useDN
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64, DSIZE_CONST_64, PFAMatMulType::MM_DN>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1001321000041011112
         // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D64, bf16, useDN
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_256, DSIZE_CONST_64, DSIZE_CONST_64, PFAMatMulType::MM_DN>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1001311001001011112
         // BNSD layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1001121001001011112
         // BNSD layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1001121011001011112
+        // BNSD layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D64, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1002312000001011112
         // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1002122000001011112
         // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103000001011112
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1002122010001011112
+        // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D128, bf16, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1003313000001011112
         // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D256, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1003103000041011112
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1003313010001011112
+        // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D256, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1003313000041011112
         // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D256, bf16, useDN
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_DN>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1003313010041011112
+        // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D256, bf16, useDN, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1002312000041011112
         // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D128, bf16, useDN
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128, DSIZE_CONST_128, PFAMatMulType::MM_DN>);
-    #elif TILING_KEY_VAR == 1004104000001011112
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1004314000001011112
         // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D512, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1004314010001011112
+        // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D512, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1002312001001011112
         // BNSD layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1002122001001011112
         // BNSD layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103001001011112
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1002122011001011112
+        // BNSD layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D128, bf16, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1003313001001011112
         // BNSD layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D256, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1004104001001011112
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1003313011001011112
+        // BNSD layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D256, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1004314001001011112
         // BNSD layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D512, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1004314011001011112
+        // BNSD layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D512, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1001311000101011112
         // BNSD layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1001121000101011112
         // BNSD layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1001121010101011112
+        // BNSD layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D64, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1001311001101011112
         // BNSD layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1001121001101011112
         // BNSD layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1001121011101011112
+        // BNSD layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D64, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1002312000101011112
         // BNSD layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1002122000101011112
         // BNSD layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103000101011112
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1002122010101011112
+        // BNSD layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D128, bf16, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1003313000101011112
         // BNSD layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D256, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1004104000101011112
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1003313010101011112
+        // BNSD layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D256, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1004314000101011112
         // BNSD layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D512, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1004314010101011112
+        // BNSD layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D512, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1002312001101011112
         // BNSD layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1002122001101011112
         // BNSD layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103001101011112
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1002122011101011112
+        // BNSD layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D128, bf16, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1003313001101011112
         // BNSD layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D256, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1004104001101011112
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1003313011101011112
+        // BNSD layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D256, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1004314001101011112
         // BNSD layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D512, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1004314011101011112
+        // BNSD layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D512, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1001311000001111112
         // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1001121000001111112
         // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1001121010001111112
+        // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D64, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1001311000041111112
         // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D64, bf16, useDN
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64, DSIZE_CONST_64, PFAMatMulType::MM_DN>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1001321000041111112
         // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D64, bf16, useDN
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_256, DSIZE_CONST_64, DSIZE_CONST_64, PFAMatMulType::MM_DN>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1001311001001111112
         // BSH layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1001121001001111112
         // BSH layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1001121011001111112
+        // BSH layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D64, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1002312000001111112
         // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1002122000001111112
         // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103000001111112
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1002122010001111112
+        // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D128, bf16, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1003313000001111112
         // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D256, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1003103000041111112
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1003313010001111112
+        // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D256, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1003313000041111112
         // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D256, bf16, useDN
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_DN>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1003313010041111112
+        // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D256, bf16, useDN, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1002312000041111112
         // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D128, bf16, useDN
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128, DSIZE_CONST_128, PFAMatMulType::MM_DN>);
-    #elif TILING_KEY_VAR == 1004104000001111112
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_64 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_64) * DSIZE_CONST_128, SINNER_CONST_64 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1004314000001111112
         // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D512, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1004314010001111112
+        // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D512, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1002312001001111112
         // BSH layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1002122001001111112
         // BSH layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103001001111112
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1002122011001111112
+        // BSH layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D128, bf16, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1003313001001111112
         // BSH layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D256, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1004104001001111112
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1003313011001111112
+        // BSH layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D256, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1004314001001111112
         // BSH layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D512, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1004314011001111112
+        // BSH layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D512, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1001311000101111112
         // BSH layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1001121000101111112
         // BSH layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1001121010101111112
+        // BSH layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D64, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1001311001101111112
         // BSH layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1001121001101111112
         // BSH layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1001121011101111112
+        // BSH layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D64, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1002312000101111112
         // BSH layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1002122000101111112
         // BSH layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103000101111112
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1002122010101111112
+        // BSH layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D128, bf16, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1003313000101111112
         // BSH layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D256, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1004104000101111112
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1003313010101111112
+        // BSH layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D256, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1004314000101111112
         // BSH layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D512, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1004314010101111112
+        // BSH layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D512, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1002312001101111112
         // BSH layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1002122001101111112
         // BSH layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103001101111112
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1002122011101111112
+        // BSH layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D128, bf16, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1003313001101111112
         // BSH layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D256, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1004104001101111112
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1003313011101111112
+        // BSH layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D256, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1004314001101111112
         // BSH layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D512, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1004314011101111112
+        // BSH layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D512, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1001311000021011112
         // BNSD layout HighPrecision, No mask, No pse, Cube split, 常量化, D64, Page Attention, bf16
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
@@ -3248,148 +4337,284 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
                                    SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1001311000201011112
         // BNSD layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1001121000201011112
         // BNSD layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1001121010201011112
+        // BNSD layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D64, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1001311001201011112
         // BNSD layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1001121001201011112
         // BNSD layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1001121011201011112
+        // BNSD layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D64, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1002312000201011112
         // BNSD layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1002122000201011112
         // BNSD layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103000201011112
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1002122010201011112
+        // BNSD layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D128, bf16, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1003313000201011112
         // BNSD layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D256, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1004104000201011112
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1003313010201011112
+        // BNSD layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D256, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1004314000201011112
         // BNSD layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D512, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1004314010201011112
+        // BNSD layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D512, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1002312001201011112
         // BNSD layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1002122001201011112
         // BNSD layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103001201011112
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1002122011201011112
+        // BNSD layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D128, bf16, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1003313001201011112
         // BNSD layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D256, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1004104001201011112
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1003313011201011112
+        // BNSD layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D256, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1004314001201011112
         // BNSD layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D512, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1004314011201011112
+        // BNSD layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D512, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BNSD, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1001311000201111112
         // BSH layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1001121000201111112
         // BSH layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1001121010201111112
+        // BSH layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D64, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1001311001201111112
         // BSH layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1001121001201111112
         // BSH layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1001121011201111112
+        // BSH layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D64, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1002312000201111112
         // BSH layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1002122000201111112
         // BSH layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103000201111112
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1002122010201111112
+        // BSH layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D128, bf16, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1003313000201111112
         // BSH layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D256, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1004104000201111112
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1003313010201111112
+        // BSH layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D256, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1004314000201111112
         // BSH layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D512, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1004314010201111112
+        // BSH layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D512, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1002312001201111112
         // BSH layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1002122001201111112
         // BSH layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103001201111112
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1002122011201111112
+        // BSH layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D128, bf16, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1003313001201111112
         // BSH layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D256, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1004104001201111112
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1003313011201111112
+        // BSH layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D256, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1004314001201111112
         // BSH layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D512, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BSH, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1004314011201111112
+        // BSH layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D512, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1001311000221011112
         // BNSD layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D64, Page Attention, bf16
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::BNSD, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
@@ -3704,172 +4929,319 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
                                    SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_256, DSIZE_CONST_128, PFAMatMulType::MM_PA>);
     #elif TILING_KEY_VAR == 1001311000001211112
         // TND layout HighPrecision, No mask, No pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1001121000001211112
         // TND layout HighPrecision, No mask, No pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1001121010001211112
+        // TND layout HighPrecision, No mask, No pse, Cube split, 常量化, D64, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1001311000041211112
         // TND layout HighPrecision, No mask, No pse, Cube split, 常量化, D64, bf16, useDN
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64, DSIZE_CONST_64, PFAMatMulType::MM_DN>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1001321000041211112
         // TND layout HighPrecision, No mask, No pse, Cube split, 常量化, D64, bf16, useDN
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                    PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                    SOUTER_CONST_128, SINNER_CONST_256, DSIZE_CONST_64, DSIZE_CONST_64, PFAMatMulType::MM_DN>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1001311001001211112
         // TND layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1001121001001211112
         // TND layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1001121011001211112
+        // TND layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D64, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1002312000001211112
         // TND layout HighPrecision, No mask, No pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1002122000001211112
         // TND layout HighPrecision, No mask, No pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103000001211112
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1002122010001211112
+        // TND layout HighPrecision, No mask, No pse, Cube split, 常量化, D128, bf16, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1003313000001211112
         // TND layout HighPrecision, No mask, No pse, Cube split, 常量化, D256, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1003103000041211112
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1003313010001211112
+        // TND layout HighPrecision, No mask, No pse, Cube split, 常量化, D256, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1003313000041211112
         // TND layout HighPrecision, No mask, No pse, Cube split, 常量化, D256, bf16, useDN
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256, DSIZE_CONST_256, PFAMatMulType::MM_DN>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1003313010041211112
+        // TND layout HighPrecision, No mask, No pse, Cube split, 常量化, D256, bf16, useDN, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1002312000041211112
         // TND layout HighPrecision, No mask, No pse, Cube split, 常量化, D128, bf16, useDN
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128, DSIZE_CONST_128, PFAMatMulType::MM_DN>);
-    #elif TILING_KEY_VAR == 1004104000001211112
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1004314000001211112
         // TND layout HighPrecision, No mask, No pse, Cube split, 常量化, D512, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1004314010001211112
+        // TND layout HighPrecision, No mask, No pse, Cube split, 常量化, D512, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1002312001001211112
         // TND layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1002122001001211112
         // TND layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103001001211112
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1002122011001211112
+        // TND layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D128, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1003313001001211112
         // TND layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D256, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1004104001001211112
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1003313011001211112
+        // TND layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D256, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1004314001001211112
         // TND layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D512, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::DISABLE_MASK, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1004314011001211112
+        // TND layout HighPrecision, No mask, Enable pse, Cube split, 常量化, D512, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1001311000101211112
         // TND layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1001121000101211112
         // TND layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1001121010101211112
+        // TND layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D64, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1001311001101211112
         // TND layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1001121001101211112
         // TND layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1001121011101211112
+        // TND layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D64, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1002312000101211112
         // TND layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1002122000101211112
         // TND layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103000101211112
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1002122010101211112
+        // TND layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D128, bf16, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1003313000101211112
         // TND layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D256, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1004104000101211112
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1003313010101211112
+        // TND layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D256, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1004314000101211112
         // TND layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D512, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1004314010101211112
+        // TND layout HighPrecision, mask int8 no band, No pse, Cube split, 常量化, D512, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1002312001101211112
         // TND layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1002122001101211112
         // TND layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103001101211112
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1002122011101211112
+        // TND layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D128, bf16, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1003313001101211112
         // TND layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D256, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1004104001101211112
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1003313011101211112
+        // TND layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D256, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1004314001101211112
         // TND layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D512, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_NO_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1004314011101211112
+        // TND layout HighPrecision, mask int8 no band, Enable pse, Cube split, 常量化, D512, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1001311000021211112
         // TND layout HighPrecision, No mask, No pse, Cube split, 常量化, D64, Page Attention, bf16
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
@@ -4016,77 +5388,145 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA_D512>);
     #elif TILING_KEY_VAR == 1001311000201211112
         // TND layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1001121000201211112
         // TND layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1001121010201211112
+        // TND layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D64, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1001311001201211112
         // TND layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_64, SINNER_CONST_128 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1001121001201211112
         // TND layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D64, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_64>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1001121011201211112
+        // TND layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D64, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_64, SINNER_CONST_256 * DSIZE_CONST_64) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned64, DTemplateType::Aligned64, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1002312000201211112
         // TND layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1002122000201211112
         // TND layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103000201211112
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1002122010201211112
+        // TND layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D128, bf16, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1003313000201211112
         // TND layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D256, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1004104000201211112
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1003313010201211112
+        // TND layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D256, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1004314000201211112
         // TND layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D512, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1004314010201211112
+        // TND layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D512, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_NONE_TYPE, true, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1002312001201211112
         // TND layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_128, SINNER_CONST_128, DSIZE_CONST_128>);
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_128, SINNER_CONST_128 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false);
     #elif TILING_KEY_VAR == 1002122001201211112
         // TND layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D128, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_256, DSIZE_CONST_128>);
-    #elif TILING_KEY_VAR == 1003103001201211112
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1002122011201211112
+        // TND layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D128, bf16, FD
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_256 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_256) * DSIZE_CONST_128, SINNER_CONST_256 * DSIZE_CONST_128) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned64, S2TemplateType::Aligned256,
+            DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1003313001201211112
         // TND layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D256, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_256>);
-    #elif TILING_KEY_VAR == 1004104001201211112
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1003313011201211112
+        // TND layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D256, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * DSIZE_CONST_256, SINNER_CONST_128 * DSIZE_CONST_256) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, false, false, false, false, bfloat16_t, true, false, true);
+    #elif TILING_KEY_VAR == 1004314001201211112
         // TND layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D512, bf16
-        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
-                                   PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
-                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
-                                   SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
-    #elif TILING_KEY_VAR == 1001311000221211112
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false);
+    #elif TILING_KEY_VAR == 1004314011201211112
+        // TND layout HighPrecision, mask int8 band, Enable pse, Cube split, 常量化, D512, bf16, FD
+		constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SINNER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SINNER_CONST_128) * (DSIZE_CONST_512 >> 1), SINNER_CONST_128 * (DSIZE_CONST_512 >> 1)) * 2;
+        INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
+            LayOutTypeEnum::LAYOUT_TND, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
+            DTemplateType::Aligned512, DTemplateType::Aligned512, PseTypeEnum::PSE_OUTER_MUL_ADD_TYPE, true, false, false, false, bfloat16_t, true, false, true);
+     #elif TILING_KEY_VAR == 1001311000221211112
         // TND layout HighPrecision, mask int8 band, No pse, Cube split, 常量化, D64, Page Attention, bf16
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
                                    PFAMask::ENABLE_MASK_BAND, PFAPse::DISABLE_PSE,
@@ -4158,6 +5598,12 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
                                    PFAMask::ENABLE_MASK_BAND, PFAPse::ENABLE_PSE,
                                    RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
                                    SOUTER_CONST_64, SINNER_CONST_64, DSIZE_CONST_512, DSIZE_CONST_512, PFAMatMulType::MM_PA_D512>);
+    #elif TILING_KEY_VAR == 1004115000031211112 // IFA_MLA
+        // TND layout HighPrecision, No mask, No pse, Cube split, bf16, qkD 572 vD 512
+        INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
+                                   PFAMask::DISABLE_MASK, PFAPse::DISABLE_PSE,
+                                   RunMode::HighPrecision, SplitCoreMode::SPLIT_NBS_CUBE,
+                                   SOUTER_CONST_64, SINNER_CONST_128, DSIZE_CONST_576, DSIZE_CONST_512, PFAMatMulType::MM_IFA_MLA>);
     #elif TILING_KEY_VAR == 1004115000031211112 // IFA_MLA
         // TND layout HighPrecision, No mask, No pse, Cube split, bf16, qkD 572 vD 512
         INVOKE_PFA_GENERAL_OP_IMPL_V2(PromptFlashAttentionNormalBNS1Preload, PFAType<PFALayout::TND, bfloat16_t, uint8_t, bfloat16_t, bfloat16_t,
@@ -9333,8 +10779,11 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
     #endif
 #endif
     TILING_KEY_IS(1000000000000000020);
+    TILING_KEY_IS(1000000000000000090);
     #if TILING_KEY_VAR == 1000000000000000020
         INVOKE_PFA_ZERO_OP_IMPL_V2();
+    #elif TILING_KEY_VAR == 1000000000000000090
+        INVOKE_PFA_DUMMY();
     #endif
 #elif defined (__DAV_310R6__)
     KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_MIX_AIC_1_1);

@@ -505,7 +505,7 @@ struct RunParam {  // 分核与切块需要使用到参数
     // N循环生产的数据
     bool isLast = false;       // 用于判断是否为最后一个N
     int64_t batchNOffset;      // loopNIdx
-    int32_t tmpSLoopEnd;       // batch方向的循环控制信息 结束idx
+    int32_t tmpNLoopEnd;       // batch方向的循环控制信息 结束idx
 
     // NB循环生产的数据
     int64_t s2InCurrentBatch;                 // Tensorlist场景，不同batch的S2长度，后续用计算KvStride

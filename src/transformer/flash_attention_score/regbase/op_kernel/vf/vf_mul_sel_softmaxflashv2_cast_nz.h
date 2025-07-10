@@ -1209,17 +1209,29 @@ __aicore__ inline void ProcessVec1NoUpdate(
             expSumTensor, maxTensor, srcTensor, expMaxTensor, inExpSumTensor, inMaxTensor, maskTensor, pseTensor,
             dropTensor, sharedTmpBuffer, m, originN, pseStride, slopes, posShift, scale, minValue, keepProb);
     } else if constexpr (oriNRange == EQ_128) {
-        LocalTensor<uint8_t> indexesTensor = vselrIndexesBuf[static_cast<int>(VselrIndexEnum::GT_64_AND_LTE_128_INDEX)].template Get<uint8_t>();
+        LocalTensor<uint8_t> indexesTensor;
+        if constexpr (IsSameType<T2, float8_e5m2_t>::value || IsSameType<T2, float8_e4m3_t>::value ||
+            IsSameType<T2, hifloat8_t>::value) {
+            indexesTensor = vselrIndexesBuf[static_cast<int>(VselrIndexEnum::GT_64_AND_LTE_128_INDEX)].template Get<uint8_t>();
+        }
         ProcessVec1NoUpdateImpl128<T, T2, OUTPUT_T, s1BaseSize, s2BaseSize, hasAtten, pseMode, hasDrop>(dstTensor, indexesTensor, expSumTensor,
             maxTensor, srcTensor, expMaxTensor, inExpSumTensor, inMaxTensor, maskTensor, pseTensor, dropTensor,
             sharedTmpBuffer, m, originN, pseStride, slopes, posShift, scale, minValue, keepProb);
     } else if constexpr (oriNRange == GT_0_AND_LTE_64) {
-        LocalTensor<uint8_t> indexesTensor = vselrIndexesBuf[static_cast<int>(VselrIndexEnum::GT_0_AND_LTE_64_INDEX)].template Get<uint8_t>();
+        LocalTensor<uint8_t> indexesTensor;
+        if constexpr (IsSameType<T2, float8_e5m2_t>::value || IsSameType<T2, float8_e4m3_t>::value ||
+            IsSameType<T2, hifloat8_t>::value) {
+            indexesTensor = vselrIndexesBuf[static_cast<int>(VselrIndexEnum::GT_0_AND_LTE_64_INDEX)].template Get<uint8_t>();
+        }
         ProcessVec1NoUpdateImpl64<T, T2, OUTPUT_T, s1BaseSize, s2BaseSize, hasAtten, pseMode, hasDrop>(dstTensor, indexesTensor, expSumTensor,
             maxTensor, srcTensor, expMaxTensor, inExpSumTensor, inMaxTensor, maskTensor, pseTensor, dropTensor,
             sharedTmpBuffer, m, originN, pseStride, slopes, posShift, scale, minValue, keepProb);
     } else { // GT_64_AND_LTE_128
-        LocalTensor<uint8_t> indexesTensor = vselrIndexesBuf[static_cast<int>(VselrIndexEnum::GT_64_AND_LTE_128_INDEX)].template Get<uint8_t>();
+        LocalTensor<uint8_t> indexesTensor;
+        if constexpr (IsSameType<T2, float8_e5m2_t>::value || IsSameType<T2, float8_e4m3_t>::value ||
+            IsSameType<T2, hifloat8_t>::value) {
+            indexesTensor = vselrIndexesBuf[static_cast<int>(VselrIndexEnum::GT_64_AND_LTE_128_INDEX)].template Get<uint8_t>();
+        }
         ProcessVec1NoUpdateGeneralImpl128<T, T2, OUTPUT_T, s1BaseSize, s2BaseSize, hasAtten, pseMode, hasDrop>(dstTensor, indexesTensor, 
             expSumTensor, maxTensor, srcTensor, expMaxTensor, inExpSumTensor, inMaxTensor, maskTensor, pseTensor,
             dropTensor, sharedTmpBuffer, m, originN, pseStride, slopes, posShift, scale, minValue, keepProb);
@@ -2453,19 +2465,31 @@ __aicore__ inline void ProcessVec1Update(
             inExpSumTensor, inMaxTensor, maskTensor, pseTensor, dropTensor, sharedTmpBuffer, m, originN,
             pseStride, slopes, posShift, scale, minValue, keepProb);
     } else if constexpr (oriNRange == EQ_128) {
-        LocalTensor<uint8_t> indexesTensor = vselrIndexesBuf[static_cast<int>(VselrIndexEnum::GT_64_AND_LTE_128_INDEX)].template Get<uint8_t>();
+        LocalTensor<uint8_t> indexesTensor;
+        if constexpr (IsSameType<T2, float8_e5m2_t>::value || IsSameType<T2, float8_e4m3_t>::value ||
+            IsSameType<T2, hifloat8_t>::value) {
+            indexesTensor = vselrIndexesBuf[static_cast<int>(VselrIndexEnum::GT_64_AND_LTE_128_INDEX)].template Get<uint8_t>();
+        }
         ProcessVec1UpdateImpl128<T, T2, OUTPUT_T, s1BaseSize, s2BaseSize, hasAtten, pseMode, hasDrop>(
             dstTensor, indexesTensor, expSumTensor, maxTensor, srcTensor, expMaxTensor,
             inExpSumTensor, inMaxTensor, maskTensor, pseTensor, dropTensor, sharedTmpBuffer, m, originN,
             pseStride, slopes, posShift, scale, minValue, keepProb);
     } else if constexpr (oriNRange == GT_0_AND_LTE_64) {
-        LocalTensor<uint8_t> indexesTensor = vselrIndexesBuf[static_cast<int>(VselrIndexEnum::GT_0_AND_LTE_64_INDEX)].template Get<uint8_t>();
+        LocalTensor<uint8_t> indexesTensor;
+        if constexpr (IsSameType<T2, float8_e5m2_t>::value || IsSameType<T2, float8_e4m3_t>::value ||
+            IsSameType<T2, hifloat8_t>::value) {
+            indexesTensor = vselrIndexesBuf[static_cast<int>(VselrIndexEnum::GT_0_AND_LTE_64_INDEX)].template Get<uint8_t>();
+        }
         ProcessVec1UpdateImpl64<T, T2, OUTPUT_T, s1BaseSize, s2BaseSize, hasAtten, pseMode, hasDrop>(
             dstTensor, indexesTensor, expSumTensor, maxTensor, srcTensor, expMaxTensor,
             inExpSumTensor, inMaxTensor, maskTensor, pseTensor, dropTensor, sharedTmpBuffer, m, originN,
             pseStride, slopes, posShift, scale, minValue, keepProb);
     } else { // GT_64_AND_LTE_128
-        LocalTensor<uint8_t> indexesTensor = vselrIndexesBuf[static_cast<int>(VselrIndexEnum::GT_64_AND_LTE_128_INDEX)].template Get<uint8_t>();
+        LocalTensor<uint8_t> indexesTensor;
+        if constexpr (IsSameType<T2, float8_e5m2_t>::value || IsSameType<T2, float8_e4m3_t>::value ||
+            IsSameType<T2, hifloat8_t>::value) {
+            indexesTensor = vselrIndexesBuf[static_cast<int>(VselrIndexEnum::GT_64_AND_LTE_128_INDEX)].template Get<uint8_t>();
+        }
         ProcessVec1UpdateGeneralImpl128<T, T2, OUTPUT_T, s1BaseSize, s2BaseSize, hasAtten, pseMode, hasDrop>(
             dstTensor, indexesTensor, expSumTensor, maxTensor, srcTensor, expMaxTensor,
             inExpSumTensor, inMaxTensor, maskTensor, pseTensor, dropTensor, sharedTmpBuffer, m, originN,

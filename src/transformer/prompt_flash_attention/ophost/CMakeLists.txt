@@ -15,6 +15,9 @@ add_ops_compile_options(
                 -mllvm -cce-aicore-hoist-movemask=false
 )
 
+set(prompt_flash_attention_depends transformer/flash_attention_score
+    PARENT_SCOPE)
+
 add_ops_compile_options(
         OP_NAME PromptFlashAttention
         COMPUTE_UNIT ascend310p1

@@ -393,6 +393,7 @@ BEGIN_TILING_DATA_DEF(InputParamsRegbase)
     TILING_DATA_FIELD_DEF(int64_t, alignedS2);
     TILING_DATA_FIELD_DEF(int64_t, dSize);
     TILING_DATA_FIELD_DEF(int64_t, dSizeV);
+    TILING_DATA_FIELD_DEF(int64_t, dSizeRope);
     TILING_DATA_FIELD_DEF(float, keepProb);
     TILING_DATA_FIELD_DEF(float, scaleValue);
     TILING_DATA_FIELD_DEF(int64_t, preTokens);
@@ -457,6 +458,9 @@ BEGIN_TILING_DATA_DEF(InputParamsRegbase)
     TILING_DATA_FIELD_DEF(uint32_t, paLayoutType);
     TILING_DATA_FIELD_DEF(uint32_t, attenMaskS1Size);
     TILING_DATA_FIELD_DEF(uint32_t, isRowInvalid);
+    TILING_DATA_FIELD_DEF(uint32_t, kvSplitPart);
+    TILING_DATA_FIELD_DEF(uint32_t, accumOutSize);
+    TILING_DATA_FIELD_DEF(uint32_t, logSumExpSize);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(InputParamsRegbaseOp, InputParamsRegbase)
 
@@ -495,6 +499,7 @@ BEGIN_TILING_DATA_DEF(FlashAttentionScoreSimplifiedTilingData)
     TILING_DATA_FIELD_DEF_STRUCT(DropmaskParamsRegbase, dropmaskParamsRegbase);
     TILING_DATA_FIELD_DEF_STRUCT(InitOutputParams, initOutputParams);
 END_TILING_DATA_DEF;
+REGISTER_TILING_DATA_CLASS(PromptFlashAttention_1000000000000000090, FlashAttentionScoreSimplifiedTilingData)
 
 class BufferNum {
 public:

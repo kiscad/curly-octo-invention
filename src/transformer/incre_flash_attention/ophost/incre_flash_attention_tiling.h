@@ -190,6 +190,9 @@ REGISTER_TILING_DATA_CLASS(IncreFlashAttention_14, IncreFlashAttentionEmptyInput
 REGISTER_TILING_DATA_CLASS(IncreFlashAttention_27, IncreFlashAttentionEmptyInputTilingData)
 REGISTER_TILING_DATA_CLASS(IncreFlashAttention_30, IncreFlashAttentionEmptyInputTilingData)
 
+REGISTER_TILING_DATA_CLASS(IncreFlashAttention_1000000000000000090, FlashAttentionScoreSimplifiedTilingData)
+REGISTER_TILING_DATA_CLASS(IncreFlashAttention_1000000000000000020, PromptFlashAttentionTilingData)
+
 struct IncreFlashAttentionCompileInfo {
     int64_t core_num;
 };

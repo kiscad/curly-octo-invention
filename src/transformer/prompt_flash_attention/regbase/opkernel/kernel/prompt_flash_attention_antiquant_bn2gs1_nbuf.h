@@ -495,19 +495,19 @@ __aicore__ inline void PromptFlashAttentionAntiQuantKVBN2GS1<PFAT>::ComputeEachC
     RunParam runParam;
     ComputeParamCore<PFAT>(runParam, constParam, tilingData, coreIdx);
 
-    for (int32_t loopNIdx = constParam.nLoopStart; loopNIdx < constParam.nLoopEnd; loopNIdx++) {
-        ComputeParamN<PFAT>(runParam, constParam, loopNIdx);
-
-        for (int32_t sIdx = constParam.sIdStart; sIdx < runParam.tmpSLoopEnd; sIdx++) {
+    for (int32_t sIdx = constParam.sIdStart; sIdx < constParam.sIdEnd; sIdx++) {
+        ComputeParamN<PFAT>(runParam, constParam, sIdx);
+        for (int32_t loopNIdx = constParam.nLoopStart; loopNIdx < runParam.tmpNLoopEnd; loopNIdx++) {
+            runParam.batchNOffset = loopNIdx;
             ComputeParamBatch<PFAT>(runParam, constParam, sIdx, keyGm, actualSeqLengthsGm, actualSeqLengthsKVGm);
-            ComputeS1LoopInfo<PFAT>(runParam, constParam, sIdx);
+            ComputeS1LoopInfo<PFAT>(runParam, constParam, loopNIdx);
 
             for (int32_t sOuterLoopIdx = constParam.outerLoopStart;
                  sOuterLoopIdx < runParam.tmpOuterLoopEnd;
                  sOuterLoopIdx++) {
                 bool s1NeedCalc = ComputeParamS1<PFAT>(runParam, constParam, sIdx, sOuterLoopIdx);
                 bool s2NeedCalc = ComputeS2LoopInfo<PFAT>(runParam, constParam);
-                bool lastLoopThisCore = (loopNIdx == constParam.nLoopEnd - 1) && (sIdx == runParam.tmpSLoopEnd - 1) && \
+                bool lastLoopThisCore = (loopNIdx == runParam.tmpNLoopEnd - 1) && (sIdx == constParam.sIdEnd - 1) && \
                     (sOuterLoopIdx == runParam.tmpOuterLoopEnd - 1);
                 // s1和s2有任意一个不需要算, 则continue, 如果时当前核最后一次循环，则补充计算taskIdx+2的部分
                 if ((!s1NeedCalc || !s2NeedCalc) && !lastLoopThisCore) {
@@ -537,7 +537,7 @@ __aicore__ inline void PromptFlashAttentionAntiQuantKVBN2GS1<PFAT>::ComputeEachC
             }
             constParam.outerLoopStart = 0;
         }
-        constParam.sIdStart = 0;
+        constParam.nLoopStart = 0;
     }
 }
 

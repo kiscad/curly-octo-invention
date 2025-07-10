@@ -17,6 +17,7 @@
 
 #if (__CCE_AICORE__ == 310) || (defined __DAV_310R6__)
 #include "regbase/opkernel/incre_flash_attention_entry_regbase.h"
+#include "../prompt_flash_attention/regbase/opkernel/prompt_flash_attention_entry_regbase.h"
 #else
 #include "incre_flash_attention_allvec_new.h"
 #include "incre_flash_attention_cube_310P.h"
@@ -203,7 +204,7 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
     __gm__ uint8_t *attentionOut,
     __gm__ uint8_t *softmaxLse, __gm__ uint8_t *workspace, __gm__ uint8_t *tiling)
 {
-    #if (__CCE_AICORE__ == 310) || (defined __DAV_310R6__)
+#if (__CCE_AICORE__ == 310) || (defined __DAV_310R6__)
     incre_flash_attention_FIAS_regbase(query, key, value, pseShift, attenMask, actualSeqLengthsQ, actualSeqLengths, deqScale1, quantScale1,
                                        deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset,
                                        blocktable, queryPaddingSize, kvPaddingSize, keyAntiquantScale, keyAntiquantOffset,
@@ -3142,8 +3143,22 @@ incre_flash_attention(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t
                       __gm__ uint8_t *blocktable, __gm__ uint8_t *kvPaddingSize, __gm__ uint8_t *attentionOut,
                       __gm__ uint8_t *workspace, __gm__ uint8_t *tiling)
 {
+    #if (__CCE_AICORE__ == 310)
+        if (TILING_KEY_VAR >= 1000000000000000000) {
+            prompt_flash_attention_FIAS_regbase(query, key, value, pseShift, attenMask, nullptr, actualSeqLengths, deqScale1,
+                                                quantScale1, deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset, blocktable, nullptr,
+                                                kvPaddingSize, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                                attentionOut, nullptr, workspace, tiling);
+        } else {
+            incre_flash_attention_FIAS(query, key, value, pseShift, attenMask, nullptr, actualSeqLengths, deqScale1, quantScale1,
+                                       deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset, blocktable, nullptr,
+                                       kvPaddingSize, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                       attentionOut, nullptr, workspace, tiling);
+        }
+    #else
     incre_flash_attention_FIAS(query, key, value, pseShift, attenMask, nullptr, actualSeqLengths, deqScale1, quantScale1,
                                deqScale2, quantScale2, quantOffset2, antiquantScale, antiquantOffset, blocktable, nullptr,
                                kvPaddingSize, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
                                attentionOut, nullptr, workspace, tiling);
+    #endif
 }

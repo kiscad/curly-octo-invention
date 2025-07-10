@@ -200,9 +200,12 @@ protected:
     void SetAttenMaskCompressMode();
     void PFATilingDataconvert(PromptFlashAttentionTilingData& tilingData);
     void SetMultiCoreParamsRegbase(int64_t totalSize, int64_t coreNum);
+    bool IsFlashDecode(ContextParamsForPFATiling& contextKeyParams, uint64_t bng);
+    ge::graphStatus SplitBNS(PromptFlashAttentionTilingData& tilingData, uint64_t bng);
 protected:
     ContextParamsForPFATiling* contextKeyParamsPtr = nullptr;
     int64_t ubSizeRemain = 1;
+    bool enableFlashDecode = false;
     bool isSOuterNoTail = true;
     bool isSInnerNoTail = true;
     bool isDNoTail = true;
@@ -263,6 +266,7 @@ protected:
     int64_t sparsePreTokens = 0;
     int64_t sparseNextTokens = 0;
     int32_t sparseModeVal = 0;
+    int64_t maxActualseqKV = 0;
     SplitCoreMode splitCoreMode = SplitCoreMode::SPLIT_NBS_VECTOR;
     bool isConstantization = false;
     uint32_t splitS2 = 1; // It can only be 0 when the D axis is split
@@ -273,7 +277,7 @@ protected:
     size_t defaultSysWorkspaceSize = 0;
     matmul_tiling::PlatformInfo ascendPlatformInfo;
 
-    bool faRunFlag_ = false;
+    bool faRunFlag_ = true;
     uint8_t attenMaskShapeType = 0; // 0: (B,N2,G,S1,S2), 1: (B,1,1,S1,S2), 2: (1,1,1,S1,S2)
     uint8_t sparseType = 0;
     FlashAttentionScoreSimplifiedTilingData faTilingAdapter;

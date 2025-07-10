@@ -129,7 +129,7 @@ ge::graphStatus IFATilingV2::GetNpuInfo() {
     OPS_LOG_D(context_->opName, "Platform is 910_55. Num of core obtained is %d.", coreNum_);
   } else {
     socVersion_ = IfaSocVersion::SOC_ASCEND_910_95;
-    coreNum_ = ascendcPlatform.GetCoreNum();  // default aiv num
+    coreNum_ = ascendcPlatform.GetCoreNumAiv();  // default aiv num
     if (2 * aicNum_ <= aivNum_) {
       aivNum_ = 2 * aicNum_;
     } else {

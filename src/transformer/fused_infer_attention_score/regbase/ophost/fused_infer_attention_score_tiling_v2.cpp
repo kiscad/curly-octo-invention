@@ -533,7 +533,6 @@ ge::graphStatus TilingFusedInferAttentionScoreV2(gert::TilingContext* context) {
     if (tempKVN == 0) {
         tempKVN = tempN;
     }
-    bool isPageAttention = context->GetOptionalInputDesc(BLOCK_TABLE_INDEX) != nullptr;
     const string inputLayoutStr = string(attrs->GetAttrPointer<char>(ATTR_INPUT_LAYOUT_INDEX));
     int64_t s = 0;
     int64_t b = tempQ->GetStorageShape().GetDim(0);
@@ -671,7 +670,7 @@ ge::graphStatus TilingFusedInferAttentionScoreV2(gert::TilingContext* context) {
                 usingIFA = false;
             }
         } else {
-            if (isPageAttention && qDType == kDType) {
+            if (qDType == kDType) {
                 usingIFA = false;
             } else {
                 usingIFA = true;

@@ -412,6 +412,118 @@ __aicore__ inline void InvalidLineUpdate(const LocalTensor<T>& dstTensor, const 
         }
     }
 }
+
+template <typename T>
+__aicore__ inline void ComputeLseOutputVF(const LocalTensor<T>& dstTensor, const LocalTensor<T>& softmaxSumTensor,
+    const LocalTensor<T>& softmaxMaxTensor, uint32_t dealCount)
+{
+    __ubuf__ T * srcSumUb = (__ubuf__ T *)softmaxSumTensor.GetPhyAddr();
+    __ubuf__ T * srcMaxUb = (__ubuf__ T *)softmaxMaxTensor.GetPhyAddr();
+    __ubuf__ T * dstUb = (__ubuf__ T *)dstTensor.GetPhyAddr();
+    
+    __VEC_SCOPE__
+    {
+        MicroAPI::RegTensor<T> vregSum;
+        MicroAPI::RegTensor<T> vregMax;
+        MicroAPI::RegTensor<T> vregRes;
+        MicroAPI::RegTensor<T> vregResFinal;
+        MicroAPI::RegTensor<float> vregMinValue;
+        MicroAPI::RegTensor<float> vregInfValue;
+        MicroAPI::MaskReg pregCompare;
+        constexpr uint32_t dealRows = 8;
+        constexpr uint32_t  floatRepSize = 64; // 64: 一个寄存器存64个float
+        constexpr float infValue = 3e+99; // 3e+99 for float inf
+        constexpr uint32_t tmpMin = 0xFF7FFFFF;
+        float minValue = *((float*)&tmpMin);
+        uint16_t updateLoops = dealCount / dealRows;
+        uint16_t tailLSize = dealCount % dealRows * 8;
+        uint32_t pltTail = static_cast<uint32_t>(tailLSize);
+
+        MicroAPI::MaskReg pregAll = MicroAPI::CreateMask<T, MicroAPI::MaskPattern::ALL>();
+        MicroAPI::MaskReg pregTail = MicroAPI::UpdateMask<T>(pltTail);
+        MicroAPI::Duplicate<float, float>(vregMinValue, minValue);
+        MicroAPI::Duplicate<float, float>(vregInfValue, infValue);
+
+        for (uint16_t i = 0; i < updateLoops; ++i) {
+            MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_E2B_B32>(vregSum, srcSumUb + (i * dealRows));
+            MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_E2B_B32>(vregMax, srcMaxUb + (i * dealRows));
+
+            MicroAPI::Log<T, MicroAPI::MaskMergeMode::ZEROING>(vregRes, vregSum, pregAll);
+            MicroAPI::Add<T, MicroAPI::MaskMergeMode::ZEROING>(vregRes, vregRes, vregMax, pregAll);
+
+            MicroAPI::Compare<float, CMPMODE::EQ>(pregCompare, vregMax, vregMinValue, pregAll);
+            MicroAPI::Select<T>(vregResFinal, vregInfValue, vregRes, pregCompare);
+
+            MicroAPI::DataCopy<T, MicroAPI::StoreDist::DIST_NORM_B32>(dstUb + (i * floatRepSize), vregResFinal, pregAll);
+        }
+
+        if (tailLSize != 0) {
+            MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_E2B_B32>(vregSum, srcSumUb + dealRows * updateLoops);
+            MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_E2B_B32>(vregMax, srcMaxUb + dealRows * updateLoops);
+
+            MicroAPI::Log<T, MicroAPI::MaskMergeMode::ZEROING>(vregRes, vregSum, pregTail);
+            MicroAPI::Add<T, MicroAPI::MaskMergeMode::ZEROING>(vregRes, vregRes, vregMax, pregTail);
+
+            MicroAPI::Compare<float, CMPMODE::EQ>(pregCompare, vregMax, vregMinValue, pregTail);
+            MicroAPI::Select<T>(vregResFinal, vregInfValue, vregRes, pregCompare);
+
+            MicroAPI::DataCopy<T, MicroAPI::StoreDist::DIST_NORM_B32>(dstUb + floatRepSize * updateLoops, vregResFinal, pregTail);
+        }
+    }
+}
+template <typename T, uint32_t dSize = 0>
+__aicore__ inline void RowInvalidUpdateVF(const LocalTensor<T>& finalTensor, const LocalTensor<float>& maxTensor,
+    const uint16_t m, const uint16_t d)
+{
+    __ubuf__ T * finalUb = (__ubuf__ T*)finalTensor.GetPhyAddr();
+    __ubuf__ float * maxUb = (__ubuf__ float*)maxTensor.GetPhyAddr();
+
+    constexpr uint16_t floatRepSize = 64; // 64: 一个寄存器可以存储64个float类型数据
+    const uint16_t dLoops = d / floatRepSize;
+    const uint16_t tailD = d % floatRepSize;
+    uint32_t pltTailD = static_cast<uint32_t>(tailD);
+    uint16_t hasTail = 0;
+    if (tailD > 0) {
+        hasTail = 1;
+    }
+
+    constexpr uint32_t tmpZero = 0x00000000; // zero value of fp16 and fp32
+    const T zeroValue = *((T*)&tmpZero);
+    constexpr uint32_t tmpMin = 0xFF7FFFFF; // min value of float
+    const float minValue = *((float*)&tmpMin);
+
+    __VEC_SCOPE__
+    {
+        MicroAPI::RegTensor<float> vregMinValue;
+        MicroAPI::RegTensor<T> vregZeroValue;
+        MicroAPI::RegTensor<float> vregMax;
+        MicroAPI::RegTensor<T> vregFinal;
+        MicroAPI::RegTensor<T> vregFinalNew;
+
+        MicroAPI::MaskReg pregAll = MicroAPI::CreateMask<T, MicroAPI::MaskPattern::ALL>();
+        MicroAPI::MaskReg pregTailD = MicroAPI::UpdateMask<T>(pltTailD);
+        MicroAPI::MaskReg pregCompare;
+
+        MicroAPI::Duplicate<float, float>(vregMinValue, minValue);
+        MicroAPI::Duplicate<T, T>(vregZeroValue, zeroValue);
+        for (uint16_t i = 0; i < m; ++i) {
+            MicroAPI::DataCopy<float, MicroAPI::LoadDist::DIST_BRC_B32>(vregMax, maxUb + i);
+            MicroAPI::Compare<float, CMPMODE::EQ>(pregCompare, vregMax, vregMinValue, pregAll);
+            for (uint16_t j = 0; j < dLoops; ++j) {
+                MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregFinal, finalUb + i * dSize + j * floatRepSize);
+                MicroAPI::Select<T>(vregFinalNew, vregZeroValue, vregFinal, pregCompare);
+                MicroAPI::DataCopy<T, MicroAPI::StoreDist::DIST_NORM_B32>(finalUb + i * dSize + j * floatRepSize,
+                    vregFinalNew, pregAll);
+            }
+            for (uint16_t t = 0; t < hasTail; ++t) {
+                MicroAPI::DataCopy<T, MicroAPI::LoadDist::DIST_NORM>(vregFinal, finalUb + i * dSize + dLoops * floatRepSize);
+                MicroAPI::Select<T>(vregFinalNew, vregZeroValue, vregFinal, pregCompare);
+                MicroAPI::DataCopy<T, MicroAPI::StoreDist::DIST_NORM_B32>(finalUb + i * dSize + dLoops * floatRepSize,
+                    vregFinalNew, pregTailD);
+            }
+        }
+    }
+}
 #else
 template <typename T, typename INPUT_T, typename OUTPUT_T, uint16_t srcD, uint16_t reduceSize, bool isUpdatePre>
 __aicore__ inline void FlashUpdateBasic(const LocalTensor<T>& dstTensor, const LocalTensor<T>& curTensor,

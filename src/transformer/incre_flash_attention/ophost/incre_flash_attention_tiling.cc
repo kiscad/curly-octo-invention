@@ -30,6 +30,7 @@ namespace optiling {
 
 const int64_t tokenDefault = 2147483647; // 2147483647 for token default value
 const int32_t sparseDefault = 0;
+uint64_t PFA_BENCHMARK_TILING_KEY = 1000000000000000000;
 
 template <typename T> inline T Align(T num, T rnd)
 {
@@ -3091,7 +3092,7 @@ ge::graphStatus PFAConvertContext(ContextParamsForPFATiling &contextKeyParams, g
     contextKeyParams.pseShift = context->GetOptionalInputTensor(PSE_SHIFT_INPUT_INDEX);
     contextKeyParams.attentionMask = context->GetOptionalInputTensor(ATTEN_MASK_INPUT_INDEX);
     contextKeyParams.actualSeqenceLengthQ = nullptr;
-    contextKeyParams.actualSeqenceLengthKV = nullptr;
+    contextKeyParams.actualSeqenceLengthKV = context->GetOptionalInputTensor(ACT_SEQ_LEN_INPUT_INDEX);
     contextKeyParams.antiquantScale = context->GetOptionalInputTensor(ANTIQUANT_SCALE_INPUT_INDEX);
     contextKeyParams.antiquantOffset = context->GetOptionalInputTensor(ANTIQUANT_OFFSET_INPUT_INDEX);
     contextKeyParams.inputDataType = context->GetInputDesc(QUERY_INPUT_INDEX)->GetDataType();
@@ -3129,6 +3130,7 @@ ge::graphStatus PFAConvertContext(ContextParamsForPFATiling &contextKeyParams, g
     contextKeyParams.sparseMode = &sparseDefault;
     contextKeyParams.preToken = &tokenDefault;
     contextKeyParams.nextToken = &tokenDefault;
+    contextKeyParams.blockSize = attrs->GetAttrPointer<int32_t>(BLOCK_SIZE_ATTR_INDEX);
     contextKeyParams.scaleValue = attrs->GetAttrPointer<float>(SCALE_VALUE_ATTR_INDEX);
     contextKeyParams.layout = attrs->GetAttrPointer<char>(LAYOUT_ATTR_INDEX);
     contextKeyParams.numKeyValueHeads = attrs->GetAttrPointer<int32_t>(KV_NUM_HEADS_ATTR_INDEX);
@@ -3169,15 +3171,50 @@ ge::graphStatus TilingIncreFlashAttentionAdapter(gert::TilingContext *context, I
             return ge::GRAPH_SUCCESS;
         }
     } else {
-        IFATilingV2 ifaTilingNewV2;
-        if (ifaTilingNewV2.RunBigKernelTiling(ifaContext, ifaTilingData) == ge::SUCCESS) {
-            context->SetTilingKey(ifaContext.tilingKey);
-            context->SetBlockDim(ifaContext.blockDim);
-            ifaTilingNewV2.IncreFlashAttentionSetTilingData(*context, ifaTilingData);
-            return ge::GRAPH_SUCCESS;
+        if (ifaContext.key.desc->GetDataType() == ge::DT_FLOAT16 || ifaContext.key.desc->GetDataType() == ge::DT_BF16) {
+            PromptFlashAttentionCompileInfo tempCompileInfoPtr = {0, 0, 0, 0, 0, 0, 0, 0,
+                platform_ascendc::SocVersion::ASCEND310P};
+            auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfoPtr);
+            tempCompileInfoPtr.aivNum = ascendcPlatform.GetCoreNumAiv();
+            tempCompileInfoPtr.aicNum = ascendcPlatform.GetCoreNumAic();
+            ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, tempCompileInfoPtr.ubSize);
+            ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L1, tempCompileInfoPtr.l1Size);
+            ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_C, tempCompileInfoPtr.l0CSize);
+            ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_A, tempCompileInfoPtr.l0ASize);
+            ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_B, tempCompileInfoPtr.l0BSize);
+            tempCompileInfoPtr.socShortName = ascendcPlatform.GetSocVersion();
+            if (tempCompileInfoPtr.socShortName == platform_ascendc::SocVersion::ASCEND310P) {
+                // sys workspace size default value
+                tempCompileInfoPtr.defaultSysWorkspaceSize = ascendcPlatform.GetLibApiWorkSpaceSize();
+            } else {
+                tempCompileInfoPtr.defaultSysWorkspaceSize = 0;
+            }
+
+            ContextParamsForPFATiling contextParamsForPFATiling;
+            auto ret = PFAConvertContext(contextParamsForPFATiling, context);
+            contextParamsForPFATiling.compileInfoPtr = &tempCompileInfoPtr;
+            OPS_ERR_IF(ret == ge::GRAPH_FAILED, OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "fail to convert to PFAParams"),
+                return ge::GRAPH_FAILED);
+            uint64_t tilingKey = 7;
+            uint32_t blockDimToBeSet;
+            PromptFlashAttentionTilingV2 flashTilingV2(nullptr);
+            PromptFlashAttentionTilingData tilingData;
+            ret = flashTilingV2.RunBigKernelTilingWithParams(contextParamsForPFATiling, tilingKey, blockDimToBeSet, tilingData);
+            tilingKey += PFA_BENCHMARK_TILING_KEY;
+            context->SetTilingKey(tilingKey);
+            context->SetBlockDim(blockDimToBeSet);
+            flashTilingV2.PromptFlashAttentionSetTilingData(context, tilingData);
+            return ret;
+        } else {
+            IFATilingV2 ifaTilingNewV2;
+            if (ifaTilingNewV2.RunBigKernelTiling(ifaContext, ifaTilingData) == ge::SUCCESS) {
+                context->SetTilingKey(ifaContext.tilingKey);
+                context->SetBlockDim(ifaContext.blockDim);
+                ifaTilingNewV2.IncreFlashAttentionSetTilingData(*context, ifaTilingData);
+                return ge::GRAPH_SUCCESS;
+            }
         }
     }
-
     return ge::GRAPH_FAILED;
 }
 

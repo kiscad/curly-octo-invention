@@ -16,7 +16,7 @@ add_ops_compile_options(
                 --op_relocatable_kernel_binary=true
 )
 
-set(fused_infer_attention_score_depends transformer/incre_flash_attention transformer/prompt_flash_attention 
+set(fused_infer_attention_score_depends transformer/incre_flash_attention transformer/prompt_flash_attention transformer/flash_attention_score
     PARENT_SCOPE)
 
 target_sources(op_host_aclnnInner PRIVATE

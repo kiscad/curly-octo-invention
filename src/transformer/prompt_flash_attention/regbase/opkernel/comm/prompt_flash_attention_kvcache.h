@@ -146,13 +146,12 @@ __aicore__ inline void ComputeParamCore(RunParam& runParam, ConstParam& constPar
 }
 
 template<typename PFAT>
-__aicore__ inline void ComputeParamN(RunParam &runParam, const ConstParam &constParam, int32_t loopNIdx)
+__aicore__ inline void ComputeParamN(RunParam &runParam, const ConstParam &constParam, int32_t sIdx)
 {
-    runParam.batchNOffset = loopNIdx;
-    if (loopNIdx != constParam.nLoopEnd - 1) {
-        runParam.tmpSLoopEnd = constParam.sNum;
+    if (sIdx != constParam.sIdEnd - 1) {
+        runParam.tmpNLoopEnd = constParam.headNumSize;
     } else {
-        runParam.tmpSLoopEnd = constParam.sIdEnd;
+        runParam.tmpNLoopEnd = constParam.nLoopEnd;
         runParam.isLast = true;
     }
 }
@@ -439,7 +438,7 @@ __aicore__ inline void ComputeParamBatch(RunParam &runParam, const ConstParam &c
 }
 
 template<typename PFAT>
-__aicore__ inline void ComputeS1LoopInfo(RunParam &runParam, const ConstParam &constParam, int32_t sIdx)
+__aicore__ inline void ComputeS1LoopInfo(RunParam &runParam, const ConstParam &constParam, int32_t loopNIdx)
 {
     int32_t sOuterSize = constParam.singleProcessSOuterSizeWhole;
     if constexpr (PFAT::isSplitCoreByCube) {
@@ -447,7 +446,7 @@ __aicore__ inline void ComputeS1LoopInfo(RunParam &runParam, const ConstParam &c
     }
     runParam.sOuterBlockNum = (runParam.actualSeqLengthPerBatch + sOuterSize - 1) / sOuterSize;
     // 不是最后一个N, 也不是batch循环的结束, 将 S1方向循环的结束配置为 outerLoopEnd
-    if (runParam.isLast && (sIdx == (runParam.tmpSLoopEnd - 1))) {
+    if (runParam.isLast && (loopNIdx == (runParam.tmpNLoopEnd - 1))) {
         runParam.tmpOuterLoopEnd = constParam.outerLoopEnd;
     } else { // 最后一个N或者, 或者batch循环的结束, 将 S1方向循环的结束配置为 sOuterBlockNum
         runParam.tmpOuterLoopEnd = runParam.sOuterBlockNum;
@@ -579,14 +578,23 @@ __aicore__ inline void LoopSOuterOffsetInit(RunParam &runParam, const ConstParam
 
     if constexpr (PFAT::layout == PFALayout::TND) {
         int64_t totalSOfTND = (sIdx == 0) ? 0 : actualSeqLengthsGm.GetValue(sIdx - 1);
-        runParam.softmaxLseOffset = totalSOfTND * constParam.headNumSize + runParam.sOuterOffset * constParam.headNumSize +
-            runParam.batchNOffset + runParam.queryLeftPaddingSize;
         if constexpr (PFAT::IFA_MLA) {
-            runParam.softmaxLseOffset *= constParam.gOfMla;
+            runParam.softmaxLseOffset = totalSOfTND * constParam.headNumSize * constParam.gOfMla +
+                runParam.sOuterOffset * constParam.headNumSize + runParam.batchNOffset * constParam.gOfMla;
+        } else {
+            runParam.softmaxLseOffset = totalSOfTND * constParam.headNumSize + runParam.sOuterOffset * constParam.headNumSize +
+                runParam.batchNOffset + runParam.queryLeftPaddingSize;
         }
     } else {
-        runParam.softmaxLseOffset = sIdx * constParam.seqSize * constParam.headNumSize + runParam.batchNOffset *
-            constParam.seqSize + runParam.sOuterOffset + runParam.queryLeftPaddingSize;
+        if constexpr (PFAT::layout == PFALayout::BSH && PFAT::IFA_MLA) {
+            int64_t nsOffset = runParam.batchNOffset * constParam.seqSize + runParam.sOuterOffset;
+            int64_t sOffset = nsOffset / constParam.gOfMla;
+            runParam.softmaxLseOffset = sIdx * constParam.seqSize * constParam.headNumSize +
+                (nsOffset % constParam.gOfMla) * (constParam.seqSize / constParam.gOfMla) + sOffset;
+        } else {
+            runParam.softmaxLseOffset = sIdx * constParam.seqSize * constParam.headNumSize + runParam.batchNOffset *
+                constParam.seqSize + runParam.sOuterOffset + runParam.queryLeftPaddingSize;
+        }
     }
 }
 

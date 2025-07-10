@@ -137,7 +137,11 @@ __aicore__ inline void PromptFlashAttentionNormalVector2<PFAT>::SoftmaxLseCopyOu
     if (PFAT::layout == PFALayout::TND) {
         intriParams1.dstStride = sizeof(float) * (constParam.headNumSize - 1);
     } else {
-        intriParams1.dstStride = 0;
+        if constexpr (PFAT::layout == PFALayout::BSH && PFAT::IFA_MLA) {
+            intriParams1.dstStride = sizeof(float) * ((constParam.seqSize / constParam.gOfMla) - 1);
+        } else {
+            intriParams1.dstStride = 0;
+        }
     }
     DataCopyPad(this->softmaxLseGm[taskParam.softmaxLseOffset], this->lseUb, intriParams1);
     softmaxLseQueue.FreeTensor(this->lseUb);

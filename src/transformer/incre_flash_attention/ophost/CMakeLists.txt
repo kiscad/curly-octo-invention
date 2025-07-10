@@ -19,6 +19,10 @@ add_ops_compile_options(
         OPTIONS -mllvm
                 -cce-aicore-jump-expand=true
 )
+
+set(incre_flash_attention_depends transformer/prompt_flash_attention transformer/flash_attention_score
+    PARENT_SCOPE)
+
 target_sources(op_host_aclnnInner PRIVATE
         incre_flash_attention_def.cpp
 )

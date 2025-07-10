@@ -107,28 +107,32 @@ template <bool hasPse, bool isInfer = false>
 __aicore__ inline int64_t PseComputeOffset(RunInfo<isInfer> &runInfo, ConstInfo<isInfer> &constInfo, PseInfo &pseInfo)
 {
     if constexpr (hasPse == true) {
-        int64_t bOffset = 0;
-        int64_t n2Offset = 0;
-        int64_t s1Offset = 0;
-        int64_t s2Offset = runInfo.s2StartIdx + runInfo.s2LoopCount * constInfo.s2BaseSize;
-        int64_t gOffset = 0;
-        if (pseInfo.pseLayoutType == pseS1S2) {
-            // b, n2, g, s1, s2
-            bOffset = runInfo.b1SSOffset * constInfo.n2G;
-            n2Offset = runInfo.n2oIdx * constInfo.gSize * runInfo.s1SizeThisBatch * runInfo.s2SizeThisBatch;
-            gOffset = runInfo.goIdx * runInfo.s1SizeThisBatch * runInfo.s2SizeThisBatch;
-            s1Offset = (runInfo.s1oIdx * constInfo.s1BaseSize + runInfo.vecCoreOffset) * runInfo.s2SizeThisBatch;
-        } else if (pseInfo.pseLayoutType == pse1S2) {
-            // b, n2, g, 1, s2
-            bOffset = runInfo.s2SizeAcc * constInfo.n2G;
-            n2Offset = runInfo.n2oIdx * constInfo.gSize * runInfo.s2SizeThisBatch;
-            gOffset = runInfo.goIdx * runInfo.s2SizeThisBatch;
-            s1Offset = 0;
+        if constexpr (isInfer) {
+            return runInfo.pseShiftOffset;
+        } else {
+            int64_t bOffset = 0;
+            int64_t n2Offset = 0;
+            int64_t s1Offset = 0;
+            int64_t s2Offset = runInfo.s2StartIdx + runInfo.s2LoopCount * constInfo.s2BaseSize;
+            int64_t gOffset = 0;
+            if (pseInfo.pseLayoutType == pseS1S2) {
+                // b, n2, g, s1, s2
+                bOffset = runInfo.b1SSOffset * constInfo.n2G;
+                n2Offset = runInfo.n2oIdx * constInfo.gSize * runInfo.s1SizeThisBatch * runInfo.s2SizeThisBatch;
+                gOffset = runInfo.goIdx * runInfo.s1SizeThisBatch * runInfo.s2SizeThisBatch;
+                s1Offset = (runInfo.s1oIdx * constInfo.s1BaseSize + runInfo.vecCoreOffset) * runInfo.s2SizeThisBatch;
+            } else if (pseInfo.pseLayoutType == pse1S2) {
+                // b, n2, g, 1, s2
+                bOffset = runInfo.s2SizeAcc * constInfo.n2G;
+                n2Offset = runInfo.n2oIdx * constInfo.gSize * runInfo.s2SizeThisBatch;
+                gOffset = runInfo.goIdx * runInfo.s2SizeThisBatch;
+                s1Offset = 0;
+            }
+            if (pseInfo.pseBSize == 1) {
+                bOffset = 0;
+            }
+            return bOffset + n2Offset + gOffset + s1Offset + s2Offset;
         }
-        if (pseInfo.pseBSize == 1) {
-            bOffset = 0;
-        }
-        return bOffset + n2Offset + gOffset + s1Offset + s2Offset;
     } else {
         return 0;
     }
