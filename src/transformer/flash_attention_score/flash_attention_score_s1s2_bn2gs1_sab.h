@@ -393,10 +393,9 @@ protected:
     PseInfo pseInfo = {0};
     DropMaskInfo dropMaskInfo = {0};
 
-    static constexpr uint64_t SYNC_MODE2 = 2;
-    static constexpr uint64_t SYNC_C1_V1_FLAG[3] = {4, 5, 6};
-    static constexpr uint64_t SYNC_V1_C2_FLAG[3] = {7, 8, 9};
-    static constexpr uint64_t SYNC_C2_V2_FLAG[3] = {1, 2, 3};
+    uint64_t SYNC_C1_V1_FLAG[3] = {4, 5, 6};
+    uint64_t SYNC_V1_C2_FLAG[3] = {7, 8, 9};
+    uint64_t SYNC_C2_V2_FLAG[3] = {1, 2, 3};
 };
 
 template <ImplModeEnum implMode, LayOutTypeEnum layOutType, bool hasPse, bool hasAtten, bool hasDrop, typename INPUT_T,
@@ -863,7 +862,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType,
                     } else {
                         this->IterateBmm1(extraInfo[taskId % 3], this->bmm1);
                     }
-                    CrossCoreSetFlag<SYNC_MODE2, PIPE_FIX>(SYNC_C1_V1_FLAG[taskId % 3]);
+                    CrossCoreSetFlag<2, PIPE_FIX>(SYNC_C1_V1_FLAG[taskId % 3]);
                 }
             }
 
@@ -872,7 +871,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType,
                     pipe_barrier(PIPE_ALL);
                     this->ProcessVec1(extraInfo[(taskId + 2) % 3]);
                     SetFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);                
-                    CrossCoreSetFlag<SYNC_MODE2, PIPE_MTE3>(SYNC_V1_C2_FLAG[(taskId + 2) % 3]);
+                    CrossCoreSetFlag<2, PIPE_MTE3>(SYNC_V1_C2_FLAG[(taskId + 2) % 3]);
                 }
             }
 
@@ -890,7 +889,7 @@ __aicore__ inline void FlashAttentionScoreS1s2Bn2gs1SameAB<implMode, layOutType,
                 if ASCEND_IS_AIC {
                     CrossCoreWaitFlag(SYNC_V1_C2_FLAG[(taskId + 2) % 3]);
                     this->IterateBmm2(extraInfo[(taskId + 2) % 3], this->bmm2);
-                    CrossCoreSetFlag<SYNC_MODE2, PIPE_FIX>(SYNC_C2_V2_FLAG[(taskId + 2) % 3]);
+                    CrossCoreSetFlag<2, PIPE_FIX>(SYNC_C2_V2_FLAG[(taskId + 2) % 3]);
                 }     
             }
 

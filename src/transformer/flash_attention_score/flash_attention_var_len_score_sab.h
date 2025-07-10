@@ -105,13 +105,12 @@ protected:
     uint64_t softmaxPingPongCnt = 0;
     GlobalTensor<int64_t> qListGm;
     GlobalTensor<int64_t> kvListGm;
-    static constexpr uint64_t SYNC_MODE2 = 2;
-    static constexpr uint64_t SYNC_C1_V1_FLAG[3] = {4, 5, 6};
-    static constexpr uint64_t SYNC_V1_C2_FLAG[3] = {7, 8, 9};
-    static constexpr uint64_t SYNC_C2_V2_FLAG[3] = {1, 2, 3};
-    static constexpr uint32_t L1_Q_SIZE = (192 * 256 * sizeof(INPUT_T));
-    static constexpr uint32_t L1_KV_SIZE = (256 * 192 * sizeof(INPUT_T));
-    static constexpr uint32_t L1_P_SIZE = (256 * 192 * sizeof(INPUT_T));
+    uint64_t SYNC_C1_V1_FLAG[3] = {4, 5, 6};
+    uint64_t SYNC_V1_C2_FLAG[3] = {7, 8, 9};
+    uint64_t SYNC_C2_V2_FLAG[3] = {1, 2, 3};
+    uint32_t L1_Q_SIZE = (192 * 256 * sizeof(INPUT_T));
+    uint32_t L1_KV_SIZE = (256 * 192 * sizeof(INPUT_T));
+    uint32_t L1_P_SIZE = (256 * 192 * sizeof(INPUT_T));
     TBuf<TPosition::A1> queryBufL1;
     LocalTensor<INPUT_T> qL1Tensor;
     TBuf<TPosition::B1> kvBufL1;
@@ -473,7 +472,7 @@ __aicore__ inline void FlashAttentionVarLenScoreSameAB<layOutType, hasPse, hasAt
                     } else {
                         this->IterateBmm1(extraInfo[taskId % 3], this->bmm1Nz);
                     }
-                    CrossCoreSetFlag<SYNC_MODE2, PIPE_FIX>(SYNC_C1_V1_FLAG[taskId % 3]);
+                    CrossCoreSetFlag<2, PIPE_FIX>(SYNC_C1_V1_FLAG[taskId % 3]);
                 }  
             } else {    
                 if ASCEND_IS_AIC {  
@@ -482,7 +481,7 @@ __aicore__ inline void FlashAttentionVarLenScoreSameAB<layOutType, hasPse, hasAt
                     } else {
                         this->IterateBmm1(extraInfo[taskId % 3], this->bmm1);
                     }                    
-                    CrossCoreSetFlag<SYNC_MODE2, PIPE_FIX>(SYNC_C1_V1_FLAG[taskId % 3]);
+                    CrossCoreSetFlag<2, PIPE_FIX>(SYNC_C1_V1_FLAG[taskId % 3]);
                 }  
             }
 
@@ -491,7 +490,7 @@ __aicore__ inline void FlashAttentionVarLenScoreSameAB<layOutType, hasPse, hasAt
                     pipe_barrier(PIPE_ALL);
                     this->ProcessVec1(extraInfo[(taskId + 2) % 3]);
                     SetFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);                
-                    CrossCoreSetFlag<SYNC_MODE2, PIPE_MTE3>(SYNC_V1_C2_FLAG[(taskId + 2) % 3]);
+                    CrossCoreSetFlag<2, PIPE_MTE3>(SYNC_V1_C2_FLAG[(taskId + 2) % 3]);
                 }       
             }
             if (taskId > 1) {
@@ -512,7 +511,7 @@ __aicore__ inline void FlashAttentionVarLenScoreSameAB<layOutType, hasPse, hasAt
                     } else {
                         this->IterateBmm2(extraInfo[(taskId + 2) % 3], this->bmm2);
                     }
-                    CrossCoreSetFlag<SYNC_MODE2, PIPE_FIX>(SYNC_C2_V2_FLAG[(taskId + 2) % 3]);
+                    CrossCoreSetFlag<2, PIPE_FIX>(SYNC_C2_V2_FLAG[(taskId + 2) % 3]);
                 }      
             }
             
@@ -530,7 +529,7 @@ __aicore__ inline void FlashAttentionVarLenScoreSameAB<layOutType, hasPse, hasAt
             CrossCoreWaitFlag(SYNC_C1_V1_FLAG[(taskId + 2) % 3]);
             this->ProcessVec1(extraInfo[(taskId + 2) % 3]);
             SetFlag<HardEvent::MTE3_MTE2>(eventIdMte3ToMte2);
-            CrossCoreSetFlag<SYNC_MODE2, PIPE_MTE3>(SYNC_V1_C2_FLAG[(taskId + 2) % 3]);
+            CrossCoreSetFlag<2, PIPE_MTE3>(SYNC_V1_C2_FLAG[(taskId + 2) % 3]);
         }
         if (taskId > 1) {
             if ASCEND_IS_AIV {
@@ -547,7 +546,7 @@ __aicore__ inline void FlashAttentionVarLenScoreSameAB<layOutType, hasPse, hasAt
             } else {
                 this->IterateBmm2(extraInfo[(taskId + 2) % 3], this->bmm2);
             }
-            CrossCoreSetFlag<SYNC_MODE2, PIPE_FIX>(SYNC_C2_V2_FLAG[(taskId + 2) % 3]);
+            CrossCoreSetFlag<2, PIPE_FIX>(SYNC_C2_V2_FLAG[(taskId + 2) % 3]);
         }     
         if (taskId > 1) {
             if ASCEND_IS_AIV {
