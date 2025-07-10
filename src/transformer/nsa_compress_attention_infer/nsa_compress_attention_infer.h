@@ -1131,8 +1131,10 @@ __aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::ComputeImpScoreVa
         if (taskId == loopCnt - 1) {
             AscendC::SetFlag<AscendC::HardEvent::MTE2_MTE3>(0); // softmax搬出等待score搬入结束
         }
+        AscendC::SetFlag<AscendC::HardEvent::MTE3_V>(1);
+        AscendC::WaitFlag<AscendC::HardEvent::MTE3_V>(1);
         LocalTensor<int32_t> tmpInfLocal = pslcTensor.template ReinterpretCast<int32_t>();
-        Duplicate(tmpInfLocal[0], FLOAT_TYPE_MASK, groupNum);
+        Duplicate(tmpInfLocal[0], FLOAT_TYPE_MASK, 128);
         PipeBarrier<PIPE_V>();
         int64_t outputOffsetTail = impScoreOutputGmOffset + startJ;
         blockLength = 1 * 4;
