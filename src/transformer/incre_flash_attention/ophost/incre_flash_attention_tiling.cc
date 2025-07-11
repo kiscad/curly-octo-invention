@@ -3021,7 +3021,8 @@ ge::graphStatus IFATiling::RunBigKernelTiling(IncreFlashAttentionContext &contex
     this->tilingDataPrefix_ = &tilingData.tilingPrefix;
     this->isWorkspace_ = isWorkspace;
 
-    if (this->context_->actualSeqLengths.tensor && !this->context_->actualSeqLengths.tensor->GetData<int64_t>()) {
+    if ((this->context_->actualSeqLengths.tensor && !this->context_->actualSeqLengths.tensor->GetData<int64_t>()) ||
+       (this->context_->actualSeqLengthsQ.tensor && !this->context_->actualSeqLengthsQ.tensor->GetData<int64_t>())) {
         this->isWorkspace_ = true;
         OPS_LOG_I(context_->opName, "IFA tiling sink.");
     }
