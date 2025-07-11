@@ -741,7 +741,7 @@ NsaCompressAttentionS1s2Bn2gs1SameAB<layOutType, hasAtten, hasTopkMask, INPUT_T,
             ImpScoreDstStride = static_cast<uint32_t>(isInfo.outerLoop * (this->s2Loop-1) * sizeof(float));
         }
         AscendC::DataCopyExtParams copyOutParams = {
-            static_cast<uint16_t>(this->vecS1BaseSize),
+            static_cast<uint16_t>(extraInfo.s1RealSize),
             static_cast<uint32_t>(this->scoreLoop * sizeof(float)),
             ImpScoreSrcStride,
             ImpScoreDstStride,
