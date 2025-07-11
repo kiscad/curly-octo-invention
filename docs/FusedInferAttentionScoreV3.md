@@ -255,7 +255,7 @@
       -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：
             - query的d只支持512/128；
             - 当query的d等于512时：
-                - queryRope配置时要求query的s为1-16、n为32、64、128，queryRope的shape中d为64，其余维度与query一致；
+                - queryRope配置时要求query的s为1-16、n为1、2、4、8、16、32、64、128，queryRope的shape中d为64，其余维度与query一致；
                 - keyRope配置时要求key的n为1，d为512，keyRope的shape中d为64，其余维度与key一致；
                 - sparse：Q_S等于1时只支持sparse=0且不传mask，Q_S大于1时只支持sparse=3且传入mask；
                 - key&value&keyRope支持ND和NZ输入，当输入NZ时，输入格式为[blockNum, N, D/16, blockSize, 16]；
