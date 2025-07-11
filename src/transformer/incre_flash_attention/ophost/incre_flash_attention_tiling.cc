@@ -2124,6 +2124,9 @@ bool IFATiling::CalcUbBmm()
         if (cubeMSize > maxMSize) {
             cubeMSize = maxMSize;
         }
+        if (amlaMode_ != IfaAmlaMode::DISABLE_AMLA) {
+            cubeMSize = Align(cubeMSize, 16U);
+        }
     }
     if (ropeFlag_) {
         mmResUbSize_ = sInnerSizeAlign_ * cubeMSize;
@@ -2693,7 +2696,7 @@ IfaAmlaMode IFATiling::GetAmlaMode()
     OPS_LOG_I(context_->opName, "input Key and Value format is NZ and blockSize_[%u], nNumOfQInOneGroup_[%u]",
         blockSize_, nNumOfQInOneGroup_);
     // 当前暂时只支持 大于24batch G128 MTP1,3 512对齐 走3buf模板
-    if ((blockSize_ == 128) && (nNumOfQInOneGroup_ % 16 == 0)) {
+    if (blockSize_ == 128) {
         return IfaAmlaMode::AMLA; // s1 * G <= 128 nz amla
     }
     return IfaAmlaMode::DISABLE_AMLA;
