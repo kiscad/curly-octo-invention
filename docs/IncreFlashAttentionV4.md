@@ -171,7 +171,6 @@ KV Cache是大模型推理性能优化的一个常用技术。采样时，Transf
     -   page attention使能场景下，以下场景输入S需要大于等于maxBlockNumPerSeq * blockSize
       - 使能 Attention mask，例如 mask shape为 \(B, 1, 1, S\)
       - 使能 pseShift，例如 pseShift shape为\(B, N, 1, S\)
-      - 使能伪量化 per-token模式：输入参数 antiquantScale和antiquantOffset 的shape均为\(2, B, S\)
 - kv左padding场景:
     -   kvCache的搬运起点计算公式为：Smax - kvPaddingSize - actualSeqLengths；kvCache的搬运终点计算公式为：Smax - kvPaddingSize。其中kvCache的搬运起点或终点小于0时，返回数据结果为全0。
     -   kvPaddingSize小于0时将被置为0。
