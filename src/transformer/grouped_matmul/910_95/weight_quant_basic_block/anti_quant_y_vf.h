@@ -23,7 +23,7 @@
 namespace MicroAPI = AscendC::MicroAPI;
 using AscendC::MicroAPI::RegTensor;
 
-namespace WeightQuantBatchMatmulV2 {
+namespace WeightQuantBatchMatmulV2::Arch35 {
 
 template <typename yType>
 struct LocalAddressYParam {
@@ -88,5 +88,5 @@ __aicore__ inline void AntiQuantYB32(LocalAddressYParam<yType> &localAddressPara
         }
     }
 }
-}  // namespace WeightQuantBatchMatmulV2
+}  // namespace WeightQuantBatchMatmulV2::Arch35
 #endif  // GROUPED_MATMUL_ANTI_QUANT_Y_VF_H

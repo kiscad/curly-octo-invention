@@ -45,8 +45,7 @@ using AscendC::MicroAPI::MaskReg;
 using AscendC::MicroAPI::RegTensor;
 using AscendC::MicroAPI::TypeGet;
 
-namespace WeightQuantBatchMatmulV2 {
-
+namespace WeightQuantBatchMatmulV2::Arch35 {
 template <typename xType, typename wType, typename antiQuantScaleType, typename yType, const WqmmConfig &wqmmConfig,
           const VecAntiQuantConfig &vecConfig>
 class BasicBlockLibVectorAntiQuantCompute {
@@ -145,11 +144,11 @@ private:
 
     constexpr static uint32_t C0_SIZE = IsSameType<xType, int8_t>::value ? C0_SIZE_B8 : BLOCK_CUBE;
 
-    constexpr static uint64_t UB_AVAILABLE_SIZE = 248 * INT8_DATA_BENCHMARK;
+    constexpr static uint64_t UB_AVAILABLE_SIZE = 248 * GetKBUnit<int8_t>();
 
-    constexpr static uint64_t ANTI_QUANT_Y_PER_TOKEN_SCALE_TOTAL_BUFFER_SIZE = 2 * FLOAT_DATA_BENCHMARK;
-    constexpr static uint64_t ANTI_QUANT_Y_PER_CHANNEL_SCALE_TOTAL_BUFFER_SIZE = 2 * FLOAT_DATA_BENCHMARK;
-    constexpr static uint64_t ANTI_QUANT_Y_BIAS_TOTAL_BUFFER_SIZE = 2 * FLOAT_DATA_BENCHMARK;
+    constexpr static uint64_t ANTI_QUANT_Y_PER_TOKEN_SCALE_TOTAL_BUFFER_SIZE = 2 * GetKBUnit<float>();
+    constexpr static uint64_t ANTI_QUANT_Y_PER_CHANNEL_SCALE_TOTAL_BUFFER_SIZE = 2 * GetKBUnit<float>();
+    constexpr static uint64_t ANTI_QUANT_Y_BIAS_TOTAL_BUFFER_SIZE = 2 * GetKBUnit<float>();
 
     constexpr static uint64_t UB_ANTI_QUANT_Y_BUFFER_NUM = DOUBLE_BUFFER_NUM;
 
@@ -209,20 +208,20 @@ BasicBlockLibVectorAntiQuantCompute<xType, wType, antiQuantScaleType, yType, wqm
             ubWeightInputLowBitTotalBuffer_ =
                 ubBuffer.template GetWithOffset<int8_t>(UB_BUFFER_INFO.weightInputLowbitUbTotalSize, 0);  // 174KB
             ubHighBitTotalBuffer_ = ubBuffer.template GetWithOffset<xType>(UB_BUFFER_INFO.highBitDataUbTotalSize,
-                                                                           174 * INT8_DATA_BENCHMARK);  // 33KB*2
+                                                                           174 * GetKBUnit<int8_t>());  // 33KB*2
             ubAntiQuantScaleTotalBuffer_ = ubBuffer.template GetWithOffset<antiQuantScaleType>(
-                UB_BUFFER_INFO.antiQuantScaleUbTotalSize, 240 * INT8_DATA_BENCHMARK);  // 4KB
+                UB_BUFFER_INFO.antiQuantScaleUbTotalSize, 240 * GetKBUnit<int8_t>());  // 4KB
             ubAntiQuantOffsetTotalBuffer_ = ubBuffer.template GetWithOffset<xType>(
-                UB_BUFFER_INFO.antiQuantOffsetUbTotalSize, 244 * INT8_DATA_BENCHMARK);  // 4KB
+                UB_BUFFER_INFO.antiQuantOffsetUbTotalSize, 244 * GetKBUnit<int8_t>());  // 4KB
         } else {
             ubWeightInputLowBitTotalBuffer_ =
-                ubBuffer.template GetWithOffset<int8_t>(UB_BUFFER_INFO.weightInputLowbitUbTotalSize, 0);  // 64KB
+                ubBuffer.template GetWithOffset<int8_t>(UB_BUFFER_INFO.weightInputLowbitUbTotalSize, 0);  // 112KB
             ubHighBitTotalBuffer_ = ubBuffer.template GetWithOffset<xType>(UB_BUFFER_INFO.highBitDataUbTotalSize,
-                                                                           64 * INT8_DATA_BENCHMARK);  // 32KB*4
+                                                                           112 * GetKBUnit<int8_t>());  // 32KB*4
             ubAntiQuantScaleTotalBuffer_ = ubBuffer.template GetWithOffset<antiQuantScaleType>(
-                UB_BUFFER_INFO.antiQuantScaleUbTotalSize, 192 * INT8_DATA_BENCHMARK);  // 4KB
+                UB_BUFFER_INFO.antiQuantScaleUbTotalSize, 240 * GetKBUnit<int8_t>());  // 4KB
             ubAntiQuantOffsetTotalBuffer_ = ubBuffer.template GetWithOffset<xType>(
-                UB_BUFFER_INFO.antiQuantOffsetUbTotalSize, 196 * INT8_DATA_BENCHMARK);  // 4KB
+                UB_BUFFER_INFO.antiQuantOffsetUbTotalSize, 244 * GetKBUnit<int8_t>());  // 4KB
         }
     }
 
@@ -248,26 +247,26 @@ BasicBlockLibVectorAntiQuantCompute<xType, wType, antiQuantScaleType, yType, wqm
         ubWeightInputLowBitTotalBuffer_ = ubBuffer.template GetWithOffset<int8_t>(
             UB_BUFFER_INFO.weightInputLowbitUbTotalSize, 0);  // 64KB*2 = 128KB
         ubHighBitTotalBuffer_ = ubBuffer.template GetWithOffset<xType>(UB_BUFFER_INFO.highBitDataUbTotalSize,
-                                                                       128 * INT8_DATA_BENCHMARK);  // 33KB*2 = 66KB
+                                                                       128 * GetKBUnit<int8_t>());  // 33KB*2 = 66KB
         ubAntiQuantScaleTotalBuffer_ =
             ubBuffer.template GetWithOffset<antiQuantScaleType>(UB_BUFFER_INFO.antiQuantScaleUbTotalSize,
-                                                                194 * INT8_DATA_BENCHMARK);  // 8KB
+                                                                194 * GetKBUnit<int8_t>());  // 8KB
 
         ubAntiQuantScaleAfterCastTotalBuffer_ =
             ubBuffer.template GetWithOffset<xType>(UB_BUFFER_INFO.antiQuantScaleAfterCastUbTotalSize,
-                                                   202 * INT8_DATA_BENCHMARK);  // 32KB
+                                                   202 * GetKBUnit<int8_t>());  // 32KB
     } else {
         ubWeightInputLowBitTotalBuffer_ = ubBuffer.template GetWithOffset<int8_t>(
             UB_BUFFER_INFO.weightInputLowbitUbTotalSize, 0);  // 16KB * 4 = 64KB
         ubHighBitTotalBuffer_ = ubBuffer.template GetWithOffset<xType>(UB_BUFFER_INFO.highBitDataUbTotalSize,
-                                                                       64 * INT8_DATA_BENCHMARK);  // 128KB
+                                                                       64 * GetKBUnit<int8_t>());  // 128KB
         ubAntiQuantScaleTotalBuffer_ =
             ubBuffer.template GetWithOffset<antiQuantScaleType>(UB_BUFFER_INFO.antiQuantScaleUbTotalSize,
-                                                                192 * INT8_DATA_BENCHMARK);  // 8KB
+                                                                192 * GetKBUnit<int8_t>());  // 8KB
 
         ubAntiQuantScaleAfterCastTotalBuffer_ =
             ubBuffer.template GetWithOffset<xType>(UB_BUFFER_INFO.antiQuantScaleAfterCastUbTotalSize,
-                                                   200 * INT8_DATA_BENCHMARK);  // 16KB
+                                                   200 * GetKBUnit<int8_t>());  // 16KB
     }
 }
 
@@ -295,18 +294,18 @@ BasicBlockLibVectorAntiQuantCompute<xType, wType, antiQuantScaleType, yType, wqm
                                                 highBitUbOffset);  // 32 * 3KB = 96KB
     ubAntiQuantScaleTotalBuffer_ = ubBuffer.template GetWithOffset<antiQuantScaleType>(
         UB_BUFFER_INFO.antiQuantScaleUbTotalSize,
-        highBitUbOffset + 96 * INT8_DATA_BENCHMARK);  // 4 * 3 = 12KB
+        highBitUbOffset + 96 * GetKBUnit<int8_t>());  // 4 * 3 = 12KB
     ubAntiQuantYPerTokenScaleTotalBuffer_ =
         ubBuffer.template GetWithOffset<float>(ANTI_QUANT_Y_PER_TOKEN_SCALE_TOTAL_BUFFER_SIZE,
-                                               highBitUbOffset + 108 * INT8_DATA_BENCHMARK);  // 1 * 2 = 2KB
+                                               highBitUbOffset + 108 * GetKBUnit<int8_t>());  // 1 * 2 = 2KB
     ubAntiQuantYPerChannelScaleTotalBuffer_ =
         ubBuffer.template GetWithOffset<float>(ANTI_QUANT_Y_PER_CHANNEL_SCALE_TOTAL_BUFFER_SIZE,
-                                               highBitUbOffset + 110 * INT8_DATA_BENCHMARK);  // 1 * 2 = 2KB
+                                               highBitUbOffset + 110 * GetKBUnit<int8_t>());  // 1 * 2 = 2KB
     ubAntiQuantYBiasTotalBuffer_ =
         ubBuffer.template GetWithOffset<float>(ANTI_QUANT_Y_BIAS_TOTAL_BUFFER_SIZE,
-                                               highBitUbOffset + 112 * INT8_DATA_BENCHMARK);  // 1 * 2 = 2KB
+                                               highBitUbOffset + 112 * GetKBUnit<int8_t>());  // 1 * 2 = 2KB
     ubAntiQuantScaleMaskBuffer_ = ubBuffer.template GetWithOffset<uint64_t>(
-        UB_BUFFER_INFO.antiQuantScaleMaskBufferSize, highBitUbOffset + 114 * INT8_DATA_BENCHMARK);
+        UB_BUFFER_INFO.antiQuantScaleMaskBufferSize, highBitUbOffset + 114 * GetKBUnit<int8_t>());
     ubAntiQuantScaleMaskBuffer_.SetValue(0, 0x00000000ffffffff);
     ubAntiQuantScaleMaskBuffer_.SetValue(1, 0x00000000ffffffff);
     ubAntiQuantScaleMaskBuffer_.SetValue(2, 0x00000000ffffffff);
@@ -1140,6 +1139,6 @@ BasicBlockLibVectorAntiQuantCompute<xType, wType, antiQuantScaleType, yType, wqm
         }
     }
 }
-}  // namespace WeightQuantBatchMatmulV2
+}  // namespace WeightQuantBatchMatmulV2::Arch35
 
 #endif  // GROUPED_MATMUL_WEIGHT_QUANT_VEC_COMPUTE_H

@@ -26,7 +26,7 @@ using AscendC::MicroAPI::AddrReg;
 using AscendC::MicroAPI::MaskReg;
 using AscendC::MicroAPI::RegTensor;
 
-namespace WeightQuantBatchMatmulV2 {
+namespace WeightQuantBatchMatmulV2::Arch35 {
 
 template <typename xType, typename wType>
 struct LocalAddressParam {
@@ -562,5 +562,5 @@ __aicore__ inline void AntiQuantInt4NdKn(__local_mem__ xType *antiQuantScaleBase
     }
 }
 
-}  // namespace WeightQuantBatchMatmulV2
+}  // namespace WeightQuantBatchMatmulV2::Arch35
 #endif  // GROUPED_MATMUL_WEIGHT_QUANT_BASIC_BLOCK_VF_ND_H

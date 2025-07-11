@@ -18,14 +18,14 @@
 #include "../../grouped_matmul.h"
 #include "weight_quant_vcv_basic_block.h"
 
-using WeightQuantBatchMatmulV2::BasicBlockControlParam;
-using WeightQuantBatchMatmulV2::BasicBlockOffsetParam;
-using WeightQuantBatchMatmulV2::CeilDiv;
-using WeightQuantBatchMatmulV2::DOUBLE_BUFFER_NUM;
-using WeightQuantBatchMatmulV2::QUADRUPLE_BUFFER_NUM;
-using WeightQuantBatchMatmulV2::VecAntiQuantConfig;
-using WeightQuantBatchMatmulV2::WeightQuantVcvMatmulBasicBlock;
-using WeightQuantBatchMatmulV2::WqmmConfig;
+using WeightQuantBatchMatmulV2::Arch35::BasicBlockControlParam;
+using WeightQuantBatchMatmulV2::Arch35::BasicBlockOffsetParam;
+using WeightQuantBatchMatmulV2::Arch35::CeilDiv;
+using WeightQuantBatchMatmulV2::Arch35::DOUBLE_BUFFER_NUM;
+using WeightQuantBatchMatmulV2::Arch35::QUADRUPLE_BUFFER_NUM;
+using WeightQuantBatchMatmulV2::Arch35::VecAntiQuantConfig;
+using WeightQuantBatchMatmulV2::Arch35::WeightQuantVcvMatmulBasicBlock;
+using WeightQuantBatchMatmulV2::Arch35::WqmmConfig;
 
 namespace GROUPED_MATMUL {
 

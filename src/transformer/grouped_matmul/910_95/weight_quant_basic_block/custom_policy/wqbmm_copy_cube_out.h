@@ -16,7 +16,7 @@
 #define WQBMM_COPY_CUBE_OUT_H
 #include "lib/matmul_intf.h"
 
-namespace WeightQuantBatchMatmulV2 {
+namespace WeightQuantBatchMatmulV2::Arch35 {
 template <typename IMPL, class A_TYPE, class B_TYPE, class C_TYPE, const auto &MM_CFG,
           typename = std::enable_if_t<!AscendC::Impl::Detail::MatmulFeatureTrait<MM_CFG>::IsNeedUB()>>
 class WQBmmCustomCopyCubeOut {
@@ -94,5 +94,5 @@ private:
     }
 };
 
-}  // namespace WeightQuantBatchMatmulV2
+}  // namespace WeightQuantBatchMatmulV2::Arch35
 #endif  // WQBMM_COPY_CUBE_OUT_H

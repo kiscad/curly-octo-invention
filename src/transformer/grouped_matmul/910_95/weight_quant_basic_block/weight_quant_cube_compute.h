@@ -36,26 +36,12 @@ using AscendC::WaitFlag;
 using matmul::MatmulImpl;
 using matmul::MatmulType;
 
-namespace WeightQuantBatchMatmulV2 {
+namespace WeightQuantBatchMatmulV2::Arch35 {
+
 #define WQBMM_CUBE_COMPUTE_TEMPLATE_PARAM \
     template <typename xType, typename biasType, typename yType, const WqmmConfig &wqmmConfig, typename MatmulImplType>
 
 #define WQBMM_CUBE_COMPUTE_CLASS WeightQuantBatchMatmulV2CubeCompute<xType, biasType, yType, wqmmConfig, MatmulImplType>
-
-template <typename xType>
-constexpr uint32_t GetKBUnit()
-{
-    if (IsSameType<xType, int4b_t>::value) {
-        return INT4_DATA_BENCHMARK;
-    }
-    if (IsSameType<xType, int8_t>::value) {
-        return INT8_DATA_BENCHMARK;
-    }
-    if (IsSameType<xType, float>::value) {
-        return FLOAT_DATA_BENCHMARK;
-    }
-    return HALF_DATA_BENCHMARK;
-}
 
 WQBMM_CUBE_COMPUTE_TEMPLATE_PARAM
 class WeightQuantBatchMatmulV2CubeCompute {
@@ -80,6 +66,10 @@ private:
     __aicore__ inline void PreloadA(uint64_t aPreloadSize, const LocalTensor<xType> &perloadBuffer,
                                     const TCubeTiling *__restrict matmulTiling);
     __aicore__ inline void InitSync();
+    __aicore__ inline uint64_t CheckMaxSpace(const BasicBlockOffsetParam &param);
+    __aicore__ inline void CopyAGmToL1SingleBuffer(const BasicBlockOffsetParam &param, int64_t kaGmOffset,
+                                                   int64_t kbL1RealSize, int64_t biasRealN, uint64_t cvLoopIdx,
+                                                   int64_t aGmOffset);
 
     int8_t al1DbNum_;
     bool isBias_;
@@ -87,6 +77,9 @@ private:
     static constexpr uint32_t KB_UNIT = GetKBUnit<xType>();
 
     MatmulImplType mmObj_;
+
+    uint64_t aL1Count_;
+    uint64_t aL1MaxHalfCount_;
 
     AscendC::TEventID cubeEventIdsMte1ToMte2_[DOUBLE_BUFFER_NUM];
     AscendC::TEventID cubeEventIdMte2ToMte1_;
@@ -103,6 +96,16 @@ private:
 };
 
 WQBMM_CUBE_COMPUTE_TEMPLATE_PARAM
+__aicore__ inline uint64_t WQBMM_CUBE_COMPUTE_CLASS::CheckMaxSpace(const BasicBlockOffsetParam &param)
+{
+    uint64_t maxSpace = aL1MaxHalfCount_ * param.kbL1Size * CeilAlign(param.mL1Size, static_cast<uint64_t>(BLOCK_CUBE));
+    if (param.kbL1Size > 0 && param.kSize % param.kbL1Size == 0 && !wqmmConfig.aTrans && maxSpace <= aF16L1DbOffset_) {
+        return maxSpace;
+    }
+    return 0;
+}
+
+WQBMM_CUBE_COMPUTE_TEMPLATE_PARAM
 __aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::LaunchMatmul(const LocalTensor<xType> &weightF16L1, int64_t kbOffset,
                                                               uint64_t kbL1RealSize, const BasicBlockOffsetParam &param,
                                                               uint64_t cvLoopIdx)
@@ -112,8 +115,26 @@ __aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::LaunchMatmul(const LocalTensor<
                        CeilAlign(kbL1RealSize, static_cast<uint64_t>(BLOCK_CUBE)),
                        CeilAlign(kbL1RealSize, static_cast<uint64_t>(BLOCK_CUBE)), param.nSize);
     if (al1DbNum_ == SINGLE_BUFFER_NUM) {
-        mmObj_.SetTensorA(aF16L1_[CeilAlign(param.mL1Size, static_cast<uint64_t>(BLOCK_CUBE)) * kbOffset],
-                          wqmmConfig.aTrans);
+        uint64_t maxSpace = CheckMaxSpace(param);
+        if (maxSpace > 0) {
+            // block = kbOffset / param.kbL1Size 计算是在第几块
+            // blockOffset = block / 2 确定从A0还是A1读取数据后，在块内的偏移，单位是块
+            // k = blockOffset * param.kbL1Size 当前块内的偏移量kOffset，单位是元素
+            // 将block和blockOffset带入，计算k
+            // k = (kbOffset / param.kbL1Size) / 2 * param.kbL1Size
+            // 块内偏移量 = m * k
+            // 举例：
+            // L1A: |0|2|4|      |1|3|
+            //      |A0:0~128KB  |A1:128KB~256KB|
+            // 第5块（block = 5），在A1中偏移为3（blockOffset = 3），块内偏移量为m * (3 * k)
+            mmObj_.SetTensorA(aF16L1_[(cvLoopIdx & 1) * aF16L1DbOffset_ +
+                                      CeilAlign(param.mL1Size, static_cast<uint64_t>(BLOCK_CUBE)) *
+                                          (static_cast<uint64_t>(kbOffset) / (param.kbL1Size * 2) * param.kbL1Size)],
+                              wqmmConfig.aTrans);
+        } else {
+            mmObj_.SetTensorA(aF16L1_[CeilAlign(param.mL1Size, static_cast<uint64_t>(BLOCK_CUBE)) * kbOffset],
+                              wqmmConfig.aTrans);
+        }
     } else {
         mmObj_.SetTensorA(aF16L1_[(cvLoopIdx & 1) * aF16L1DbOffset_], wqmmConfig.aTrans);
     }
@@ -161,33 +182,37 @@ __aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::SetMTE1ToMTE2(uint64_t cvLoopId
 }
 
 WQBMM_CUBE_COMPUTE_TEMPLATE_PARAM
-__aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::CopyAAndBiasGmToL1(const BasicBlockOffsetParam &param,
-                                                                    int64_t kaGmOffset, int64_t kbL1RealSize,
-                                                                    int64_t biasRealN, uint64_t cvLoopIdx)
+__aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::CopyAGmToL1SingleBuffer(const BasicBlockOffsetParam &param,
+                                                                         int64_t kaGmOffset, int64_t kbL1RealSize,
+                                                                         int64_t biasRealN, uint64_t cvLoopIdx,
+                                                                         int64_t aGmOffset)
 {
-    if (al1DbNum_ > SINGLE_BUFFER_NUM || (al1DbNum_ == SINGLE_BUFFER_NUM && kaGmOffset == 0)) {
-        int64_t aGmOffset;
-        if constexpr (!wqmmConfig.aTrans) {
-            aGmOffset = param.mOffset * param.kSize + kaGmOffset;
-        } else {
-            aGmOffset = kaGmOffset * param.mSize + param.mOffset;
-        }
-        int64_t al1Offset = 0;
-        uint64_t kaL1Len = param.kSize;
-        if (al1DbNum_ > SINGLE_BUFFER_NUM) {
-            al1Offset = (cvLoopIdx & 1) * aF16L1DbOffset_;
-            kaL1Len = kbL1RealSize;
-        }
+    AscendC::Nd2NzParams nd2nzParams;
+    uint64_t maxSpace = CheckMaxSpace(param);
+    if (maxSpace > 0) {
+        nd2nzParams.ndNum = aL1MaxHalfCount_;
+        nd2nzParams.nValue = param.mL1Size;
+        nd2nzParams.dValue = param.kbL1Size;
+        nd2nzParams.srcDValue = param.kSize;
+        nd2nzParams.srcNdMatrixStride = 2 * nd2nzParams.dValue;
+        nd2nzParams.dstNzC0Stride = CeilAlign(nd2nzParams.nValue, static_cast<uint16_t>(BLOCK_CUBE));
+        nd2nzParams.dstNzNStride = 1;
+        nd2nzParams.dstNzMatrixStride =
+            nd2nzParams.dstNzC0Stride * CeilAlign(nd2nzParams.dValue, static_cast<uint32_t>(BLOCK_CUBE));
+        DataCopy(aF16L1_[(cvLoopIdx & 1) * aF16L1DbOffset_], xGlobal_[aGmOffset], nd2nzParams);
 
-        AscendC::Nd2NzParams nd2nzParams;
+        nd2nzParams.ndNum = aL1Count_ - aL1MaxHalfCount_;
+        DataCopy(aF16L1_[((cvLoopIdx + 1) & 1) * aF16L1DbOffset_], xGlobal_[aGmOffset + nd2nzParams.dValue],
+                 nd2nzParams);
+    } else {
         nd2nzParams.ndNum = 1;
         if constexpr (wqmmConfig.aTrans) {
-            nd2nzParams.nValue = kaL1Len;
+            nd2nzParams.nValue = param.kSize;
             nd2nzParams.dValue = param.mL1Size;
             nd2nzParams.srcDValue = param.mSize;
         } else {
             nd2nzParams.nValue = param.mL1Size;
-            nd2nzParams.dValue = kaL1Len;
+            nd2nzParams.dValue = param.kSize;
             nd2nzParams.srcDValue = param.kSize;
         }
         nd2nzParams.srcNdMatrixStride = 0;
@@ -195,7 +220,42 @@ __aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::CopyAAndBiasGmToL1(const BasicB
         nd2nzParams.dstNzNStride = 1;
         nd2nzParams.dstNzMatrixStride = 0;
 
-        DataCopy(aF16L1_[al1Offset], xGlobal_[aGmOffset], nd2nzParams);
+        DataCopy(aF16L1_, xGlobal_[aGmOffset], nd2nzParams);
+    }
+}
+
+WQBMM_CUBE_COMPUTE_TEMPLATE_PARAM
+__aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::CopyAAndBiasGmToL1(const BasicBlockOffsetParam &param,
+                                                                    int64_t kaGmOffset, int64_t kbL1RealSize,
+                                                                    int64_t biasRealN, uint64_t cvLoopIdx)
+{
+    int64_t aGmOffset;
+    if constexpr (!wqmmConfig.aTrans) {
+        aGmOffset = param.mOffset * param.kSize + kaGmOffset;
+    } else {
+        aGmOffset = kaGmOffset * param.mSize + param.mOffset;
+    }
+
+    if (al1DbNum_ > SINGLE_BUFFER_NUM) {
+        AscendC::Nd2NzParams nd2nzParams;
+        nd2nzParams.ndNum = 1;
+        if constexpr (wqmmConfig.aTrans) {
+            nd2nzParams.nValue = kbL1RealSize;
+            nd2nzParams.dValue = param.mL1Size;
+            nd2nzParams.srcDValue = param.mSize;
+        } else {
+            nd2nzParams.nValue = param.mL1Size;
+            nd2nzParams.dValue = kbL1RealSize;
+            nd2nzParams.srcDValue = param.kSize;
+        }
+        nd2nzParams.srcNdMatrixStride = 0;
+        nd2nzParams.dstNzC0Stride = CeilAlign(nd2nzParams.nValue, static_cast<uint16_t>(BLOCK_CUBE));
+        nd2nzParams.dstNzNStride = 1;
+        nd2nzParams.dstNzMatrixStride = 0;
+
+        DataCopy(aF16L1_[(cvLoopIdx & 1) * aF16L1DbOffset_], xGlobal_[aGmOffset], nd2nzParams);
+    } else if (al1DbNum_ == SINGLE_BUFFER_NUM && kaGmOffset == 0) {
+        CopyAGmToL1SingleBuffer(param, kaGmOffset, kbL1RealSize, biasRealN, cvLoopIdx, aGmOffset);
     }
 
     // bias仅与n有关，与k无关，所以只需要拷贝一次
@@ -283,37 +343,37 @@ __aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::Init(TBuf<TPosition::TSCM> &l1T
                                                       uint64_t aPreloadSize, const TCubeTiling *__restrict matmulTiling,
                                                       AscendC::TPipe *tPipe)
 {
-    // L1空间分配策略：当前L1上默认B为两块buffer
-    //(1) L1上只有A和B，不包含bias和quantScale
-    //  ① AL1 使能 2 buffer 时
-    //    L1 (0~256KB):   WeightL1_P0 | AL1_P0 |
-    //    L1 (256~512KB): AL1_P1 | WeightL1_P1 |
-    //  ② AL1 使能 1 buffer 时
-    //    L1 (0~512KB):   WeightL1_P0 | AL1_P0 | WeightL1_P1|
-    // (2) L1上有bias或quantScale, quantScale预留
-    //  ① AL1 使能 2 buffer 时
-    //    L1 (0~512KB):   WeightL1_P0 | Bias_P0(4KB) |AL1_P0 | AL1_P1 | Bias_P0(4KB) | WeightL1_P1 | quantScale(8KB)
-    //  ② AL1 使能 1 buffer 时
-    //    L1 (0~512KB):   WeightL1_P0 | Bias_P0(4KB) |AL1_P0 | Bias_P0(4KB) | WeightL1_P1 | quantScale(8KB)
+    // (1) y 数据类型为 int8 时，quantScale需要预留一份空间
+    //  ① 有bias
+    //  L1 (0~512KB): WeightL1_P0(128KB) | Bias_P0(4KB) | AL1_P0(120KB) | AL1_P1(120KB) | Bias_P1(4KB) | WeightL1_P1(128KB) | quantScale(8KB)
+    //  ② 无bias
+    //  L1 (0~512KB): WeightL1_P0(128KB) | AL1_P0(124KB) | AL1_P1(124KB) | WeightL1_P1(128KB) | quantScale(8KB)
+    // (2) L1 上有bias时:
+    //  L1 (0~512KB): WeightL1_P0(128KB) | Bias_P0(4KB) | AL1_P0(124KB) | AL1_P1(124KB) | Bias_P1(4KB) | WeightL1_P1(128KB)
+    // (3) 其他场景时
+    //  L1 (0~512KB): WeightL1_P0(128KB) | AL1_P0(128KB) | AL1_P1(128KB) | WeightL1_P1(128KB)
 
     uint64_t biasL1Space = matmulTiling->isBias ? 4 * KB_UNIT : 0;  // bias单块分配4K空间
     uint64_t aF16L1Offset = weightL1Space + biasL1Space;            // A要跳过WeightL1_P0 + Bias_P0
-    if (matmulTiling->isBias || IsSameType<yType, int8_t>::value) {
+    if constexpr (IsSameType<yType, int8_t>::value) {
         uint64_t aF16L1Space = 504 * KB_UNIT - DOUBLE_BUFFER_NUM * aF16L1Offset;  // L1上A可占据剩余空间
         aF16L1DbOffset_ = aF16L1Space >> 1;
-        if (matmulTiling->isBias) {
-            if constexpr (IsSameType<biasType, float>::value) {
-                biasL1_ = l1Tbuf.Get<biasType>()[weightL1Space >> 1];
-                biasL1DbOffset_ = (aF16L1Space + biasL1Space) >> 1;
-            } else {
-                biasL1_ = l1Tbuf.Get<biasType>()[weightL1Space];
-                biasL1DbOffset_ = aF16L1Space + biasL1Space;
-            }
+    } else if (matmulTiling->isBias) {
+        uint64_t aF16L1Space = L1_SIZE * KB_UNIT - DOUBLE_BUFFER_NUM * aF16L1Offset;  // L1上A可占据剩余空间
+        aF16L1DbOffset_ = aF16L1Space >> 1;
+        if constexpr (IsSameType<biasType, float>::value) {
+            biasL1_ = l1Tbuf.Get<biasType>()[weightL1Space >> 1];
+            biasL1DbOffset_ = (aF16L1Space + biasL1Space) >> 1;
+        } else {
+            biasL1_ = l1Tbuf.Get<biasType>()[weightL1Space];
+            biasL1DbOffset_ = aF16L1Space + biasL1Space;
         }
     } else {
         aF16L1DbOffset_ = 256 * KB_UNIT - weightL1Space;
     }
     aF16L1_ = l1Tbuf.Get<xType>()[aF16L1Offset];
+    aL1Count_ = matmulTiling->Ka / (matmulTiling->baseK * matmulTiling->stepKb);
+    aL1MaxHalfCount_ = CeilDiv(aL1Count_, static_cast<uint64_t>(DOUBLE_BUFFER_NUM));
 
     PreloadA(aPreloadSize, aF16L1_, matmulTiling);
     uint64_t kaL1Size = matmulTiling->stepKa * matmulTiling->baseK;
@@ -351,5 +411,5 @@ __aicore__ inline void WQBMM_CUBE_COMPUTE_CLASS::GetTensorC(LocalTensor<yType> &
     mmObj_.GetTensorC(yUb, 0, true);
 #endif
 }
-}  // namespace WeightQuantBatchMatmulV2
+}  // namespace WeightQuantBatchMatmulV2::Arch35
 #endif

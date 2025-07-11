@@ -20,7 +20,7 @@
 #include "lib/matmul_intf.h"
 #include "tool.h"
 
-namespace WeightQuantBatchMatmulV2 {
+namespace WeightQuantBatchMatmulV2::Arch35 {
 
 constexpr static uint16_t WEIGHT_F16_UB_NZ_STRIDE = 65;
 constexpr int16_t SHIFT_FOR_BF16 = 1;
@@ -100,16 +100,16 @@ template <const VecAntiQuantConfig &vecConfig>
 __aicore__ constexpr UbBufferInfo GetNzBufferInfo()
 {
     return {.ubWeightOutputHighBitBufferNum = QUADRUPLE_BUFFER_NUM,
-            .weightInputLowbitUbTotalSize = 64 * INT8_DATA_BENCHMARK,  // 64KB
-            .highBitDataUbTotalSize = 128 * HALF_DATA_BENCHMARK,       // 128KB
-            .antiQuantScaleUbTotalSize = 4 * HALF_DATA_BENCHMARK,      // 4KB
+            .weightInputLowbitUbTotalSize = 112 * GetKBUnit<int8_t>(),  // 112KB
+            .highBitDataUbTotalSize = 128 * GetKBUnit<half>(),          // 128KB
+            .antiQuantScaleUbTotalSize = 4 * GetKBUnit<half>(),         // 4KB
             .antiQuantScaleAfterCastUbTotalSize = 0,
-            .antiQuantOffsetUbTotalSize = 4 * HALF_DATA_BENCHMARK,  // 4KB
-            .weightInputLowBitUbSingleBufferSize = 64 * INT8_DATA_BENCHMARK / vecConfig.ubMte2BufferNum,
-            .antiQuantScaleUbSingleBufferSize = 4 * HALF_DATA_BENCHMARK / vecConfig.ubMte2BufferNum,
+            .antiQuantOffsetUbTotalSize = 4 * GetKBUnit<half>(),  // 4KB
+            .weightInputLowBitUbSingleBufferSize = 112 * GetKBUnit<int8_t>() / vecConfig.ubMte2BufferNum,
+            .antiQuantScaleUbSingleBufferSize = 4 * GetKBUnit<half>() / vecConfig.ubMte2BufferNum,
             .antiQuantScaleAfterCastUbSingleBufferSize = 0,
-            .antiQuantOffsetUbSingleBufferSize = 4 * HALF_DATA_BENCHMARK / vecConfig.ubMte2BufferNum,
-            .highBitDataUbSingleBufferSize = 128 * INT8_DATA_BENCHMARK / QUADRUPLE_BUFFER_NUM,
+            .antiQuantOffsetUbSingleBufferSize = 4 * GetKBUnit<half>() / vecConfig.ubMte2BufferNum,
+            .highBitDataUbSingleBufferSize = 128 * GetKBUnit<half>() / QUADRUPLE_BUFFER_NUM,
             .antiQuantScaleMaskBufferSize = 0};
 }
 
@@ -117,16 +117,16 @@ template <const VecAntiQuantConfig &vecConfig>
 __aicore__ constexpr UbBufferInfo GetS8S4NzBufferInfo()
 {
     return {.ubWeightOutputHighBitBufferNum = QUADRUPLE_BUFFER_NUM,
-            .weightInputLowbitUbTotalSize = 96 * INT8_DATA_BENCHMARK,  // 96KB
-            .highBitDataUbTotalSize = 128 * INT8_DATA_BENCHMARK,       // 128KB
-            .antiQuantScaleUbTotalSize = 12 * HALF_DATA_BENCHMARK,     // 12KB
+            .weightInputLowbitUbTotalSize = 96 * GetKBUnit<int8_t>(),  // 96KB
+            .highBitDataUbTotalSize = 128 * GetKBUnit<int8_t>(),       // 128KB
+            .antiQuantScaleUbTotalSize = 12 * GetKBUnit<half>(),       // 12KB
             .antiQuantScaleAfterCastUbTotalSize = 0,
             .antiQuantOffsetUbTotalSize = 0,
-            .weightInputLowBitUbSingleBufferSize = 96 * INT8_DATA_BENCHMARK / vecConfig.ubMte2BufferNum,  // 32KB
-            .antiQuantScaleUbSingleBufferSize = 12 * HALF_DATA_BENCHMARK / vecConfig.ubMte2BufferNum,     // 4KB
+            .weightInputLowBitUbSingleBufferSize = 96 * GetKBUnit<int8_t>() / vecConfig.ubMte2BufferNum,  // 32KB
+            .antiQuantScaleUbSingleBufferSize = 12 * GetKBUnit<half>() / vecConfig.ubMte2BufferNum,       // 4KB
             .antiQuantScaleAfterCastUbSingleBufferSize = 0,
             .antiQuantOffsetUbSingleBufferSize = 0,
-            .highBitDataUbSingleBufferSize = 128 * INT8_DATA_BENCHMARK / QUADRUPLE_BUFFER_NUM,  // 32KB
+            .highBitDataUbSingleBufferSize = 128 * GetKBUnit<int8_t>() / QUADRUPLE_BUFFER_NUM,  // 32KB
             .antiQuantScaleMaskBufferSize = 32 / sizeof(uint64_t)};                             // 32B (4个uint64)
 }
 
@@ -134,16 +134,16 @@ template <const VecAntiQuantConfig &vecConfig>
 __aicore__ constexpr UbBufferInfo GetNdBufferInfo()
 {
     return {.ubWeightOutputHighBitBufferNum = DOUBLE_BUFFER_NUM,
-            .weightInputLowbitUbTotalSize = 174 * INT8_DATA_BENCHMARK,  // 174KB
-            .highBitDataUbTotalSize = 66 * HALF_DATA_BENCHMARK,         // 66KB
-            .antiQuantScaleUbTotalSize = 4 * HALF_DATA_BENCHMARK,       // 4KB
+            .weightInputLowbitUbTotalSize = 174 * GetKBUnit<int8_t>(),  // 174KB
+            .highBitDataUbTotalSize = 66 * GetKBUnit<half>(),           // 66KB
+            .antiQuantScaleUbTotalSize = 4 * GetKBUnit<half>(),         // 4KB
             .antiQuantScaleAfterCastUbTotalSize = 0,
-            .antiQuantOffsetUbTotalSize = 4 * HALF_DATA_BENCHMARK,  // 4KB
-            .weightInputLowBitUbSingleBufferSize = 174 * INT8_DATA_BENCHMARK / vecConfig.ubMte2BufferNum,
-            .antiQuantScaleUbSingleBufferSize = 4 * HALF_DATA_BENCHMARK / vecConfig.ubMte2BufferNum,
+            .antiQuantOffsetUbTotalSize = 4 * GetKBUnit<half>(),  // 4KB
+            .weightInputLowBitUbSingleBufferSize = 174 * GetKBUnit<int8_t>() / vecConfig.ubMte2BufferNum,
+            .antiQuantScaleUbSingleBufferSize = 4 * GetKBUnit<half>() / vecConfig.ubMte2BufferNum,
             .antiQuantScaleAfterCastUbSingleBufferSize = 0,
-            .antiQuantOffsetUbSingleBufferSize = 4 * HALF_DATA_BENCHMARK / vecConfig.ubMte2BufferNum,
-            .highBitDataUbSingleBufferSize = 66 * HALF_DATA_BENCHMARK / DOUBLE_BUFFER_NUM,
+            .antiQuantOffsetUbSingleBufferSize = 4 * GetKBUnit<half>() / vecConfig.ubMte2BufferNum,
+            .highBitDataUbSingleBufferSize = 66 * GetKBUnit<half>() / DOUBLE_BUFFER_NUM,
             .antiQuantScaleMaskBufferSize = 0};
 }
 
@@ -151,16 +151,16 @@ template <const VecAntiQuantConfig &vecConfig>
 __aicore__ constexpr UbBufferInfo GetMxFp4NdBufferInfo()
 {
     return {.ubWeightOutputHighBitBufferNum = DOUBLE_BUFFER_NUM,
-            .weightInputLowbitUbTotalSize = 128 * INT8_DATA_BENCHMARK,       // 128KB
-            .highBitDataUbTotalSize = 66 * HALF_DATA_BENCHMARK,              // 66KB
-            .antiQuantScaleUbTotalSize = 8 * INT8_DATA_BENCHMARK,            // 8KB
-            .antiQuantScaleAfterCastUbTotalSize = 32 * HALF_DATA_BENCHMARK,  // 32KB
+            .weightInputLowbitUbTotalSize = 128 * GetKBUnit<int8_t>(),     // 128KB
+            .highBitDataUbTotalSize = 66 * GetKBUnit<half>(),              // 66KB
+            .antiQuantScaleUbTotalSize = 8 * GetKBUnit<int8_t>(),          // 8KB
+            .antiQuantScaleAfterCastUbTotalSize = 32 * GetKBUnit<half>(),  // 32KB
             .antiQuantOffsetUbTotalSize = 0,
-            .weightInputLowBitUbSingleBufferSize = 128 * INT8_DATA_BENCHMARK / vecConfig.ubMte2BufferNum,
-            .antiQuantScaleUbSingleBufferSize = 8 * INT8_DATA_BENCHMARK / vecConfig.ubMte2BufferNum,
-            .antiQuantScaleAfterCastUbSingleBufferSize = 32 * HALF_DATA_BENCHMARK / vecConfig.ubMte2BufferNum,
+            .weightInputLowBitUbSingleBufferSize = 128 * GetKBUnit<int8_t>() / vecConfig.ubMte2BufferNum,
+            .antiQuantScaleUbSingleBufferSize = 8 * GetKBUnit<int8_t>() / vecConfig.ubMte2BufferNum,
+            .antiQuantScaleAfterCastUbSingleBufferSize = 32 * GetKBUnit<half>() / vecConfig.ubMte2BufferNum,
             .antiQuantOffsetUbSingleBufferSize = 0,
-            .highBitDataUbSingleBufferSize = 66 * HALF_DATA_BENCHMARK / DOUBLE_BUFFER_NUM,
+            .highBitDataUbSingleBufferSize = 66 * GetKBUnit<half>() / DOUBLE_BUFFER_NUM,
             .antiQuantScaleMaskBufferSize = 0};
 }
 
@@ -168,16 +168,16 @@ template <const VecAntiQuantConfig &vecConfig>
 __aicore__ constexpr UbBufferInfo GetMxFp4NzBufferInfo()
 {
     return {.ubWeightOutputHighBitBufferNum = QUADRUPLE_BUFFER_NUM,
-            .weightInputLowbitUbTotalSize = 64 * INT8_DATA_BENCHMARK,       // 64KB
-            .highBitDataUbTotalSize = 128 * HALF_DATA_BENCHMARK,            // 128KB
-            .antiQuantScaleUbTotalSize = 8 * INT8_DATA_BENCHMARK,           // 8KB
-            .antiQuantScaleAfterCastUbTotalSize = 16 * HALF_DATA_BENCHMARK,  // 16KB
+            .weightInputLowbitUbTotalSize = 64 * GetKBUnit<int8_t>(),      // 64KB
+            .highBitDataUbTotalSize = 128 * GetKBUnit<half>(),             // 128KB
+            .antiQuantScaleUbTotalSize = 8 * GetKBUnit<int8_t>(),          // 8KB
+            .antiQuantScaleAfterCastUbTotalSize = 16 * GetKBUnit<half>(),  // 16KB
             .antiQuantOffsetUbTotalSize = 0,
-            .weightInputLowBitUbSingleBufferSize = 64 * INT8_DATA_BENCHMARK / vecConfig.ubMte2BufferNum,
-            .antiQuantScaleUbSingleBufferSize = 8 * INT8_DATA_BENCHMARK / vecConfig.ubMte2BufferNum,
-            .antiQuantScaleAfterCastUbSingleBufferSize = 16 * HALF_DATA_BENCHMARK / vecConfig.ubMte2BufferNum,
+            .weightInputLowBitUbSingleBufferSize = 64 * GetKBUnit<int8_t>() / vecConfig.ubMte2BufferNum,
+            .antiQuantScaleUbSingleBufferSize = 8 * GetKBUnit<int8_t>() / vecConfig.ubMte2BufferNum,
+            .antiQuantScaleAfterCastUbSingleBufferSize = 16 * GetKBUnit<half>() / vecConfig.ubMte2BufferNum,
             .antiQuantOffsetUbSingleBufferSize = 0,
-            .highBitDataUbSingleBufferSize = 128 * HALF_DATA_BENCHMARK / QUADRUPLE_BUFFER_NUM,
+            .highBitDataUbSingleBufferSize = 128 * GetKBUnit<half>() / QUADRUPLE_BUFFER_NUM,
             .antiQuantScaleMaskBufferSize = 0};
 }
 
@@ -218,7 +218,7 @@ __aicore__ constexpr VfConfig GetVfConfig()
     } else {
         // NZ transB=False
         if constexpr (wqmmConfig.antiQuantType == QuantType::MX) {
-            return {.vfNStandardLen = 32 * HALF_DATA_BENCHMARK / vecConfig.ubMte2InnerSize,
+            return {.vfNStandardLen = 32 * GetKBUnit<half>() / vecConfig.ubMte2InnerSize,
                     .vfKStandardLen = vecConfig.ubMte2InnerSize};
         } else if constexpr (IsSameType<xType, int8_t>::value) {
             return {.vfNStandardLen = 64, .vfKStandardLen = 512};
@@ -227,5 +227,5 @@ __aicore__ constexpr VfConfig GetVfConfig()
         }
     }
 }
-}  // namespace WeightQuantBatchMatmulV2
+}  // namespace WeightQuantBatchMatmulV2::Arch35
 #endif  // GROUPED_MATMUL_WEIGHT_QUANT_BASIC_BLOCK_CONFIG_H

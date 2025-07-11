@@ -29,7 +29,7 @@ using AscendC::TBuf;
 using AscendC::TPipe;
 using AscendC::TPosition;
 
-namespace WeightQuantBatchMatmulV2 {
+namespace WeightQuantBatchMatmulV2::Arch35 {
 
 template <typename xType, typename wType, typename biasType, typename yType, const WqmmConfig &wqmmConfig,
           const VecAntiQuantConfig &vecConfig>
@@ -108,7 +108,7 @@ __aicore__ inline void WeightQuantVcvMatmulBasicBlock<xType, wType, biasType, yT
 
     TBuf<TPosition::TSCM> l1Tbuf;
     tPipe->InitBuffer(l1Tbuf, 512 * 1024);
-    weightS8L1DbOffset_ = 512 * INT8_DATA_BENCHMARK - weightL1Space;
+    weightS8L1DbOffset_ = 512 * GetKBUnit<int8_t>() - weightL1Space;
     weightS8L1_ = l1Tbuf.Get<xType>();
 
     TBuf<> ubBuffer;
@@ -284,6 +284,6 @@ __aicore__ inline void WeightQuantVcvMatmulBasicBlock<xType, wType, biasType, yT
         vecCompute_.End();
     }
 }
-}  // namespace WeightQuantBatchMatmulV2
+}  // namespace WeightQuantBatchMatmulV2::Arch35
 
 #endif  // GROUPED_MATMUL_WEIGHT_QUANT_BASIC_BLOCK_H

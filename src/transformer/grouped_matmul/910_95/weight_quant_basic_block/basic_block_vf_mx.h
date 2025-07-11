@@ -26,7 +26,7 @@ using AscendC::MicroAPI::AddrReg;
 using AscendC::MicroAPI::MaskReg;
 using AscendC::MicroAPI::RegTensor;
 
-namespace WeightQuantBatchMatmulV2 {
+namespace WeightQuantBatchMatmulV2::Arch35 {
 
 template <typename xType>
 struct MxFp4NdScaleParams {
@@ -60,19 +60,18 @@ struct Fp4NzParams {
     __local_mem__ xType *weightHighBitPhyAddr;
 };
 
-static constexpr MicroAPI::CastTrait CAST_BF16_TO_FP16_TRAIT = {
-    MicroAPI::RegLayout::ZERO, MicroAPI::SatMode::NO_SAT, MicroAPI::MaskMergeMode::ZEROING, AscendC::RoundMode::CAST_RINT};
+static constexpr MicroAPI::CastTrait CAST_BF16_TO_FP16_TRAIT = {MicroAPI::RegLayout::ZERO, MicroAPI::SatMode::NO_SAT,
+                                                                MicroAPI::MaskMergeMode::ZEROING,
+                                                                AscendC::RoundMode::CAST_RINT};
 
 static constexpr MicroAPI::CastTrait CAST_FP4_TO_BF16_TRAIT = {MicroAPI::RegLayout::ZERO, MicroAPI::SatMode::UNKNOWN,
-                                                           MicroAPI::MaskMergeMode::ZEROING,
-                                                           AscendC::RoundMode::UNKNOWN};
+                                                               MicroAPI::MaskMergeMode::ZEROING,
+                                                               AscendC::RoundMode::UNKNOWN};
 
 template <typename xType>
 __aicore__ inline void MxScaleVf(RegTensor<uint8_t> &antiQuantScaleE8m0Vreg0,
-                                 RegTensor<uint8_t> &antiQuantScaleE8m0Vreg1,
-                                 RegTensor<xType> &antiQuantScaleF16Vreg0,
-                                 RegTensor<xType> &antiQuantScaleF16Vreg1,
-                                 MicroAPI::MaskReg &maskAll)
+                                 RegTensor<uint8_t> &antiQuantScaleE8m0Vreg1, RegTensor<xType> &antiQuantScaleF16Vreg0,
+                                 RegTensor<xType> &antiQuantScaleF16Vreg1, MicroAPI::MaskReg &maskAll)
 {
     RegTensor<uint8_t> zeroVreg;
     MicroAPI::Duplicate(zeroVreg, 0);
@@ -147,9 +146,11 @@ __aicore__ inline void MxNkScaleVf(MxFp4NdScaleParams<xType> &mxFp4NdNkScalePara
                   maskAll);
 
         MicroAPI::DataCopy<xType, MicroAPI::StoreDist::DIST_NORM_B16>(
-            mxFp4NdNkScaleParams.antiQuantScaleF16PhyAddr0 + ubLoopNIdx * VECTOR_REG_WIDTH, antiQuantScaleF16Vreg0, maskAll);
+            mxFp4NdNkScaleParams.antiQuantScaleF16PhyAddr0 + ubLoopNIdx * VECTOR_REG_WIDTH, antiQuantScaleF16Vreg0,
+            maskAll);
         MicroAPI::DataCopy<xType, MicroAPI::StoreDist::DIST_NORM_B16>(
-            mxFp4NdNkScaleParams.antiQuantScaleF16PhyAddr1 + ubLoopNIdx * VECTOR_REG_WIDTH, antiQuantScaleF16Vreg1, maskAll);
+            mxFp4NdNkScaleParams.antiQuantScaleF16PhyAddr1 + ubLoopNIdx * VECTOR_REG_WIDTH, antiQuantScaleF16Vreg1,
+            maskAll);
     }
 }
 
@@ -174,9 +175,11 @@ __aicore__ inline void MxKnScaleVf(MxFp4NdScaleParams<xType> &mxFp4NdScaleParams
                   maskAll);
 
         MicroAPI::DataCopy<xType, MicroAPI::StoreDist::DIST_NORM_B16>(
-            mxFp4NdScaleParams.antiQuantScaleF16PhyAddr0 + ubLoopKIdx * VECTOR_REG_WIDTH, antiQuantScaleF16Vreg0, maskAll);
+            mxFp4NdScaleParams.antiQuantScaleF16PhyAddr0 + ubLoopKIdx * VECTOR_REG_WIDTH, antiQuantScaleF16Vreg0,
+            maskAll);
         MicroAPI::DataCopy<xType, MicroAPI::StoreDist::DIST_NORM_B16>(
-            mxFp4NdScaleParams.antiQuantScaleF16PhyAddr1 + ubLoopKIdx * VECTOR_REG_WIDTH, antiQuantScaleF16Vreg1, maskAll);
+            mxFp4NdScaleParams.antiQuantScaleF16PhyAddr1 + ubLoopKIdx * VECTOR_REG_WIDTH, antiQuantScaleF16Vreg1,
+            maskAll);
     }
 }
 
@@ -199,9 +202,11 @@ __aicore__ inline void MxNkWeightVf(MxFp4NdWeightParams<xType, wType> &mxFp4NdNk
         // Vd
         // 11111111111111112222222222222233333333333333334444444444444444455555555555555666666666666666677777777777777
         MicroAPI::DataCopy<xType, MicroAPI::LoadDist::DIST_E2B_B16>(
-            antiQuantScaleF16Vreg0, mxFp4NdNkWeightParams.antiQuantScaleF16PhyAddr0 + ubLoopNIdx * (VECTOR_REG_WIDTH >> 2));
+            antiQuantScaleF16Vreg0,
+            mxFp4NdNkWeightParams.antiQuantScaleF16PhyAddr0 + ubLoopNIdx * (VECTOR_REG_WIDTH >> 2));
         MicroAPI::DataCopy<xType, MicroAPI::LoadDist::DIST_E2B_B16>(
-            antiQuantScaleF16Vreg1, mxFp4NdNkWeightParams.antiQuantScaleF16PhyAddr1 + ubLoopNIdx * (VECTOR_REG_WIDTH >> 2));
+            antiQuantScaleF16Vreg1,
+            mxFp4NdNkWeightParams.antiQuantScaleF16PhyAddr1 + ubLoopNIdx * (VECTOR_REG_WIDTH >> 2));
 
         // DIST_UNPK_B8 表示按照如下形式载入, 其中Vn中一个数字为4bit:
         // Vn  1 2 3 4 5 6 7 8 9 a b c d e f g .....
@@ -280,7 +285,7 @@ __aicore__ inline void AntiQuantFp4NzKnVf(Fp4NzParams<xType, wType> &fp4NzParams
         for (uint16_t loopGroupIdx = 0; loopGroupIdx < fp4NzParams.loopGroupNum; loopGroupIdx++) {
             // DIST_BLK 的含义为读取一个32B(即16个数)的数据，广播到256B(即128个数)
             antiQuantScaleBasePhyAddr = fp4NzParams.antiQuantScaleBasePhyAddr + loopN1Idx * BLOCK_CUBE +
-                                        loopGroupIdx * 128; // 当前方案一次对齐到128
+                                        loopGroupIdx * 128;  // 当前方案一次对齐到128
             MicroAPI::DataCopy<xType, MicroAPI::LoadDist::DIST_BLK>(antiQuantScaleVreg, antiQuantScaleBasePhyAddr);
 
             for (uint16_t loopGroupInnerIdx = 0; loopGroupInnerIdx < fp4NzParams.loopInnerNum; loopGroupInnerIdx++) {
@@ -288,10 +293,9 @@ __aicore__ inline void AntiQuantFp4NzKnVf(Fp4NzParams<xType, wType> &fp4NzParams
                 // Vn 0 1 2 3 4 5 6 7 8 9 a b c d e f
                 // Vd 0 1 x x x x x x 2 3 x x x x x x
                 // 4bit物理地址位移 = 逻辑索引 >> 1
-                AddrReg weightFp4AddrReg = MicroAPI::CreateAddrReg<wType>(
-                    loopN1Idx, BLOCK_CUBE * ubMte2KSize >> 1,
-                    loopGroupIdx, MX_GROUPSIZE * BLOCK_CUBE >> 1,
-                    loopGroupInnerIdx, VEC_MAX_ELEM_B16 >> 1);
+                AddrReg weightFp4AddrReg = MicroAPI::CreateAddrReg<wType>(loopN1Idx, BLOCK_CUBE * ubMte2KSize >> 1,
+                                                                          loopGroupIdx, MX_GROUPSIZE * BLOCK_CUBE >> 1,
+                                                                          loopGroupInnerIdx, VEC_MAX_ELEM_B16 >> 1);
                 MicroAPI::DataCopy<wType, MicroAPI::LoadDist::DIST_UNPACK4_B8>(
                     weightFp4Vreg, (__local_mem__ wType *)fp4NzParams.weightLowBitPhyAddr, weightFp4AddrReg);
 
@@ -299,14 +303,13 @@ __aicore__ inline void AntiQuantFp4NzKnVf(Fp4NzParams<xType, wType> &fp4NzParams
                 MicroAPI::Mul(weightF16Vreg, weightF16Vreg, antiQuantScaleVreg, maskAll);
 
                 AddrReg weightHighBitPhyAddrReg = MicroAPI::CreateAddrReg<xType>(
-                    loopN1Idx, fp4NzParams.loopN1DstStride,
-                    loopGroupIdx, fp4NzParams.groupDstStride,
-                    loopGroupInnerIdx, fp4NzParams.innerDstStride);
+                    loopN1Idx, fp4NzParams.loopN1DstStride, loopGroupIdx, fp4NzParams.groupDstStride, loopGroupInnerIdx,
+                    fp4NzParams.innerDstStride);
                 MicroAPI::DataCopy<xType, MicroAPI::StoreDist::DIST_NORM_B16>(
                     fp4NzParams.weightHighBitPhyAddr, weightF16Vreg, weightHighBitPhyAddrReg, maskAll);
             }
         }
     }
 }
-}  // namespace WeightQuantBatchMatmulV2
+}  // namespace WeightQuantBatchMatmulV2::Arch35
 #endif  // GROUPED_MATMUL_WEIGHT_QUANT_BASIC_BLOCK_VF_MX_H

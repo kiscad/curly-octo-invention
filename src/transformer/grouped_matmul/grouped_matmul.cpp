@@ -31,8 +31,8 @@
 #include "910_95/weight_quant_basic_block/basic_block_config.h"
 #include "910_95/weight_quant_basic_block/grouped_matmul_weight_quant_basic_controller.h"
 #include "910_95/weight_quant_basic_block/grouped_matmul_weight_quant_vcv_controller.h"
-using WeightQuantBatchMatmulV2::QuantType;
-using WeightQuantBatchMatmulV2::S8S4_NZKN_G;
+using WeightQuantBatchMatmulV2::Arch35::QuantType;
+using WeightQuantBatchMatmulV2::Arch35::S8S4_NZKN_G;
 static constexpr VecAntiQuantConfig VEC_ANTIQUANT_CONFIG_0 = {2, 512};
 static constexpr VecAntiQuantConfig VEC_ANTIQUANT_CONFIG_1 = {4, 512};
 static constexpr VecAntiQuantConfig VEC_ANTIQUANT_CONFIG_2 = {2, 1024};

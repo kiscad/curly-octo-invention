@@ -30,7 +30,7 @@ using AscendC::TBuf;
 using AscendC::TPipe;
 using AscendC::TPosition;
 
-namespace WeightQuantBatchMatmulV2 {
+namespace WeightQuantBatchMatmulV2::Arch35 {
 
 template <typename xType, typename wType, typename antiQuantScaleType, typename biasType, typename yType,
           const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
@@ -46,18 +46,13 @@ public:
     __aicore__ inline void End();
 
 protected:
-    __aicore__ inline void SetMte2Attrs(uint64_t &curVecCoreMte2RealN, uint64_t &vecMte2KSize,
-                                        const BasicBlockOffsetParam &offsetParam);
     __aicore__ inline void SetAivToAic();
     __aicore__ inline void WaitAivToAic();
     __aicore__ inline void SetAicToAiv();
     __aicore__ inline void WaitAicToAiv();
-    __aicore__ inline void Consume(const BasicBlockOffsetParam &offsetParam, uint64_t curVecCoreMte2RealN,
-                                   uint64_t curVecCoreMte2RealK, uint64_t mte2RealK, uint64_t kMte2Offset);
-    __aicore__ inline void VectorProcess(const BasicBlockOffsetParam &offsetParam, uint64_t antiquantRealK,
-                                         uint64_t curVecCoreMte2RealN, uint64_t antiquantKOffset, uint64_t mte2RealK);
-    __aicore__ inline void CubeProcess(const BasicBlockOffsetParam &offsetParam, uint64_t antiquantRealK,
-                                       uint64_t kMte2Offset, uint64_t antiquantKOffset, uint64_t mte2RealK);
+    __aicore__ inline void ComputeBasicBlockAivNdNkNzKn(const BasicBlockOffsetParam &offsetParam);
+    __aicore__ inline void ComputeBasicBlockAivNdKn(const BasicBlockOffsetParam &offsetParam);
+    __aicore__ inline void ComputeBasicBlockAic(const BasicBlockOffsetParam &offsetParam);
 
     BasicBlockLibVectorAntiQuantCompute<xType, wType, antiQuantScaleType, yType, wqmmConfig, vecConfig> vectorCompute_;
     using MMImpl = MatmulImpl<MatmulL1GmType<TPosition::TSCM, CubeFormat::NZ, xType, wqmmConfig.aTrans>,
@@ -67,8 +62,6 @@ protected:
     WeightQuantBatchMatmulV2CubeCompute<xType, biasType, yType, wqmmConfig, MMImpl> cubeCompute_;
 
     uint64_t cvLoopIdx_ = 0;
-    uint64_t nL1Offset_ = 0;  // 由cube分配到当前vector核计算的数据在N方向的偏移
-    uint64_t kL1Offset_ = 0;  // 由cube分配到当前vector核计算的数据在K方向的偏移
 
     LocalTensor<xType> weightF16L1_;
     uint64_t weightF16L1DbOffset_;
@@ -83,12 +76,12 @@ __aicore__ inline void WeightQuantMatmulBasicBlock<xType, wType, antiQuantScaleT
 {
     TBuf<TPosition::TSCM> l1Tbuf;
     uint64_t weightL1Space = matmulTiling->baseN * matmulTiling->stepKb * matmulTiling->baseK;  // weight单块大小
-    if (matmulTiling->isBias || IsSameType<yType, int8_t>::value) {
+    if constexpr (IsSameType<yType, int8_t>::value) {
         tPipe->InitBuffer(l1Tbuf, 504 * 1024);  // 除去quantScale, 共使用504KB
-        weightF16L1DbOffset_ = 504 * HALF_DATA_BENCHMARK - weightL1Space;
+        weightF16L1DbOffset_ = 504 * GetKBUnit<half>() - weightL1Space;
     } else {
         tPipe->InitBuffer(l1Tbuf, 512 * 1024);
-        weightF16L1DbOffset_ = 512 * HALF_DATA_BENCHMARK - weightL1Space;
+        weightF16L1DbOffset_ = 512 * GetKBUnit<half>() - weightL1Space;
     }
     weightF16L1_ = l1Tbuf.Get<xType>();
     if ASCEND_IS_AIC {
@@ -114,200 +107,157 @@ WeightQuantMatmulBasicBlock<xType, wType, antiQuantScaleType, biasType, yType, w
     }
 }
 
-template <typename xType, typename wType, typename antiQuantScaleType, typename biasType, typename yType,
-          const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
-__aicore__ inline void WeightQuantMatmulBasicBlock<xType, wType, antiQuantScaleType, biasType, yType, wqmmConfig,
-                                                   vecConfig>::SetMte2Attrs(uint64_t &curVecCoreMte2RealN,
-                                                                            uint64_t &vecMte2KSize,
-                                                                            const BasicBlockOffsetParam &offsetParam)
-{
-    if constexpr (wqmmConfig.weightFormat != CubeFormat::NZ) {
-        // ND TransB = True N方向到两个vector核计算
-        // ND TransB = False K方向到两个vector核计算
-        if constexpr (!wqmmConfig.bTrans) {
-            curVecCoreMte2RealN = offsetParam.nL1Size;
-            nL1Offset_ = 0;
-            vecMte2KSize = offsetParam.kbL1Size;
-        } else {
-#if defined(__DAV_310R6__)
-            curVecCoreMte2RealN = offsetParam.nL1Size;
-#else
-            curVecCoreMte2RealN = offsetParam.nL1Size >> 1;
-#endif
-            nL1Offset_ = GetSubBlockIdx() * curVecCoreMte2RealN;
-            curVecCoreMte2RealN =
-                GetSubBlockIdx() == 0 ? curVecCoreMte2RealN : offsetParam.nL1Size - curVecCoreMte2RealN;
-            vecMte2KSize = vecConfig.ubMte2InnerSize;
-        }
-    } else {
-        // NZ TransB = False n1方向到两个vector核计算
-        curVecCoreMte2RealN = offsetParam.nL1Size > BLOCK_CUBE
-                                  ? CeilAlign(offsetParam.nL1Size >> 1, static_cast<uint64_t>(BLOCK_CUBE))
-                                  : offsetParam.nL1Size;
-        nL1Offset_ = GetSubBlockIdx() * curVecCoreMte2RealN;
-        curVecCoreMte2RealN = GetSubBlockIdx() == 0 ? curVecCoreMte2RealN : offsetParam.nL1Size - curVecCoreMte2RealN;
-        vecMte2KSize = vecConfig.ubMte2InnerSize;
-    }
-}
-
 /*
  * 该函数作用为根据转置属性，L1上shape大小以及vecconfig确定vec核的实际搬运量
  * ND TransB = True  两个vec核的mte2搬运量为 (curVecCoreMte2RealN, curVecCoreMte2RealK)
- * ND TransB = False 两个vec核的mte2搬运量为 (curVecCoreMte2RealK, curVecCoreMte2RealN)
  * NZ TransB = False 两个vec核的mte2搬运量为 (CeilDiv(curVecCoreMte2RealN,16), CeilDiv(curVecCoreMte2RealK,16), 16 ,16)
  */
 template <typename xType, typename wType, typename antiQuantScaleType, typename biasType, typename yType,
           const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
 __aicore__ inline void
 WeightQuantMatmulBasicBlock<xType, wType, antiQuantScaleType, biasType, yType, wqmmConfig,
-                            vecConfig>::ComputeBasicBlock(const BasicBlockOffsetParam &offsetParam)
+                            vecConfig>::ComputeBasicBlockAivNdNkNzKn(const BasicBlockOffsetParam &offsetParam)
 {
-    uint64_t curVecCoreMte2RealN;
-    uint64_t curVecCoreMte2RealK;
-    uint64_t vecMte2KSize;  // vec总共需要搬运的K方向的标准量
+    UbConsumeConfig ubConsumeConfig;
+    L1ConsumeConfig l1ConsumeConfig;
+    ubConsumeConfig.nWeightLowBitUbOffset = 0;
+    l1ConsumeConfig.l1RealExternalLen = offsetParam.nL1Size;
 
-    SetMte2Attrs(curVecCoreMte2RealN, vecMte2KSize, offsetParam);
-
-    for (uint64_t kMte2Offset = 0; kMte2Offset < offsetParam.kSize; kMte2Offset += vecMte2KSize) {
-        uint64_t mte2RealK = (kMte2Offset + vecMte2KSize) > offsetParam.kSize
-                                 ? offsetParam.kSize - kMte2Offset
-                                 : vecMte2KSize;  // vec总共需要搬运的K方向的实际量（考虑尾块）
-        uint64_t kMte2RealOffset;
-        if constexpr (wqmmConfig.weightFormat != CubeFormat::NZ && !wqmmConfig.bTrans) {
 #if defined(__DAV_310R6__)
-            curVecCoreMte2RealK = mte2RealK;
+    uint64_t curVecCoreMte2RealN = offsetParam.nL1Size;
 #else
-            if constexpr (wqmmConfig.antiQuantType == QuantType::MX) {
-                // 避免出现两个vec分配的K方向跨越了一个groupsize的复杂情况, 在此处直接做groupsize的对齐
-                curVecCoreMte2RealK = mte2RealK > MX_GROUPSIZE ? CeilAlign(mte2RealK >> 1, MX_GROUPSIZE) : mte2RealK;
-            } else {
-                curVecCoreMte2RealK = mte2RealK >> 1;
-            }
-#endif
-            kL1Offset_ = GetSubBlockIdx() * curVecCoreMte2RealK;
-            kMte2RealOffset = kMte2Offset + kL1Offset_;
-            curVecCoreMte2RealK = GetSubBlockIdx() == 0 ? curVecCoreMte2RealK : mte2RealK - curVecCoreMte2RealK;
-        } else {
-            curVecCoreMte2RealK = mte2RealK;
-            kMte2RealOffset = kMte2Offset;
-        }
-
-        if ASCEND_IS_AIV {
-            vectorCompute_.WaitVToMTE2();
-            vectorCompute_.CopyGmToUb(curVecCoreMte2RealN, curVecCoreMte2RealK, offsetParam.nOffset + nL1Offset_,
-                                      kMte2RealOffset, offsetParam);
-        }
-
-        Consume(offsetParam, curVecCoreMte2RealN, curVecCoreMte2RealK, mte2RealK, kMte2Offset);
-        if ASCEND_IS_AIV {
-            vectorCompute_.SetVToMTE2();
-        }
+    // 初值为一半的nl1
+    uint64_t curVecCoreMte2RealN = offsetParam.nL1Size >> 1;
+    if constexpr (wqmmConfig.weightFormat == CubeFormat::NZ) {
+        curVecCoreMte2RealN = offsetParam.nL1Size > BLOCK_CUBE
+                                  ? CeilAlign(curVecCoreMte2RealN, static_cast<uint64_t>(BLOCK_CUBE))
+                                  : offsetParam.nL1Size;
     }
+#endif
+    // 实际值需要根据vec核来确定
+    ubConsumeConfig.l1RequireVfComputeRealN =
+        GetSubBlockIdx() == 0 ? curVecCoreMte2RealN : offsetParam.nL1Size - curVecCoreMte2RealN;
+    l1ConsumeConfig.l1SplitTwoVecExternalOffset = GetSubBlockIdx() * curVecCoreMte2RealN;
 
-    if ASCEND_IS_AIC {
-        cubeCompute_.GetTensorC(offsetParam);
-        cubeCompute_.ClearAFullLoadFlag();  // 清除A全载时之前循环的set同步标记
+    for (uint64_t kMte2Offset = 0; kMte2Offset < offsetParam.kSize; kMte2Offset += vecConfig.ubMte2InnerSize) {
+        uint64_t mte2RealK = (kMte2Offset + vecConfig.ubMte2InnerSize) > offsetParam.kSize
+                                 ? offsetParam.kSize - kMte2Offset
+                                 : vecConfig.ubMte2InnerSize;  // vec总共需要搬运的K方向的实际量（考虑尾块）
+        vectorCompute_.WaitVToMTE2();
+        vectorCompute_.CopyGmToUb(ubConsumeConfig.l1RequireVfComputeRealN, mte2RealK,
+                                  offsetParam.nOffset + l1ConsumeConfig.l1SplitTwoVecExternalOffset, kMte2Offset,
+                                  offsetParam);
+
+        // 当前方案下，不会出现N方向计算量小于载入量的情况，所以没有N的循环
+        for (ubConsumeConfig.kWeightLowBitUbOffset = 0; ubConsumeConfig.kWeightLowBitUbOffset < mte2RealK;
+             ubConsumeConfig.kWeightLowBitUbOffset += offsetParam.kbL1Size, cvLoopIdx_++) {
+            ubConsumeConfig.l1RequireVfComputeRealK =
+                (ubConsumeConfig.kWeightLowBitUbOffset + offsetParam.kbL1Size) >= mte2RealK
+                    ? mte2RealK - ubConsumeConfig.kWeightLowBitUbOffset
+                    : offsetParam.kbL1Size;
+            if (cvLoopIdx_ > 1) {
+                WaitAicToAiv();
+            }
+            vectorCompute_.WeightAntiQuantCompute(
+                ubConsumeConfig, weightF16L1_[(cvLoopIdx_ & 1) * weightF16L1DbOffset_], l1ConsumeConfig);
+            SetAivToAic();
+        }
+        vectorCompute_.SetVToMTE2();
     }
 }
 
 /*
- * 该函数作用为根据转置属性，L1上shape大小以及vecconfig确定vec核的需要计算的量
- * 当前方案下，不会出现N方向计算量小于载入量的情况，所以每次计算的N方向大小为载入量curVecCoreMte2RealN,
- * 计算的K方向大小为 antiquantRealK，即L1上要求vec计算的K方向大小， 考虑尾块场景。
+ * 该函数作用为根据转置属性，L1上shape大小以及vecconfig确定vec核的实际搬运量
+ * ND TransB = False 两个vec核的mte2搬运量为 (curVecCoreMte2RealK, curVecCoreMte2RealN)
  */
 template <typename xType, typename wType, typename antiQuantScaleType, typename biasType, typename yType,
           const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
-__aicore__ inline void WeightQuantMatmulBasicBlock<xType, wType, antiQuantScaleType, biasType, yType, wqmmConfig,
-                                                   vecConfig>::Consume(const BasicBlockOffsetParam &offsetParam,
-                                                                       uint64_t curVecCoreMte2RealN,
-                                                                       uint64_t curVecCoreMte2RealK, uint64_t mte2RealK,
-                                                                       uint64_t kMte2Offset)
+__aicore__ inline void
+WeightQuantMatmulBasicBlock<xType, wType, antiQuantScaleType, biasType, yType, wqmmConfig,
+                            vecConfig>::ComputeBasicBlockAivNdKn(const BasicBlockOffsetParam &offsetParam)
 {
-    uint64_t consumeKSize;  // 单次cube/vector计算的K方向大小
-    if constexpr (wqmmConfig.weightFormat != CubeFormat::NZ && !wqmmConfig.bTrans) {
+// nd-kn场景下，搬运消费比为1:1
 #if defined(__DAV_310R6__)
-        consumeKSize = offsetParam.kbL1Size;
+    // 此时c:v为1：1, cube所需数据由一个v提供
+    uint64_t kMte2BaseSize = offsetParam.kbL1Size;
 #else
-        consumeKSize = offsetParam.kbL1Size >> 1;
+    // 此时c:v为1：2, cube所需数据由两个v提供
+    uint64_t kMte2BaseSize = offsetParam.kbL1Size >> 1;
 #endif
-        if (curVecCoreMte2RealK == 0) {
-            // 补充当前核无计算任务时的cv同步
-            if ASCEND_IS_AIV {
-                if (cvLoopIdx_ > 1) {
-                    WaitAicToAiv();
-                }
-                SetAivToAic();
-            }
-        }
-    } else {
-        consumeKSize = offsetParam.kbL1Size;
-    }
 
-    // 当前方案下，不会出现N方向计算量小于载入量的情况，所以没有N的循环
-    for (uint64_t antiquantKOffset = 0; antiquantKOffset < curVecCoreMte2RealK;
-         antiquantKOffset += consumeKSize, cvLoopIdx_++) {
-        uint64_t antiquantRealK = (antiquantKOffset + consumeKSize) >= curVecCoreMte2RealK
-                                      ? curVecCoreMte2RealK - antiquantKOffset
-                                      : consumeKSize;
-        if ASCEND_IS_AIV {
-            if (cvLoopIdx_ > 1) {
-                WaitAicToAiv();
-            }
-            VectorProcess(offsetParam, antiquantRealK, curVecCoreMte2RealN, antiquantKOffset, mte2RealK);
-            SetAivToAic();  // 对应的等待在CubeProcess中
-        } else {
-            CubeProcess(offsetParam, antiquantRealK, kMte2Offset, antiquantKOffset, mte2RealK);
-            SetAicToAiv();
-        }
-    }
-}
-
-template <typename xType, typename wType, typename antiQuantScaleType, typename biasType, typename yType,
-          const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
-__aicore__ inline void
-WeightQuantMatmulBasicBlock<xType, wType, antiQuantScaleType, biasType, yType, wqmmConfig, vecConfig>::CubeProcess(
-    const BasicBlockOffsetParam &offsetParam, uint64_t antiquantRealK, uint64_t kMte2Offset, uint64_t antiquantKOffset,
-    uint64_t mte2RealK)
-{
-    uint64_t cubeCalculateKSize;
-    if constexpr (wqmmConfig.weightFormat != CubeFormat::NZ && !wqmmConfig.bTrans) {
-        cubeCalculateKSize = mte2RealK;
-    } else {
-        cubeCalculateKSize = antiquantRealK;
-    }
-    cubeCompute_.WaitMTE1ToMTE2(cvLoopIdx_);
-    cubeCompute_.CopyAAndBiasGmToL1(offsetParam, kMte2Offset + antiquantKOffset, cubeCalculateKSize,
-                                    offsetParam.nL1Size, cvLoopIdx_);
-    WaitAivToAic();
-
-    cubeCompute_.LaunchMatmul(weightF16L1_[(cvLoopIdx_ & 1) * weightF16L1DbOffset_], antiquantKOffset + kMte2Offset,
-                              cubeCalculateKSize, offsetParam, cvLoopIdx_);  // mte1 mmad fixp流水
-    cubeCompute_.SetMTE1ToMTE2(cvLoopIdx_);
-}
-
-template <typename xType, typename wType, typename antiQuantScaleType, typename biasType, typename yType,
-          const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
-__aicore__ inline void
-WeightQuantMatmulBasicBlock<xType, wType, antiQuantScaleType, biasType, yType, wqmmConfig, vecConfig>::VectorProcess(
-    const BasicBlockOffsetParam &offsetParam, uint64_t antiquantRealK, uint64_t curVecCoreMte2RealN,
-    uint64_t antiquantKOffset, uint64_t mte2RealK)
-{
     UbConsumeConfig ubConsumeConfig;
     L1ConsumeConfig l1ConsumeConfig;
-    ubConsumeConfig.l1RequireVfComputeRealK = antiquantRealK;
-    ubConsumeConfig.l1RequireVfComputeRealN = curVecCoreMte2RealN;
-    ubConsumeConfig.kWeightLowBitUbOffset = antiquantKOffset;
+    ubConsumeConfig.l1RequireVfComputeRealN = offsetParam.nL1Size;
+    ubConsumeConfig.kWeightLowBitUbOffset = 0;
     ubConsumeConfig.nWeightLowBitUbOffset = 0;
-    if constexpr (wqmmConfig.weightFormat != CubeFormat::NZ && !wqmmConfig.bTrans) {
-        l1ConsumeConfig.l1SplitTwoVecExternalOffset = kL1Offset_;
-        l1ConsumeConfig.l1RealExternalLen = mte2RealK;
-    } else {
-        l1ConsumeConfig.l1SplitTwoVecExternalOffset = nL1Offset_;
-        l1ConsumeConfig.l1RealExternalLen = offsetParam.nL1Size;
-    }
+    l1ConsumeConfig.l1SplitTwoVecExternalOffset = GetSubBlockIdx() * kMte2BaseSize;
 
-    vectorCompute_.WeightAntiQuantCompute(ubConsumeConfig, weightF16L1_[(cvLoopIdx_ & 1) * weightF16L1DbOffset_],
-                                          l1ConsumeConfig);
+
+    for (uint64_t kMte2Offset = 0; kMte2Offset < offsetParam.kSize; kMte2Offset += offsetParam.kbL1Size, cvLoopIdx_++) {
+        l1ConsumeConfig.l1RealExternalLen = (kMte2Offset + offsetParam.kbL1Size) > offsetParam.kSize
+                                 ? offsetParam.kSize - kMte2Offset
+                                 : offsetParam.kbL1Size;
+        /*
+         * 场景1：当前core为v0，mte2实际搬运的k值为mte2方向搬运标准值(kMte2BaseSize)和l1上k实际值的最小值
+         * 场景2: 当前core为v1, 且l1实际的k值比core v1搬运值大，则mte2实际搬运的k值为两者之差
+         * 场景3：当前core为v1, 且l1实际的k值比core v1搬运值小，则mte2无需搬运,设置为0即可
+         */
+        uint64_t mte2RealK = GetSubBlockIdx() == 0 ? min(kMte2BaseSize, l1ConsumeConfig.l1RealExternalLen)
+                             : l1ConsumeConfig.l1RealExternalLen > kMte2BaseSize
+                                 ? l1ConsumeConfig.l1RealExternalLen - kMte2BaseSize
+                                 : 0;
+        vectorCompute_.WaitVToMTE2();
+        vectorCompute_.CopyGmToUb(offsetParam.nL1Size, mte2RealK, offsetParam.nOffset, kMte2Offset + GetSubBlockIdx() * kMte2BaseSize, offsetParam);
+
+        if (cvLoopIdx_ > 1) {
+            WaitAicToAiv();
+        }
+        ubConsumeConfig.l1RequireVfComputeRealK = mte2RealK;
+        vectorCompute_.WeightAntiQuantCompute(ubConsumeConfig, weightF16L1_[(cvLoopIdx_ & 1) * weightF16L1DbOffset_],
+                                              l1ConsumeConfig);
+        SetAivToAic();
+        vectorCompute_.SetVToMTE2();
+    }
+}
+
+template <typename xType, typename wType, typename antiQuantScaleType, typename biasType, typename yType,
+          const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
+__aicore__ inline void
+WeightQuantMatmulBasicBlock<xType, wType, antiQuantScaleType, biasType, yType, wqmmConfig,
+                            vecConfig>::ComputeBasicBlockAic(const BasicBlockOffsetParam &offsetParam)
+{
+    // 当前方案下，不会出现N方向计算量小于载入量的情况，所以没有N的循环
+    for (uint64_t kbL1Offset = 0; kbL1Offset < offsetParam.kSize; kbL1Offset += offsetParam.kbL1Size, cvLoopIdx_++) {
+        uint64_t kbL1RealSize = (kbL1Offset + offsetParam.kbL1Size) >= offsetParam.kSize
+                                    ? offsetParam.kSize - kbL1Offset
+                                    : offsetParam.kbL1Size;
+        cubeCompute_.WaitMTE1ToMTE2(cvLoopIdx_);
+        cubeCompute_.CopyAAndBiasGmToL1(offsetParam, kbL1Offset, kbL1RealSize, offsetParam.nL1Size, cvLoopIdx_);
+        WaitAivToAic();
+        cubeCompute_.LaunchMatmul(weightF16L1_[(cvLoopIdx_ & 1) * weightF16L1DbOffset_], kbL1Offset, kbL1RealSize,
+                                  offsetParam, cvLoopIdx_);  // mte1 mmad fixp流水
+        cubeCompute_.SetMTE1ToMTE2(cvLoopIdx_);
+        SetAicToAiv();
+    }
+    cubeCompute_.GetTensorC(offsetParam);
+    cubeCompute_.ClearAFullLoadFlag();  // 清除A全载时之前循环的set同步标记
+}
+
+template <typename xType, typename wType, typename antiQuantScaleType, typename biasType, typename yType,
+          const WqmmConfig &wqmmConfig, const VecAntiQuantConfig &vecConfig>
+__aicore__ inline void
+WeightQuantMatmulBasicBlock<xType, wType, antiQuantScaleType, biasType, yType, wqmmConfig,
+                            vecConfig>::ComputeBasicBlock(const BasicBlockOffsetParam &offsetParam)
+{
+    if ASCEND_IS_AIV {
+        if constexpr (wqmmConfig.weightFormat != CubeFormat::NZ && !wqmmConfig.bTrans) {
+            ComputeBasicBlockAivNdKn(offsetParam);
+        } else {
+            ComputeBasicBlockAivNdNkNzKn(offsetParam);
+        }
+    } else {
+        ComputeBasicBlockAic(offsetParam);
+    }
 }
 
 template <typename xType, typename wType, typename antiQuantScaleType, typename biasType, typename yType,
@@ -334,7 +284,7 @@ __aicore__ inline void
 WeightQuantMatmulBasicBlock<xType, wType, antiQuantScaleType, biasType, yType, wqmmConfig, vecConfig>::SetAivToAic()
 {
 #ifndef __CCE_KT_TEST__
-    CrossCoreSetFlag<SYNC_MODE4, PIPE_MTE3>(WeightQuantBatchMatmulV2::SYNC_AIC_AIV_FLAG);
+    CrossCoreSetFlag<SYNC_MODE4, PIPE_MTE3>(SYNC_AIC_AIV_FLAG);
 #endif
 }
 
@@ -373,6 +323,6 @@ WeightQuantMatmulBasicBlock<xType, wType, antiQuantScaleType, biasType, yType, w
     CrossCoreWaitFlag<SYNC_MODE4, PIPE_MTE3>(SYNC_AIV_AIC_FLAG);
 #endif
 }
-}  // namespace WeightQuantBatchMatmulV2
+}  // namespace WeightQuantBatchMatmulV2::Arch35
 
 #endif  // GROUPED_MATMUL_WEIGHT_QUANT_BASIC_BLOCK_H
