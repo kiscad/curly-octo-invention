@@ -167,6 +167,7 @@
      uint32_t sparseMode;
      uint32_t prefixN[BATCH_MAX_SIZE] = {0};
  
+     bool isAllSame = true;
      std::vector<int64_t> actualSeqQlen;
      std::vector<int64_t> actualSeqKvlen;
  

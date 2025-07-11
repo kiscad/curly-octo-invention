@@ -528,7 +528,7 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetShapeAttrsInfo(
 
         const int64_t *qValue = actualSeqQlenTensor->GetData<int64_t>();
         const int64_t *kvValue = actualSeqKvlenTensor->GetData<int64_t>();
-        bool isAllSame = (fBaseParams.sparseMode <= static_cast<uint32_t>(SparseMode::PREFIX_COMPRESS));
+
         int64_t lastQLen = 0;
         int64_t lastKvLen = 0;
         for (size_t i = 0; i < seqQShapeSize; i++) {
@@ -540,21 +540,14 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetShapeAttrsInfo(
                 lastKvLen = fBaseParams.actualSeqKvlen[i - 1];
                 fBaseParams.actualSeqQlen.push_back(qValue[i] - qValue[i - 1]);
                 fBaseParams.actualSeqKvlen.push_back(kvValue[i] - kvValue[i - 1]);
-                isAllSame = (kvValue[i] - kvValue[i - 1] == lastKvLen) &&
-                            (qValue[i] - qValue[i - 1] == lastQLen) && isAllSame;
+                fBaseParams.isAllSame = (kvValue[i] - kvValue[i - 1] == lastKvLen) &&
+                            (qValue[i] - qValue[i - 1] == lastQLen) && fBaseParams.isAllSame;
             }
             fBaseParams.sumS1S2Product += fBaseParams.actualSeqQlen[i] * fBaseParams.actualSeqKvlen[i];
         }
 
-        if (isAllSame) {
-            fBaseParams.layoutType = INPUT_FROAMT_BS2N2GD;
-            fBaseParams.s1 = qValue[0];
-            fBaseParams.s2 = kvValue[0];
-            OPS_LOG_D("inputLayout = TND, but all s1 s2 same, inputLayout set BSND");
-        } else {
-            fBaseParams.s1 = *std::max_element(fBaseParams.actualSeqQlen.begin(), fBaseParams.actualSeqQlen.end());
-            fBaseParams.s2 = *std::max_element(fBaseParams.actualSeqKvlen.begin(), fBaseParams.actualSeqKvlen.end());
-        }
+        fBaseParams.s1 = *std::max_element(fBaseParams.actualSeqQlen.begin(), fBaseParams.actualSeqQlen.end());
+        fBaseParams.s2 = *std::max_element(fBaseParams.actualSeqKvlen.begin(), fBaseParams.actualSeqKvlen.end());
         fBaseParams.t1 = qValue[seqQShapeSize - 1];
         fBaseParams.t2 = kvValue[seqQShapeSize - 1];
         fBaseParams.b = seqQShapeSize;
@@ -1701,6 +1694,13 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::ProcessSparseModeI
     if (attrs->GetAttrNum() > static_cast<size_t>(AttrIndex::SPARSE_MODE)) {
         fBaseParams.sparseMode = *(attrs->GetAttrPointer<int>(static_cast<size_t>(AttrIndex::SPARSE_MODE))); // 7
     }
+
+    if ((fBaseParams.sparseMode <= static_cast<uint32_t>(SparseMode::PREFIX_COMPRESS)) && fBaseParams.isAllSame &&
+         (fBaseParams.layoutType == INPUT_FROAMT_TND)) {
+        fBaseParams.layoutType = INPUT_FROAMT_BS2N2GD;
+        OPS_LOG_D("inputLayout = TND, but all s1 s2 same, inputLayout set BSND");
+    }
+    
     if (!(fBaseParams.layoutType == INPUT_FROAMT_TND ? CheckVarLenSparseModeValue() :
             CheckSparseModeValue())) {
         return ge::GRAPH_FAILED;
