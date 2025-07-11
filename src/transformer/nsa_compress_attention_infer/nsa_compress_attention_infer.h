@@ -743,6 +743,7 @@ protected:
     uint32_t gHeadNums = 0;
     uint32_t gHeadNumsAlign;
     uint32_t outS2 = 0;
+    uint32_t maxOutS2 = 0;
     uint32_t maxBaseS2 = 0;
     uint32_t maxN = 0;
     uint32_t maxM = 0;
@@ -944,6 +945,9 @@ __aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::InitImportanceSco
     pslcCalcTensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(impScoreCalcbufOffset);
     pslcTmpTensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(impScoreTmpbufOffset);
     pslcSharedBuffer = buf.GetBuffer<BufferType::ASCEND_UB, uint8_t>(impScoreOffset);
+
+    uint32_t maxT = (seqSize-1) * compStrideD + compSizeL;
+    maxOutS2 = maxT % selectSize == 0 ? maxT / selectSize : maxT / selectSize + 1;
 }
 
 template <typename NCAIType>
@@ -1034,12 +1038,13 @@ __aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::SoftmaxComputeVec
     uint32_t mm2InPingPongFlag = (processIdx / aicNum) % 2;
     uint32_t vecInSplitOffset = (vecBlockIdx % 2 == 0) ? 0 : rowNumVec0 * alignedColLen;  // 输入对齐
     uint32_t vecOutSplitOffset = (vecBlockIdx % 2 == 0) ? 0 : rowNumVec0 * curSeqlen;  // 输出不对齐
+    uint32_t vecOutSplitOffsetOut = (vecBlockIdx % 2 == 0) ? 0 : rowNumVec0 * seqSize;
     // 计算从哪个数据开始处理
     softmaxTmpVecGmOffset = vecBlockIdx / 2 * workSpaceElemNum + mm1ResPingPongFlag * (mm1ResWorkSpaceSize / DOUBLE_BUFFER / sizeof(float)) + 
                             vecInSplitOffset + ridx * softmaxBasicRowLen * alignedColLen;
     mm2InWorkSpaceOffset = vecBlockIdx / 2 * workSpaceElemNum + mm2InPingPongFlag * (mm2InWorkSpaceSize / DOUBLE_BUFFER / sizeof(half)) + 
                            vecOutSplitOffset + ridx * softmaxBasicRowLen * curSeqlen;
-    scoreInWorkSpaceOffset = vecBlockIdx / 2 * workSpaceElemNum + vecOutSplitOffset + ridx * softmaxBasicRowLen * curSeqlen;
+    scoreInWorkSpaceOffset = vecBlockIdx / 2 * workSpaceElemNum + vecOutSplitOffsetOut + ridx * softmaxBasicRowLen * curSeqlen;
 }
 
 template <typename NCAIType>
@@ -1107,8 +1112,8 @@ __aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::ProcessImpScoreS2
 {
     // S2方向上的切分
     uint32_t loopOutS2 =  CeilDiv(outS2, maxBaseJ);
-    uint32_t vecOutSplitOffset = (vecBlockIdx % 2 == 0) ? 0 : rowNumVec0 * curSeqlen;
-    uint32_t impScoreOutputSubCoreOffset = (vecBlockIdx % 2 == 0) ? 0 : rowNumVec0 / gHeadNums * outS2;
+    uint32_t vecOutSplitOffset = (vecBlockIdx % 2 == 0) ? 0 : rowNumVec0 * seqSize;
+    uint32_t impScoreOutputSubCoreOffset = (vecBlockIdx % 2 == 0) ? 0 : rowNumVec0 / gHeadNums * maxOutS2;
     impScoreInputGmOffset = vecBlockIdx / 2 * workSpaceElemNum + vecOutSplitOffset + startRowIdx * curSeqlen;
     impScoreOutputGmOffset = vecBlockIdx / 2 * workSpaceElemNum / gHeadNums + impScoreOutputSubCoreOffset + startRowIdx * outS2 / gHeadNums;
 
@@ -1316,7 +1321,7 @@ __aicore__ inline void NsaCompressAttentionInferAiv<NCAIType>::ProcessTopK(uint3
     alignedTok32 = AlignUp(outS2, 32);
     alignedTokloop = AlignUp(outS2, 32) - alignedoutS2;
     topkRightPadding = alignedoutS2 - outS2;
-    uint32_t impScoreOutputSubCoreOffset = (vecBlockIdx % 2 == 0) ? 0 : rowNumVec0 / gHeadNums * outS2;
+    uint32_t impScoreOutputSubCoreOffset = (vecBlockIdx % 2 == 0) ? 0 : rowNumVec0 / gHeadNums * maxOutS2;
     uint32_t topkOutputSubCoreOffset = (vecBlockIdx % 2 == 0) ? 0 : rowNumVec0 / gHeadNums * selectNum;
     uint32_t perCoreGroup = impSocreCoreRowCount / gHeadNums;
     splitCopyintopkParams = {1, (uint16_t)(outS2 * sizeof(float)), 0, 0};
