@@ -47,6 +47,7 @@ protected:
     KernelRunCbf kernelRunCbf_ = nullptr;
     aclrtStream aclrtStream_ = nullptr;
     aclOpExecutor *aclOpExecutor_ = nullptr;
+    bool needDestroyExecutor_ = true;
 
 protected:
     bool RunKernelProcess(std::string &caseName) override;

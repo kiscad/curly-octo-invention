@@ -39,8 +39,11 @@ static const int64_t HEAD_DIM_MAX = 768;
 static const int64_t PSE_TYPE_V1 = 1; // add and mul
 static const int64_t PSE_INNER_MUL_ADD = 2;
 static const int64_t PSE_INNER_MUL_ADD_SQRT = 3;
+static const int64_t HEAD_DIM_64 = 64;
 static const int64_t HEAD_DIM_72 = 72;
+static const int64_t HEAD_DIM_80 = 80;
 static const int64_t HEAD_DIM_88 = 88;
+static const int64_t HEAD_DIM_128 = 88;
 static const int64_t TND_UNPAD_MAX_S2 = 1024;
 static const int64_t TND_UNPAD_MAX_S1_SUM = 160 * 1024;
 static const int64_t TND_UNPAD_MAX_DDIM = 96;
@@ -460,6 +463,13 @@ static aclnnStatus AnalysisInput(const aclTensor *query, const aclTensor *key, c
         shapeInfo.needPad = true;
         shapeInfo.padNum = (shapeInfo.axes.d + alignDim - 1) / alignDim * alignDim - shapeInfo.axes.d;
         shapeInfo.padNumv = (shapeInfo.axes.dv + alignDim - 1) / alignDim * alignDim - shapeInfo.axes.dv;
+    }
+
+    // 硬件亲和dim适配
+    if ((shapeInfo.axes.d != shapeInfo.axes.dv) &&
+        (shapeInfo.axes.d == HEAD_DIM_128 || shapeInfo.axes.d == HEAD_DIM_64 || shapeInfo.axes.d == HEAD_DIM_80)) {
+        shapeInfo.needPad = true;
+        shapeInfo.padNumv = shapeInfo.padNum + shapeInfo.axes.d - shapeInfo.axes.dv;
     }
 
     int64_t alignedH1Size = shapeInfo.axes.n1 * (shapeInfo.axes.d + shapeInfo.padNum);

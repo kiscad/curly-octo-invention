@@ -68,6 +68,7 @@ bool AclnnContext::RunTiling(std::string &caseName, bool withSocversion)
 		}
 		if (!tilingRunCbf_(curCase, &workspaceSize_, &aclOpExecutor_)) {
 			LOG_DBG("[%s:%s] Run Tiling failed", opName_.c_str(), caseName.c_str());
+            aclDestroyAclOpExecutor(aclOpExecutor_);
 			aclOpExecutor_ = nullptr;
 			return false;
 		}
@@ -84,6 +85,7 @@ bool AclnnContext::RunTiling(std::string &caseName, bool withSocversion)
 		}
 		if (!tilingRunCbf_(curCase, &workspaceSize_, &aclOpExecutor_)) {
 			LOG_DBG("[%s:%s] Run Tiling failed", opName_.c_str(), caseName.c_str());
+            aclDestroyAclOpExecutor(aclOpExecutor_);
 			aclOpExecutor_ = nullptr;
 			return false;
 		}
@@ -102,6 +104,7 @@ bool AclnnContext::RunKernelProcess(std::string &caseName)
         LOG_ERR("[%s:%s] KernelCbf nil", opName_.c_str(), caseName.c_str());
         return false;
     }
+    needDestroyExecutor_ = false;
     if (!kernelRunCbf_(curCase)) {
         LOG_DBG("[%s:%s] Run Kernel failed", opName_.c_str(), caseName.c_str());
         return false;
@@ -134,4 +137,8 @@ void AclnnContext::Destroy()
         workspacePtr_ = nullptr;
     }
     workspaceSize_ = 0;
+    if (needDestroyExecutor_) {
+        aclDestroyAclOpExecutor(aclOpExecutor_);
+        aclOpExecutor_ = nullptr;
+    }
 }
