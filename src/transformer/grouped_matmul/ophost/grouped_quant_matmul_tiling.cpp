@@ -41,6 +41,7 @@ constexpr uint64_t SPLIT_M_W_DIMS = 3;
 constexpr uint64_t SPLIT_K_W_DIMS = 2;
 constexpr uint64_t X_DIMS = 2;
 constexpr uint64_t MXFP_MULTI_BASE_SIZE = 2;
+constexpr uint64_t MXFP_BASEK_FACTOR = 64;
 } // namespace
 
 namespace optiling {
@@ -517,6 +518,10 @@ void GroupedQbmmTiling::CalBasicBlock()
     basicTiling_.baseK =
         CeilAlign(std::min(GetShapeWithDataType(BASIC_BLOCK_SIZE_128, inputParams_.aDtype), inputParams_.kSize),
                   GetShapeWithDataType(CUBE_REDUCE_BLOCK, inputParams_.aDtype));
+
+    if (inputParams_.bQuantMode == optiling::QuantMode::MX_PERGROUP_MODE) {
+        basicTiling_.baseK = CeilAlign(basicTiling_.baseK, MXFP_BASEK_FACTOR); // mx_mmad requires basek align to 64
+    }
 }
 
 bool GroupedQbmmTiling::IsBiasInL1() const
