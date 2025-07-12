@@ -20,6 +20,20 @@ bool AclnnGroupedMatmul91095Checker::IsQuant(DataType &xDtype, DataType &weightD
     return ge::GetSizeByDataType(xDtype) == 1 && ge::GetSizeByDataType(weightDtype) == 1;
 }
 
+aclnnStatus AclnnGroupedMatmul91095Checker::LastTwoDimValueIsOne(const aclTensor *tensor) const
+{
+    // 检查tensor维度是否小于2
+    if (tensor->GetViewShape().GetDimNum() < 2) {
+        return false;
+    }
+    auto dim1 = tensor->GetViewShape().GetDimNum() - 1;
+    auto dim2 = tensor->GetViewShape().GetDimNum() - LAST_TOW_DIM_INDEX;
+    if (tensor->GetViewShape().GetDim(dim1) == 1 && tensor->GetViewShape().GetDim(dim2) == 1) {
+        return true;
+    }
+    return false;
+}
+
 bool AclnnGroupedMatmul91095Checker::CheckTensorListSizeForEachInput() const
 {
     if (gmmParams_.scaleOptional->Size() != gmmParams_.x->Size()) {
@@ -441,7 +455,8 @@ bool AclnnGroupedMatmul91095Checker::IsPerTileQuantMode() const
         }
         bool transposePerTokenScale = IsTransposeLastTwoDims((*gmmParams_.perTokenScaleOptional)[i]);
         // m轴分组通过校验weight与scale是否维度一致可区分开其他场景，这里仅通过判断k分组时x与perToken的转置是否一致区分其他场景
-        if (transposePerTokenScale != gmmParams_.transposeX) {
+        if (!LastTwoDimValueIsOne((*gmmParams_.perTokenScaleOptional)[i]) &&
+            transposePerTokenScale != gmmParams_.transposeX) {
             return false;
         }
         auto scaleNDim = (*gmmParams_.scaleOptional)[i]->GetViewShape().GetDim(scaleDimNumber - 1);
@@ -508,11 +523,13 @@ aclnnStatus AclnnGroupedMatmul91095Checker::CheckGroupedMatmulPerTile() const
                "CheckGroupedMatmulPerGroupDim failed");
     bool transposeScale = IsTransposeLastTwoDims((*gmmParams_.scaleOptional)[0]);
     bool transposePerTokenScale = IsTransposeLastTwoDims((*gmmParams_.perTokenScaleOptional)[0]);
-    CHECK_COND(transposeScale == gmmParams_.transposeWeight, ACLNN_ERR_PARAM_INVALID,
+    CHECK_COND(transposeScale == gmmParams_.transposeWeight || LastTwoDimValueIsOne((*gmmParams_.scaleOptional)[0]),
+               ACLNN_ERR_PARAM_INVALID,
                "When quantification mode is G-B quantification, the transposition of scale/weight should be equal, \
 but actual transpositions are %d/%d.",
                transposeScale, gmmParams_.transposeWeight);
-    CHECK_COND(transposePerTokenScale == gmmParams_.transposeX, ACLNN_ERR_PARAM_INVALID,
+    CHECK_COND(transposePerTokenScale == gmmParams_.transposeX ||
+               LastTwoDimValueIsOne((*gmmParams_.perTokenScaleOptional)[0]), ACLNN_ERR_PARAM_INVALID,
                "When quantification mode is G-B quantification, the transposition of perTokenScale/x should be equal, \
 but actual transpositions are %d/%d.",
                transposePerTokenScale, gmmParams_.transposeX);

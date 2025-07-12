@@ -52,6 +52,7 @@ private:
     bool CheckTensorListSizeForEachInput() const;
     aclnnStatus CheckMxFp8TypeKCaseInputShape(const TensorDimInfo &dimInfo, size_t index) const;
     aclnnStatus CheckMxFp8TypeMCaseInputShape(const TensorDimInfo &dimInfo, size_t index) const;
+    aclnnStatus LastTwoDimValueIsOne(const aclTensor *tensor) const;
 
 private:
     GroupedMatmulParams gmmParams_;

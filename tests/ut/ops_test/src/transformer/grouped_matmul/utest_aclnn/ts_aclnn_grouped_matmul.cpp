@@ -1622,6 +1622,19 @@ const auto Tc_Gmm_Aclnn_David_Case = ::testing::Values(
                                    GenTensor("grouped_list", {2}, ge::DataType::DT_INT64), {128, 256}, 3, -1, false, true,
                                    2, 0, 0, FunctionType::PERTILE, AclnnGroupedMatmulVersion::V4)),
     AclnnGroupedMatmulCase(
+       "Test_GMMV4_9591_TYPEM_pertile_scale_dtype_not_correct_error", true, "",               /* CaseName,Enable,DebugInfo */
+       OpInfo(ControlInfo(true, false),                        /* RunTiling,RunKernel */
+              ExpectInfo(false,                                 /* ExpectSuccess */
+                            ExpectInfo::kInvalidTilingKey,        /* ExpectTilingKey */
+                            ExpectInfo::kInvalidTilingBlockDim)), /* ExpectTilingBlockDim */
+       AclnnGroupedMatmulParam({GenTensorList("x", {{972, 51,}}, ge::DataType::DT_HIFLOAT8),
+                                   GenTensorList("weight", {{3, 51, 44}}, ge::DataType::DT_HIFLOAT8),
+                                   GenTensorList("scale", {{3, 1, 1}}, ge::DataType::DT_FLOAT),
+                                   GenTensorList("pertoken_scale", {{972, 2, }}, ge::DataType::DT_FLOAT),
+                                   GenTensorList("y", {{972, 44}}, ge::DataType::DT_FLOAT16)},
+                                   GenTensor("grouped_list", {3}, ge::DataType::DT_INT64), {0, 0, 972}, 3, -1, false, false,
+                                   0, 0, 0, FunctionType::PERTILE, AclnnGroupedMatmulVersion::V4)),
+    AclnnGroupedMatmulCase(
         "Test_GMMV4_9591_mx_tpyek_scale_shape_last_dim_error", true, "",                          /* CaseName,Enable,DebugInfo */
         OpInfo(ControlInfo(true, false),                        /* RunTiling,RunKernel */
                ExpectInfo(false,                                 /* ExpectSuccess */
