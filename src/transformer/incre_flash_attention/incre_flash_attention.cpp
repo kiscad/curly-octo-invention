@@ -25,6 +25,7 @@
 #if (__CCE_AICORE__ > 200)
 #include "incre_flash_attention_split_Bbn2s2_Us2.h"
 #include "incre_flash_attention_preload.h"
+#include "incre_flash_attention_preload_dd.h"
 #include "incre_flash_attention_s2_full_load.h"
 
 #ifdef FIA_ENABLE_MLA
@@ -2168,6 +2169,8 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
     TILING_KEY_IS(13000000000522321);
     TILING_KEY_IS(10000000000722321);
     TILING_KEY_IS(13000000000722321);
+    TILING_KEY_IS(16000000020222320);
+    TILING_KEY_IS(16000000020222321);
     TILING_KEY_IS(20000000000022320);
     TILING_KEY_IS(20000000000122320);
     TILING_KEY_IS(20000000000022321);
@@ -2376,6 +2379,12 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
     #elif TILING_KEY_VAR == 13000000000722321
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, bfloat16_t, int8_t, bfloat16_t, bfloat16_t,
                                   true, true, LAYOUT::BSH, 1);
+    #elif TILING_KEY_VAR == 16000000020222320
+        INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreloadDD, bfloat16_t, int8_t, bfloat16_t,
+                                    bfloat16_t, true, false, LAYOUT::BNSD, false, false, LAYOUT::NZ, AMLAMODE::NORMAL);
+    #elif TILING_KEY_VAR == 16000000020222321
+        INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreloadDD, bfloat16_t, int8_t, bfloat16_t,
+                                bfloat16_t, true, false, LAYOUT::BSH, false, false, LAYOUT::NZ, AMLAMODE::NORMAL);
     #elif TILING_KEY_VAR == 20000000000022320
         INVOKE_IFA_GENERAL_OP_IMPL_PREFIX(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int8_t, bfloat16_t,
                                           bfloat16_t, false, false, LAYOUT::BNSD, 0, true);

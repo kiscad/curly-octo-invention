@@ -752,6 +752,11 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
                OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "BNSD_BSND layout is not supported when S is 1!"),
                return ge::GRAPH_FAILED);
 
+    auto sparseMode = attrs->GetAttrPointer<int32_t>(ATTR_SPARSE_MODE_INDEX);
+    uint32_t tmpSparseMode = sparseMode != nullptr ? *sparseMode : 0;
+    uint32_t kDimNum = tempK->GetStorageShape().GetDimNum();
+    bool isX2Mtp = (s > 1 && s <= 16) && (tempD == 128) && (tmpSparseMode == 3) && (kDimNum == 5U);
+
     auto qRope = context->GetOptionalInputTensor(QUERY_ROPE_INDEX);
     if ((inputLayoutStr == "TND_NTD") || (inputLayoutStr == "TND")) {
         if (tempD == 512) {
@@ -769,7 +774,7 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
         bool isMlaMtp = (qRope != nullptr) && (s > 1 && s <= 16) && (tempD == 512); // mla mtp mode
         bool isIFALayout = (inputLayoutStr == "BSH") || (inputLayoutStr == "BNSD") || (inputLayoutStr == "BSND") ||
                         (inputLayoutStr == "BNSD_NBSD") || (inputLayoutStr == "BSND_NBSD") || (inputLayoutStr == "BSH_NBSD");
-        if (((s == 1 || isMlaMtp) && isIFALayout)) {
+        if (((s == 1 || isMlaMtp || isX2Mtp) && isIFALayout)) {
             usingIFA = true;
         }
         OPS_LOG_I(context->GetNodeName(),

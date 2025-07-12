@@ -125,6 +125,7 @@ TILING_DATA_FIELD_DEF(uint32_t, formerCoreNum);
 TILING_DATA_FIELD_DEF(uint32_t, blockSplitBn2Range);
 TILING_DATA_FIELD_DEF(uint32_t, tailSplitedBatchRange);
 TILING_DATA_FIELD_DEF(uint32_t, groupSplitSize);
+TILING_DATA_FIELD_DEF(uint32_t, s1SplitSize);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(IncreFlashAttentionSingleCoreParamsOp, IncreFlashAttentionSingleCoreParams)
 
@@ -287,7 +288,8 @@ enum class IfaPerfMode : uint32_t {
     C1_V1, // 2
     CUBE_VIEW_MM, // 3
     CUBE_VIEW_MM_FULL_LOAD, // 4
-    CUBE_VIEW_MM_MLA  // 5
+    CUBE_VIEW_MM_MLA,  // 5
+    CUBE_VIEW_MM_DD  // 6
 };
 
 enum IfaSocVersion : uint32_t {
@@ -351,6 +353,9 @@ constexpr uint32_t DEQUANT_PER_TOKEN_HEAD_PA_MODE = 5;
 constexpr uint32_t DIM_PER_CHANNEL_BNSD = 4;
 constexpr uint32_t DIM_PER_CHANNEL_BSND = 3;
 constexpr uint32_t DIM_PER_CHANNEL_BSH = 2;
+constexpr uint32_t DIM_PER_CHANNEL_KVNZ_BNSD = 3;
+constexpr uint32_t DIM_PER_CHANNEL_KVNZ_BSND = 2;
+constexpr uint32_t DIM_PER_CHANNEL_KVNZ_BSH = 1;
 constexpr uint32_t DIM_PER_TENSOR = 1;
 constexpr uint32_t BLOCK_SIZE = 16;
 constexpr uint32_t PER_TOKEN_N = 0;
@@ -412,9 +417,11 @@ private:
     void SetupPerfMode();
     bool EnableAllVec();
     bool EnableCubeViewMM();
+    bool EnableCubeViewMMDD();
     bool EnableCubeViewMMFullLoad();
     bool EnableC1V1();
     void UpdatePerfMode();
+    void UpdateL2CacheOffFlag();
     void SetCoreNum();
     void SetDealBN2Num();
 
@@ -693,6 +700,8 @@ private:
     bool softmaxLseFlag_ = false;
 
     bool ropeFlag_ = false;
+    bool gqaMtpFlag_ = false;
+    bool gqaKvNZFlag_ = false;
 
     bool sysPrefixFlag_ = false;
     bool isSysPrefixTiling_ = false;

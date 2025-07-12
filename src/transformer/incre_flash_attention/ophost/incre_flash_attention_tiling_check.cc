@@ -444,7 +444,7 @@ ge::graphStatus IFATiling::CheckQKOutShape()
                       "When input layout is BSH, the dimension should be 3, dimOfQ: %lu, dimOfK: %lu, dimOfOut: %lu",
                       dimOfQ, dimOfK, dimOfOut),
             return ge::GRAPH_FAILED);
-        OPS_ERR_IF(queryShape->GetStorageShape().GetDim(1) != 1 && !ropeFlag_,
+        OPS_ERR_IF(queryShape->GetStorageShape().GetDim(1) != 1 && !ropeFlag_ && !gqaMtpFlag_,
                    OPS_LOG_E("[IFA]", "When input layout is BSH, the 2nd dimOfQ should be 1,the 2nd dimOfQ: %ld",
                              queryShape->GetStorageShape().GetDim(1)),
                    return ge::GRAPH_FAILED);
@@ -663,14 +663,25 @@ ge::graphStatus IFATiling::CheckKVAntiQuantPerHead(const gert::Shape &inputParaS
 ge::graphStatus IFATiling::CheckKVAntiQuantPerChannel(const gert::Shape& inputParaShape)
 {
     std::string layOutStr = context_->layOut;
-    gert::Shape expectParamShapeBNSD = gert::Shape({antiquantNum_, numKvHeads_, 1, headDim_});
-    gert::Shape expectParamShapeBSNDType1 = gert::Shape({antiquantNum_, 1, numKvHeads_, headDim_});
-    gert::Shape expectParamShapeBSNDType2 = gert::Shape({antiquantNum_, numKvHeads_, headDim_});
-    gert::Shape expectParamShapeBH = gert::Shape({antiquantNum_, numKvHeads_ * headDim_});
-    bool validOffsetShape = (inputParaShape == expectParamShapeBNSD) ||
-                            (inputParaShape == expectParamShapeBSNDType1) ||
-                            (inputParaShape == expectParamShapeBSNDType2) ||
-                            (inputParaShape == expectParamShapeBH);
+    bool validOffsetShape = false;
+    if (gqaKvNZFlag_ && kvAntiParamSplitFlag_) {
+        gert::Shape expectParamShapeBNSD = gert::Shape({numKvHeads_, 1, headDim_});
+        gert::Shape expectParamShapeBSND = gert::Shape({numKvHeads_, headDim_});
+        gert::Shape expectParamShapeBH = gert::Shape({numKvHeads_ * headDim_});
+        validOffsetShape = (inputParaShape == expectParamShapeBNSD) ||
+                                (inputParaShape == expectParamShapeBSND) ||
+                                (inputParaShape == expectParamShapeBH);
+    } else {
+        gert::Shape expectParamShapeBNSD = gert::Shape({antiquantNum_, numKvHeads_, 1, headDim_});
+        gert::Shape expectParamShapeBSNDType1 = gert::Shape({antiquantNum_, 1, numKvHeads_, headDim_});
+        gert::Shape expectParamShapeBSNDType2 = gert::Shape({antiquantNum_, numKvHeads_, headDim_});
+        gert::Shape expectParamShapeBH = gert::Shape({antiquantNum_, numKvHeads_ * headDim_});
+        validOffsetShape = (inputParaShape == expectParamShapeBNSD) ||
+                                (inputParaShape == expectParamShapeBSNDType1) ||
+                                (inputParaShape == expectParamShapeBSNDType2) ||
+                                (inputParaShape == expectParamShapeBH);
+    }
+
 
     OPS_ERR_IF(
         (!validOffsetShape && inputParaShape.GetDimNum() == DIM_PER_CHANNEL_BNSD),
@@ -874,11 +885,16 @@ bool IFATiling::IsFlashDecode(uint32_t coreNum, IfaPerfMode perfMode)
         return false; // 投机推理 和 G > 64 切G待实现
     }
 
+    if (gqaMtpFlag_) {
+        return false; // 投机推理FD待实现
+    }
+
     bool coreOkFlag = false;
     float flashDecodeBNRatio = static_cast<float>(0.4); // 0.4, 经验值
     if (perfMode == IfaPerfMode::CUBE_VIEW_MM_FULL_LOAD ||
         perfMode == IfaPerfMode::CUBE_VIEW_MM ||
-        perfMode == IfaPerfMode::CUBE_VIEW_MM_MLA) {
+        perfMode == IfaPerfMode::CUBE_VIEW_MM_MLA || 
+        perfMode == IfaPerfMode::CUBE_VIEW_MM_DD) {
         flashDecodeBNRatio = 0.5; // 0.5, 经验值
         coreOkFlag = (batchSize_ * numKvHeads_ <= flashDecodeBNRatio * coreNum);
     } else if (perfMode == IfaPerfMode::BMM_ALL_BY_VEC) {
@@ -945,6 +961,44 @@ bool IFATiling::EnableCubeViewMM()
         }
     }
 
+    return false;
+}
+
+bool IFATiling::EnableCubeViewMMDD()
+{
+    if (sysPrefixFlag_) {
+        return false;
+    }
+    if (nNumOfQInOneGroup_ > 16) {
+        return false;
+    }
+    if (headDim_ != 128) {
+        return false;
+    }
+    if (innerPrecise_ == IFA_HIGH_PRECISION){
+        return false;
+    }
+    if(softmaxLseFlag_){
+        return false;
+    }
+
+    std::string layOutStr = context_->layOut;
+    if (layOutStr == "BSH" || layOutStr == "BSND") {
+        // 拷贝KV时, DataCopy ND2NZ指令不支持行Stride大于等于65536
+        if (headDim_ * numKvHeads_ >= 65536) {
+            return false;
+        }
+    }
+    if (layOutStr == "TND" || layOutStr == "TND_NTD") {
+        return false;
+    }
+    if (context_->antiquantOffset.desc != nullptr || context_->keyAntiquantOffset.desc != nullptr || context_->valueAntiquantOffset.desc != nullptr) {
+        return false;
+    }
+    if (gqaKvNZFlag_ && pageAttentionFlag_ && antiQuantFlag_ && (antiquantMode_ == PER_CHANNEL_MODE) && 
+        (inputQType_ == ge::DT_BF16) && (inputKvType_ == ge::DT_INT8)) {
+        return true;
+    }
     return false;
 }
 
@@ -1187,7 +1241,7 @@ ge::graphStatus IFATiling::ProcessAttenMask()
         return ge::GRAPH_FAILED;
     }
 
-    if (ropeFlag_ && qSeqSize_ > 1U) {
+    if ((ropeFlag_ && qSeqSize_ > 1U) || gqaMtpFlag_) {
         auto shape = context_->attenMask.tensor->GetStorageShape();
         OPS_ERR_IF(shape.GetDimNum() != 2U || shape.GetDim(0) != 2048 || shape.GetDim(1) != 2048,  // 2， 只支持2维shape
             OPS_LOG_E(context_->opName, "when queryS > 1 and sparse = 3, atten_mask tensor shape must be [2048, 2048] in MLA."),

@@ -70,7 +70,19 @@ template <typename... Args> constexpr uint64_t IFA_GET_TILINGKEY(Args... templat
     return RecursiveSum(templateIds...);
 }
 
-constexpr uint32_t PRE_LOAD_NUM = 4;
+#define PRE_LOAD_NUM 4
+
+// #define IFA_SOFTMAX_WITHOUT_BRC_PRELOAD
+
+// #ifdef IFA_SOFTMAX_WITHOUT_BRC_PRELOAD
+// #define PRE_LOAD_NUM_DD 8
+// #else
+// #define PRE_LOAD_NUM_DD 4
+// #endif
+
+// #define PRE_LOAD_NUM_DD 2
+#define BUF_NUM 6
+
 constexpr uint32_t PRE_LOAD_NUM_MLA = 2;
 constexpr uint32_t ATB_MODE_VAL = 3;
 constexpr uint32_t ATB_INNER_PRECISE = 2;
@@ -87,7 +99,8 @@ void IFATiling::SetCoreNum()
             coreNum_ = aicNum_;
             return;
         }
-        if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM || perfMode_ == IfaPerfMode::CUBE_VIEW_MM_FULL_LOAD) {
+        if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM || perfMode_ == IfaPerfMode::CUBE_VIEW_MM_FULL_LOAD
+            || perfMode_ == IfaPerfMode::CUBE_VIEW_MM_DD) {
             coreNum_ = aicNum_; // use aiv num when compute mm by vec
         } else if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM_MLA) {
             coreNum_ = aicNum_;
@@ -142,6 +155,7 @@ ge::graphStatus IFATiling::PreProcess()
     SetupPerfMode();
     balanceModeFlag_ = IsBalanceSplitCore();
     SetCoreNum();
+    UpdateL2CacheOffFlag();
 
     return ge::GRAPH_SUCCESS;
 }
@@ -289,6 +303,7 @@ ge::graphStatus IFATiling::QKVPreProcess()
     uint32_t sOfQuery = 0;
     uint32_t sOfHeadnum = 0;
     bool prefixFlag = true;
+    uint32_t kDimNum = context_->key.shape->GetStorageShape().GetDimNum();
     if (context_->keySharedPrefix.tensor == nullptr && context_->valueSharedPrefix.tensor == nullptr) {
         prefixFlag = false;
     }
@@ -301,7 +316,7 @@ ge::graphStatus IFATiling::QKVPreProcess()
         sOfQuery = context_->query.shape->GetStorageShape().GetDim(1);
         headDim_ = context_->query.shape->GetStorageShape().GetDim(2) / numHeads_; // 2, QK dim of H
         sOfHeadnum = numHeads_;
-        uint32_t kDimNum = context_->key.shape->GetStorageShape().GetDimNum();
+        // uint32_t kDimNum = context_->key.shape->GetStorageShape().GetDimNum();
         if ((*context_->kvHeadNums) && (kDimNum == 3U)) { // 3, dim of kv when the layout of kv is BSH
             sOfHeadnum = headDim_ * numHeads_ * numKvHeads_ / context_->key.shape->GetStorageShape().GetDim(2); // 2, dim of H
         }
@@ -352,8 +367,14 @@ ge::graphStatus IFATiling::QKVPreProcess()
         ropeFlag_ = true;
     }
 
-    if (!ropeFlag_) {
-        OPS_ERR_IF(sOfQuery != 1, OPS_LOG_E(context_->opName, "In case where MLA is not applied, S of Query:%u is invalid, it should be 1", sOfQuery),
+    if (sOfQuery > 1 && sOfQuery <=16 && !ropeFlag_) {
+        gqaMtpFlag_ = true;
+    }
+    if (kDimNum == 5U && !ropeFlag_) {
+        gqaKvNZFlag_ = true;
+    }
+    if (!ropeFlag_ && !gqaMtpFlag_) {
+        OPS_ERR_IF(sOfQuery != 1, OPS_LOG_E(context_->opName, "S of Query:%u is invalid, it should be 1", sOfQuery),
                    return ge::GRAPH_FAILED);
 
     } else if (layout != "TND" && layout != "TND_NTD") {
@@ -527,7 +548,9 @@ void IFATiling::SetupPerfMode()
     } else {
         if (ropeFlag_) {
             perfMode_ = IfaPerfMode::CUBE_VIEW_MM_MLA;
-        } else {
+        } else if (EnableCubeViewMMDD()) {
+                perfMode_ = IfaPerfMode::CUBE_VIEW_MM_DD;
+        }else {
             if (EnableAllVec()) {
                 perfMode_ = IfaPerfMode::BMM_ALL_BY_VEC;
             } else if (EnableCubeViewMMFullLoad()) {
@@ -546,6 +569,22 @@ void IFATiling::UpdatePerfMode()
     }
 }
 
+void IFATiling::UpdateL2CacheOffFlag()
+{
+    if (perfMode_ != IfaPerfMode::CUBE_VIEW_MM_DD) {
+        return;
+    }
+    if (inputKvLayout_ == IfaLayout::NZ || inputKvLayout_ == IfaLayout::BNSD) {
+        l2CacheOffFlag_ = 1;
+        OPS_LOG_D(context_->opName, "KV layout is NZ or BNSD, set l2CacheOffFlag_ = 1.");
+    } else if (inputKvLayout_ == IfaLayout::BSH_BSND) {
+        if (numKvHeads_ == 1) {
+            l2CacheOffFlag_ = 1;
+            OPS_LOG_D(context_->opName, "KV layout is BSH and numKvHeads is 1, set l2CacheOffFlag_ = 1.");
+        }
+    }
+}
+
 ge::graphStatus IFATiling::ProcessPageAttentionFlag()
 {
     maxBlockNumPerBatch_ = context_->blockTable.tensor->GetStorageShape().GetDim(1);
@@ -561,22 +600,19 @@ ge::graphStatus IFATiling::ProcessPageAttentionFlag()
             inputKvLayout_ = IfaLayout::NZ;
         }
     } else {
-        if (!ropeFlag_) {
-            if (kDimNum == 3U) { // BSH
-                inputLayout_ = IfaLayout::BSH_BSND;
-            } else {
-                inputLayout_ = IfaLayout::BNSD;
-            }
-        } else {
+        if (ropeFlag_ || gqaKvNZFlag_) {
             if (kDimNum == 3U) { // BSH
                 inputKvLayout_ = IfaLayout::BSH_BSND;
             } else if (kDimNum == 4U) { // BNSD
                 inputKvLayout_ = IfaLayout::BNSD;
-            } else if (kDimNum == 5U) { // NZ: block_num, N, D/12, block_size, 16
+            } else if (kDimNum == 5U) { // NZ: block_num, N, D/(32/sizeof(KV_T)), block_size, (32/sizeof(KV_T))
                 inputKvLayout_ = IfaLayout::NZ;
-            } else {
-                OPS_LOG_E(context_->opName, "The dim of keyShape[%u] should be one of 3,4,5 in MLA. ", kDimNum);
-                    return ge::GRAPH_FAILED;
+            }
+        } else {
+            if (kDimNum == 3U) { // BSH
+                inputLayout_ = IfaLayout::BSH_BSND;
+            } else { //BNSD
+                inputLayout_ = IfaLayout::BNSD;
             }
         }
     }
@@ -1186,6 +1222,12 @@ ge::graphStatus IFATiling::CheckKVAntiQuantParaShapeLegal(const gert::Shape &inp
     if (kvAntiParamSplitFlag_) {
         antiquantNum_ = 1;
     }
+    if ((antiquantMode_ == PER_CHANNEL_MODE) && gqaKvNZFlag_) {
+        if (inputParaShape.GetDimNum() == DIM_PER_CHANNEL_KVNZ_BNSD ||
+            inputParaShape.GetDimNum() == DIM_PER_CHANNEL_KVNZ_BSND ||
+            inputParaShape.GetDimNum() == DIM_PER_CHANNEL_KVNZ_BSH)
+            return CheckKVAntiQuantPerChannel(inputParaShape);
+    }
     gert::Shape expectParamShapePerTensor = gert::Shape({antiquantNum_});
     if (antiquantPerHeadFlag_ && !antiquantParamsInPagedAttentionFlag_) {
         // 使用pa管理scale offset后，屏蔽原有形状校验
@@ -1764,7 +1806,12 @@ ge::graphStatus IFATiling::SplitUnbalanced() {
     if (amlaMode_ == IfaAmlaMode::AMLA_3BUF) {
         gMax_ = 512;  // 3buf场景下切512
     }
-    if (ropeFlag_) {
+    if (gqaMtpFlag_) {
+        gMax_ = antiQuantFlag_ ? 32 : 64;
+        // gMax_ = antiQuantFlag_ ? 16 : 32;
+    }
+
+    if (ropeFlag_ || gqaMtpFlag_) {
         if (inputLayout_ == IfaLayout::BSH_BSND) {
             s1SplitSize_ = gMax_ / nNumOfQInOneGroup_;
             if (s1SplitSize_ > qSeqSize_){
@@ -2047,6 +2094,12 @@ ge::graphStatus IFATiling::CalcInnerSize(uint32_t seqSize)
         sInnerSize_ = 1024U;
         if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM || perfMode_ == IfaPerfMode::CUBE_VIEW_MM_FULL_LOAD) {
             sInnerSize_ = 2048U;
+        } else if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM_DD ) {
+#ifdef IFA_SOFTMAX_WITHOUT_BRC_PRELOAD
+            sInnerSize_ = 1024U;
+#else
+            sInnerSize_ = 2048U;
+#endif
         }
     } else if (!antiQuantFlag_) {
         /** 当前版本限制workspace大小不超过32MB，否则会影响网络中前后算子性能，
@@ -2215,6 +2268,8 @@ ge::graphStatus IFATiling::CalcWorkSpace()
     uint32_t actCoreNum = coreNum_;
     if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM || perfMode_ == IfaPerfMode::CUBE_VIEW_MM_FULL_LOAD) {
         preLoadNum = PRE_LOAD_NUM;
+    } else if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM_DD) {
+        preLoadNum = BUF_NUM;
     } else if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM_MLA) {
         preLoadNum = PRE_LOAD_NUM_MLA;
         if (isWorkspace_) {
@@ -2428,6 +2483,7 @@ void IFATiling::FillTilingSingleCoreParams()
     tilingData_->increFlashAttentionSingleCoreParams.set_blockSplitBn2Range(blockSplitBn2Range_);
     tilingData_->increFlashAttentionSingleCoreParams.set_tailSplitedBatchRange(tailSplitedBatchRange_);
     tilingData_->increFlashAttentionSingleCoreParams.set_groupSplitSize(groupSplitSize_);
+    tilingData_->increFlashAttentionSingleCoreParams.set_s1SplitSize(s1SplitSize_);
 }
 
 void IFATiling::FillTilingSingleCoreTensorSize()
@@ -2690,7 +2746,7 @@ bool IFATiling::GetMatmulType(ge::DataType getype, matmul_tiling::DataType *mmTy
 IfaAmlaMode IFATiling::GetAmlaMode()
 {
     // 1.只有NZ才应该走进这个函数，提前判断, 2.伪量化和全量化不走amla
-    if (inputKvLayout_ != IfaLayout::NZ || antiQuantFlag_ || quantFlag_) {
+    if ((!ropeFlag_) || inputKvLayout_ != IfaLayout::NZ || antiQuantFlag_ || quantFlag_) {
         return IfaAmlaMode::DISABLE_AMLA;
     }
     OPS_LOG_I(context_->opName, "input Key and Value format is NZ and blockSize_[%u], nNumOfQInOneGroup_[%u]",
@@ -2716,7 +2772,7 @@ ge::graphStatus IFATiling::GenTilingKey()
     uint8_t amlaMode = 0;
     uint8_t balanceMode = static_cast<uint8_t>(balanceModeFlag_);
 
-    if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM_MLA) {
+    if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM_MLA || perfMode_ == IfaPerfMode::CUBE_VIEW_MM_DD) {
         switch (inputKvLayout_) {
             case IfaLayout::NZ:
                 kvLayoutVal = 2;
@@ -2832,8 +2888,8 @@ ge::graphStatus IFATiling::CalcBlockDim()
             if (perfMode_ == IfaPerfMode::C1_V1) { // 2:bn数不超过vector core一半时，CV开启CV 1:1
                 aivNum = usedCoreNum_;             // CV 1:1时,GetTaskRation()的结果为1,所以aivNum与aicNum相等
                 aicNum = aivNum;
-            } else if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM || perfMode_ == IfaPerfMode::CUBE_VIEW_MM_FULL_LOAD
-              || perfMode_ == IfaPerfMode::CUBE_VIEW_MM_MLA ) {
+            } else if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM || perfMode_ == IfaPerfMode::CUBE_VIEW_MM_FULL_LOAD ||
+                perfMode_ == IfaPerfMode::CUBE_VIEW_MM_MLA || perfMode_ == IfaPerfMode::CUBE_VIEW_MM_DD) {
                 aivNum = 2 * usedCoreNum_;
                 aicNum = usedCoreNum_;
             } else {

@@ -209,8 +209,11 @@ static ge::graphStatus InferShapeFusedInferAttentionScore(gert::InferShapeContex
             } else if (valueShape->GetDimNum() == LAYOUT_PA_BNBD_DIM_NUMS) {
                 outputD = (*valueShape)[FIA_LAYOUT_DIM3];
                 outputD = (outputD == 0 || (*queryShape)[FIA_LAYOUT_DIM3] == 0) ? (*queryShape)[FIA_LAYOUT_DIM3] : outputD;
+            } else if (valueShape->GetDimNum() == LAYOUT_PA_NZ_DIM_NUMS) { // NZ [blockNum, N, D/16, blockSize, 16]
+                outputD = (*valueShape)[FIA_LAYOUT_DIM2] * (*valueShape)[FIA_LAYOUT_DIM4];
+                outputD = (outputD == 0 || (*queryShape)[FIA_LAYOUT_DIM3] == 0) ? (*queryShape)[FIA_LAYOUT_DIM3] : outputD;
             } else {
-                OPS_LOG_E(context->GetNodeName(), "Layout BNSD with page attention,  valueDims(%zu) must be 3 or 4!", valueShape->GetDimNum());
+                OPS_LOG_E(context->GetNodeName(), "Layout BNSD with page attention,  valueDims(%zu) must be 3 or 4 or 5!", valueShape->GetDimNum());
                 return ge::GRAPH_FAILED;
             }
         }

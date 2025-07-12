@@ -153,6 +153,7 @@ constexpr float FLOAT_EPS = 2.220446049250313e-16;
 
 constexpr uint32_t BUFFER_SIZE_BYTE_32B = 32;
 constexpr uint32_t BUFFER_SIZE_BYTE_256B = 256;
+constexpr uint32_t BUFFER_SIZE_BYTE_512B = 512;
 constexpr uint32_t BUFFER_SIZE_BYTE_1K = 1024;
 constexpr uint32_t BUFFER_SIZE_BYTE_2K = 2048;
 constexpr uint32_t BUFFER_SIZE_BYTE_4K = 4096;
