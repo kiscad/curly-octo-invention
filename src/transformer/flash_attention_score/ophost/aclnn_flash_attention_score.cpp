@@ -360,7 +360,7 @@ static bool IsCapableSameAB(const FaShapeInfo &shapeInfo, const aclTensor *query
     if (query->GetDataType() == op::DataType::DT_FLOAT) {
         return false;
     }
-    if ((shapeInfo.axes.d % FRACTAL_NUM != 0 || shapeInfo.axes.d == D_SPECIFIC_SIZE_96) && (shapeInfo.axes.s2 >= S2_REUSE_SIZE_512)) {
+    if (((shapeInfo.axes.d + shapeInfo.padNum) % FRACTAL_NUM != 0 || shapeInfo.axes.d == D_SPECIFIC_SIZE_96) && (shapeInfo.axes.s2 >= S2_REUSE_SIZE_512)) {
         return true;
     }
     if (shapeInfo.axes.s2 > s2sizeLimitMin && shapeInfo.axes.d > SAMEAB_D_LIMIT_128 && shapeInfo.axes.d < SAMEAB_D_LIMIT_196) {
