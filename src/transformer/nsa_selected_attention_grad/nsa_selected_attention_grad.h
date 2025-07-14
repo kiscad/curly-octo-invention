@@ -165,7 +165,7 @@ protected:
     constexpr static const int32_t BLOCK_FP32 = BLOCK / sizeof(float);
     constexpr static const int32_t BLOCK_INT32 = BLOCK / sizeof(int32_t);
     constexpr static const int32_t MSK_LEN = 64;
-    constexpr static const float ATTEN_MASK_SCALE = static_cast<float>(0xFF7FFFFF);
+    constexpr static const uint32_t ATTEN_MASK_SCALE = 0xFF7FFFFF;
     // core
     int64_t usedCoreNum;
     int64_t formerCoreNum;
@@ -677,6 +677,7 @@ template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::Cal
     }
     LocalTensor<float> tmpTensor;
     uint64_t mask[1];
+    float scalar = *((float *)&ATTEN_MASK_SCALE);
 
     for (int32_t i = 0; i < processM; i++) {
         int32_t pOffset = i * params.sftBaseN;
@@ -691,7 +692,7 @@ template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::Cal
         if (lastAttenMskRsvLen != MSK_LEN) {
             tmpTensor = pTensor[selectIdx * selectedBlockSize + pOffset];
             mask[0] = UINT64_MAX - ((1ULL << lastAttenMskRsvLen) - 1);
-            Duplicate(tmpTensor, ATTEN_MASK_SCALE, mask, 1, 0, 0);
+            Duplicate(tmpTensor, scalar, mask, 1, 0, 0);
         }
 
         /*
@@ -702,7 +703,7 @@ template <typename FAGT> __aicore__ inline void SelectedAttentionGrad<FAGT>::Cal
             uint32_t mskLen = (selectedBlockCount - (selectIdx + 1)) * selectedBlockSize;
             if (mskLen != 0) {
                 tmpTensor = pTensor[(selectIdx + 1) * selectedBlockSize + pOffset];
-                Duplicate(tmpTensor, ATTEN_MASK_SCALE, (selectedBlockCount - (selectIdx + 1)) * selectedBlockSize);
+                Duplicate(tmpTensor, scalar, (selectedBlockCount - (selectIdx + 1)) * selectedBlockSize);
             }
         }
     }
