@@ -24,18 +24,18 @@ from atk.tasks.backends.lib_interface.acl_wrapper import AclFormat
 
 def GMM_Swiglu_quant(x: torch.Tensor, weight: torch.Tensor, perChannelScale: torch.Tensor, perTokenScale: torch.Tensor, m: int):
     """
-    执行量化的 GMM（通用矩阵乘法）操作，并使用 SwiGLU 激活函数。
+    执行量化的 GMM(通用矩阵乘法)操作,并使用 SwiGLU 激活函数。
 
     参数:
-        x (torch.Tensor): 输入张量，形状为 (m, n)。
-        weight (torch.Tensor): 权重张量，形状为 (n, k)。
-        perChannelScale (torch.Tensor): 每个通道的缩放因子，形状为 (k,)。
-        perTokenScale (torch.Tensor): 每个 token 的缩放因子，形状为 (m,)。
-        m (int): token 的数量（x 的行数）。
+        x (torch.Tensor): 输入张量,形状为 (m, k)。
+        weight (torch.Tensor): 权重张量,形状为 (k, n)。
+        perChannelScale (torch.Tensor): 每个通道的缩放因子,形状为 (n,)。
+        perTokenScale (torch.Tensor): 每个 token 的缩放因子,形状为 (m,)。
+        m (int): token 的数量(x 的行数)。
 
     返回:
-        quantOutput (torch.Tensor): 量化后的输出张量，形状为 (m, k // 2)。
-        quantScaleOutput (torch.Tensor): 量化缩放因子，形状为 (m,)。
+        quantOutput (torch.Tensor): 量化后的输出张量,形状为 (m, k // 2)。
+        quantScaleOutput (torch.Tensor): 量化缩放因子,形状为 (m,)。
     """
     # 使用 int32 精度执行矩阵乘法
     c_temp1 = torch.matmul(x.to(torch.int32), weight.to(torch.int32))
@@ -62,18 +62,18 @@ def GMM_Swiglu_quant(x: torch.Tensor, weight: torch.Tensor, perChannelScale: tor
 
 def process_groups(x: torch.Tensor, weight: torch.Tensor, perChannelScale: torch.Tensor, perTokenScale: torch.Tensor, groupList: torch.Tensor):
     """
-    按组处理输入数据，并调用 GMM_Swiglu_quant 函数进行量化计算。
+    按组处理输入数据,并调用 GMM_Swiglu_quant 函数进行量化计算。
 
     参数:
-        x (torch.Tensor): 输入张量，形状为 (M, N)。
-        weight (torch.Tensor): 权重张量列表，每个元素的形状为 (n, k)。
-        perChannelScale (torch.Tensor): 每个通道的缩放因子列表，每个元素的形状为 (k,)。
-        perTokenScale (torch.Tensor): 每个 token 的缩放因子，形状为 (M,)。
+        x (torch.Tensor): 输入张量,形状为 (M, K)。
+        weight (torch.Tensor): 权重张量列表,每个元素的形状为 (E, K, N)。
+        perChannelScale (torch.Tensor): 每个通道的缩放因子列表,每个元素的形状为 (E, N)。
+        perTokenScale (torch.Tensor): 每个 token 的缩放因子,形状为 (M,)。
         groupList (list): 定义每个组的 token 数量的列表。
 
     返回:
-        quantOutput (torch.Tensor): 量化后的输出张量，形状为 (M, N // 2)。
-        quantScaleOutput (torch.Tensor): 量化缩放因子，形状为 (M,)。
+        quantOutput (torch.Tensor): 量化后的输出张量,形状为 (M, N // 2)。
+        quantScaleOutput (torch.Tensor): 量化缩放因子,形状为 (M,)。
     """
     M, N = x.shape[0], weight.shape[2]  # 获取输入张量的形状
     quantOutput = torch.zeros(M, N // 2).to(torch.int8)  # 初始化量化输出张量
@@ -82,7 +82,7 @@ def process_groups(x: torch.Tensor, weight: torch.Tensor, perChannelScale: torch
     start_idx = 0  # 起始索引
     preV = 0  # 前一个组的 token 数量
     groupList = groupList.tolist()
-    # 遍历 groupList，按组处理数据
+    # 遍历 groupList,按组处理数据
     for i, v in enumerate(groupList):
         currV = v
         tempV = currV - preV  # 计算当前组的 token 数量
@@ -102,7 +102,7 @@ def process_groups(x: torch.Tensor, weight: torch.Tensor, perChannelScale: torch
 
 def generate_non_decreasing_sequence(length, upper_limit, seed: int):
     """
-    生成一个随机非减的一维 Tensor，且最后一个值小于上限。
+    生成一个随机非减的一维 Tensor,且最后一个值小于上限。
 
     参数:
         length (int): 序列的长度。 第二个输入weight 的shape[0]
@@ -114,14 +114,13 @@ def generate_non_decreasing_sequence(length, upper_limit, seed: int):
     # 指定随机种子
     torch.manual_seed(seed)
     # 生成随机递增序列
-    random_increments = torch.randint(0, 128, (length,))  # 随机增量，范围 0~9
+    random_increments = torch.randint(0, 128, (length,))  # 随机增量,范围 0~9
     sequence = torch.cumsum(random_increments, dim=0)  # 累加生成非减序列
 
     # 确保最后一个值小于上限
     if sequence[-1] >= upper_limit:
         scale_factor = upper_limit / sequence[-1]  # 计算缩放因子
         sequence = (sequence * scale_factor).to(torch.int64)  # 缩放并转换为整数
-
     return sequence
 
 
@@ -129,7 +128,7 @@ def generate_non_decreasing_sequence(length, upper_limit, seed: int):
 class AclnnGroupedMatmulSwigluQuant(BaseApi):
     def init_by_input_data(self, input_data: InputDataset):
         """
-        该接口可实现部门场景下api的初始化需要依赖于当前的输入数据，且不希望计入耗时，
+        该接口可实现部门场景下api的初始化需要依赖于当前的输入数据,且不希望计入耗时,
         可以在此接口实现
         :param input_data:
         :return:
@@ -197,27 +196,23 @@ class AclnnGroupedMatmulSwigluQuant(AclnnBaseApi):  # SampleApi类型仅需设�
     def __init__(self,task_result:TaskResult,backend):
         super().__init__(task_result,backend)
         self.input_args = None
+        self.groupList = None
 
-    # 默认调用，可省略
+    # 默认调用,可省略
     def init_by_input_data(self, input_data: InputDataset):
-        self.input_args,tmp= super().init_by_input_data(input_data)
-        input_args, output_packages = super().init_by_input_data(input_data)
-        input_args[2] = TensorPtr()
-        input_args[3] = TensorPtr()
-        input_args.append(TensorPtr())
-        # 需要将第6个入参搬运到npu
-        groupList = self.acl_tensor_to_torch(input_args[6]).to('npu')
-        input_args[6] = self.torch_tensor_to_acl(groupList)
+        self.groupList = input_data.kwargs["groupList"]
+        self.input_args, output_packages = super().init_by_input_data(input_data)
+        self.input_args[2] = TensorPtr()
+        self.input_args[3] = TensorPtr()
+        self.input_args.append(TensorPtr())
 
-        return input_args, output_packages
+        return self.input_args, output_packages
 
     def after_call(self, output_packages):
         output = []
-        # output_packages = self.input_args[7:9]
         for output_pack in output_packages:
             output.append(self.acl_tensor_to_torch(output_pack))
-        groupList = self.acl_tensor_to_torch(self.input_args[6])
-        groupindex = groupList[-1].item()
+        groupindex = self.groupList[-1].item()
         for idx, output_tmp in enumerate(output):
             padded_tensor = torch.zeros_like(output_tmp)
             if idx == 0:
@@ -225,6 +220,5 @@ class AclnnGroupedMatmulSwigluQuant(AclnnBaseApi):  # SampleApi类型仅需设�
             elif idx == 1:
                 padded_tensor[:groupindex] = output_tmp[:groupindex]
             output[idx] = padded_tensor  # 回填！
-        # logging.info(f"aclnn output :{output}")
 
         return output
