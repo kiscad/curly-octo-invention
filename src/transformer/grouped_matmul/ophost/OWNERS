@@ -17,6 +17,8 @@ approvers:
 - crystalhu
 - yu-xinjie62
 - zcc9707
+- liuzhuheng
+- juyangokok
 
 reviewers:
 - li-xulong
@@ -56,6 +58,10 @@ files:
   "aclnn_grouped_matmul.h":
     approvers:
       - Allan_Yu
+      - wang-yongguang
+      - juyangokok
   "grouped_matmul_def.cpp":
     approvers:
       - Allan_Yu
+      - wang-yongguang
+      - juyangokok
