@@ -136,6 +136,7 @@ __aicore__ inline void GMMA8W4PreProcess::Process()
     Duplicate(xLowI16Tensor, static_cast<int16_t>(0x0F0F), MASK);   // get rid of high 4 bits in every int8
 
     const size_t LEN_VK = (vK / 2) / 128;   // align to 128
+    const size_t LAST_LEN_VK = (vK % 256) / 2;
     const half one_eight = static_cast<half>(0.0625);
     //先计算要处理的group数
     groupListTensor = vecInQueueG.AllocTensor<int64_t>();
@@ -191,6 +192,9 @@ __aicore__ inline void GMMA8W4PreProcess::Process()
         DataCopy(yGm[startAddr], xHighI4Tensor.ReinterpretCast<int8_t>(), vK / 2);  // 2: size int8 -> int4
         SetFlag<HardEvent::MTE3_V>(EVENT_ID1);
         And(xLowHalfTensor.ReinterpretCast<int16_t>(), xTensor.ReinterpretCast<int16_t>(), xLowI16Tensor, LEN_128, LEN_VK, {1,1,1,8,8,0});
+        if (LAST_LEN_VK > 0) {
+            And(xLowHalfTensor[LEN_VK * LEN_128].ReinterpretCast<int16_t>(), xTensor[LEN_VK * LEN_128 * TWO].ReinterpretCast<int16_t>(), xLowI16Tensor, LAST_LEN_VK, 1, {1,1,1,8,8,0});
+        }
         pipe_barrier(PIPE_V);
         SetFlag<HardEvent::V_MTE2>(EVENT_ID0);
         Cast(xLowHalfTensor2.ReinterpretCast<half>(), xLowHalfTensor.ReinterpretCast<int8_t>(), AscendC::RoundMode::CAST_NONE, vK);

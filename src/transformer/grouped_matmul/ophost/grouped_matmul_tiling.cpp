@@ -1090,17 +1090,19 @@ ASCENDC_EXTERN_C ge::graphStatus TilingGMM(gert::TilingContext* context) {
       context->SetBlockDim(aicNum);
 
       //GEMM Tiling
-      const uint32_t avg_m = groupNum != 0 ? m / groupNum : 1;
+      auto attr = context->GetAttrs();
+      const auto tuningConfigPtr = attr != nullptr ? (attr->GetAttrPointer<gert::ContinuousVector>(ATTR_INDEX_TUNING_CONFIG)) : nullptr;
+      int64_t tuningConfig = (tuningConfigPtr != nullptr && tuningConfigPtr->GetSize() > 0) ?
+                  (reinterpret_cast<const int64_t *>(tuningConfigPtr->GetData()))[0] : 0;
+
+      const uint32_t avg_m = tuningConfig != 0 ? tuningConfig : (groupNum != 0 ? m / groupNum : 1);
+      
       const bool isShortM = avg_m < 128;
       uint32_t A8W4_MSD_BASE_M = isShortM ? 64 : 128;
       constexpr uint32_t A8W4_MSD_BASE_M_NEW = 32;
       constexpr uint32_t A8W4_MSD_BASE_K = 256;
       uint32_t A8W4_MSD_BASE_N = isShortM ? 512 : 256;
-#ifndef TESTS_UT_OPS_TEST_CI_PR
       constexpr uint32_t A8W4_MSD_BASE_N_NEW = 512;
-#else
-      constexpr uint32_t A8W4_MSD_BASE_N_NEW = 256;
-#endif
 
       matmul_tiling::PlatformInfo platformInfo;
       InitPlatformInfo(compileInfoPtr, platformInfo);
@@ -1117,10 +1119,12 @@ ASCENDC_EXTERN_C ge::graphStatus TilingGMM(gert::TilingContext* context) {
         mm.SetOrgShape(A8W4_MSD_BASE_M_NEW, n, k);
         mm.SetShape(A8W4_MSD_BASE_M_NEW, n, k);
         mm.SetFixSplit(A8W4_MSD_BASE_M_NEW, A8W4_MSD_BASE_N_NEW, A8W4_MSD_BASE_K);
+        OPS_LOG_I(context->GetNodeName(), "GMM A8W4 tiling: baseM is %u, baseN is %u, baseK is %u, tuningConfig is %ld.", A8W4_MSD_BASE_M_NEW, A8W4_MSD_BASE_N_NEW, A8W4_MSD_BASE_K, tuningConfig);
       } else {
         mm.SetOrgShape(A8W4_MSD_BASE_M, n, k);
         mm.SetShape(A8W4_MSD_BASE_M, A8W4_MSD_BASE_N, k);
         mm.SetFixSplit(A8W4_MSD_BASE_M, A8W4_MSD_BASE_N, A8W4_MSD_BASE_K);
+        OPS_LOG_I(context->GetNodeName(), "GMM A8W4 tiling: baseM is %u, baseN is %u, baseK is %u, tuningConfig is %ld.", A8W4_MSD_BASE_M, A8W4_MSD_BASE_N, A8W4_MSD_BASE_K, tuningConfig);
       }
       if (mm.GetTiling(tilingData.mmTilingData) == -1){
         return ge::GRAPH_FAILED;
@@ -1140,11 +1144,14 @@ ASCENDC_EXTERN_C ge::graphStatus TilingGMM(gert::TilingContext* context) {
       if (is_in_a8w4_white_list) {
 #ifndef TESTS_UT_OPS_TEST_CI_PR
         tilingData.mmTilingData.set_dbL0B(1);  // disable double buffer for LOB
-        tilingData.mmTilingData.set_stepKa(EIGHT);  // set precomputed mmStepKa
+        tilingData.mmTilingData.set_dbL0C(1);  // disable double buffer for LOC
+        tilingData.mmTilingData.set_stepKa(FOUR);  // set precomputed mmStepKa
         tilingData.mmTilingData.set_stepKb(TWO);  // set precomputed mmStepKb
         tilingData.mmTilingData.set_depthA1(EIGHT);  // set precomputed mmDepthA1
         tilingData.mmTilingData.set_depthB1(FOUR);  // set precomputed mmDepthB1
         tilingData.mmTilingData.set_baseK(A8W4_MSD_BASE_K);
+        tilingData.mmTilingData.set_stepM(1);  // set precomputed stepM
+        tilingData.mmTilingData.set_stepN(1);  // set precomputed stepN
 #endif
       } else {
         tilingData.mmTilingData.set_dbL0C(1);  // disable double buffer for LOC
