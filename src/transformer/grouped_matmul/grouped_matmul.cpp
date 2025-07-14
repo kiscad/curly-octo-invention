@@ -55,6 +55,7 @@ static constexpr VecAntiQuantConfig VEC_ANTIQUANT_CONFIG_4 = {3, 512};
 #include "grouped_matmul_antiquant_a8w4_msd_new.h"
 #include "grouped_matmul_quant_mixcore.h"
 #include "grouped_matmul_pre_tiling.h"
+#include "grouped_matmul_a4w4.h"
 #endif
 
 
@@ -181,6 +182,23 @@ using biasType = MatmulType<AscendC::TPosition::GM, CubeFormat::ND, DTYPE_BIAS>;
         op.Process();                                                                                              \
     } while (0)
 #endif
+
+#define GMM_A4W4_IMP(computeClass, transA, transB, cfg, aType, bType, cType)                                       \
+    do {                                                                                                           \
+        using matmulType = MMImplType<aType<transA>, bType<transB>, cType, biasType, cfg>;                         \
+        matmulType::MT mm;                                                                                         \
+        GET_TILING_DATA_MEMBER(GMMTilingData, gmmBaseParams, gmmBaseParams_, tiling);                              \
+        GET_TILING_DATA_MEMBER(GMMTilingData, mmTilingData, mmTilingData_, tiling);                                \
+        GET_TILING_DATA_MEMBER_ADDR(GMMTilingData, gmmArray, gmmArrayAddr_, tiling);                               \
+        if ASCEND_IS_AIC {                                                                                         \
+            mm.SetSubBlockIdx(0);                                                                                  \
+            mm.Init(&mmTilingData_, &tPipe);                                                                       \
+        }                                                                                                          \
+        computeClass<matmulType> computeOp(mm);                                                                    \
+        computeOp.Init(x, weight, scale, groupList, perTokenScale,                                                 \
+                    y, user1, &gmmBaseParams_, &mmTilingData_, &tPipe);                                            \
+        computeOp.Process();                                                                                       \
+    } while (0)
 
 #define GMM_CV_SPLIT_IMP_A8W4_MSD(computeClass, cfg)   \
     do { \
@@ -446,6 +464,11 @@ extern "C" __global__ __aicore__ void grouped_matmul(GM_ADDR x, GM_ADDR weight, 
         KERNEL_TASK_TYPE(10, KERNEL_TYPE_MIX_AIC_1_1);
         GMM_CV_SPLIT_IMP(GMMQuantMixCoreCompute, GMMGroupMSparseProcess, false, true, false, matmulCFG, xType,
                          weightType, yType);
+    }
+#elif defined(GMM_A4W4)
+    if(TILING_KEY_IS(4)) {
+        KERNEL_TASK_TYPE(4, KERNEL_TYPE_MIX_AIC_1_2);
+        GMM_A4W4_IMP(GMMA4W4Compute, false, false, matmulCFG, xType, weightType, yType);
     }
 #else
     if (TILING_KEY_IS(0)) {

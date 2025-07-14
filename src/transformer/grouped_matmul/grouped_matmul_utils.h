@@ -67,6 +67,14 @@
       #else
         #define GMM_QUANT_INT8
       #endif
+    #elif ORIG_DTYPE_X == DT_INT4
+      #define GMM_A4W4
+      #define MM_DTYPE_Y half
+      #if ORIG_DTYPE_Y == DT_BF16
+        #define GMM_A4W4_BF16
+      #elif ORIG_DTYPE_Y == DT_FLOAT16
+        #define GMM_A4W4_FP16
+      #endif
     #else
       #define GMM_FLOAT
     #endif

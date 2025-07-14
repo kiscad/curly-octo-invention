@@ -54,6 +54,9 @@ constexpr uint32_t UB_A16W4_BLOCK_NUM_FP16 = 5;  // 2 * sizeof(int4) + 2 * sizeo
 constexpr uint32_t UB_A16W4_IO_USED_BLOCK_FP16 = 5;
 constexpr uint32_t UB_A16W4_BLOCK_NUM_BF16 = 7;  // tmpUb used 2 blks
 constexpr uint32_t UB_A16W4_IO_USED_BLOCK_BF16 = 5;
+constexpr uint32_t UB_A4W4_BLOCK_NUM = 16;
+constexpr uint32_t UB_A4W4_IO_USED_BLOCK_HALF = 4;
+constexpr uint32_t UB_A4W4_PER_BLOCK_ALIGN = 8U * 1024U;
 constexpr uint32_t UB_DYNAMIC_QUANT_BLOCK_NUM = 28;
 constexpr uint32_t UB_DUNAMIC_QUANT_IO_USED_BLOCK = 12;
 constexpr uint32_t UB_QUANT_BLOCK_ALIGN = 2U * 1024U;
@@ -104,6 +107,7 @@ constexpr uint32_t MIN_NZ_DIM = 4;
 constexpr uint32_t MIN_ND_DIM = 2;
 constexpr uint32_t A3_AIC_NUM = 24;
 constexpr uint32_t OFFSET_DIM_A8W4 = 3;
+constexpr float INT4_DATA_TYPE_SIZE = 0.5;
 
 const std::map<std::array<int64_t, 4>, std::array<int64_t, 2>> A8W8_PRETILING_WHITE_LIST = {   // used for A8W8 preTiling, by experiment
     {{576, 7168, 4096, 0}, {128, 512}},

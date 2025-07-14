@@ -53,6 +53,8 @@ extern "C" __global__ __aicore__ void grouped_matmul_a16w8_fp16 GROUPEDMATMUL_KE
 extern "C" __global__ __aicore__ void grouped_matmul_a16w4_bf16 GROUPEDMATMUL_KERNEL_PARAM;
 extern "C" __global__ __aicore__ void grouped_matmul_a16w4_fp16 GROUPEDMATMUL_KERNEL_PARAM;
 extern "C" __global__ __aicore__ void grouped_matmul_a8w4_msd GROUPEDMATMUL_KERNEL_PARAM;
+extern "C" __global__ __aicore__ void grouped_matmul_a4w4 GROUPEDMATMUL_KERNEL_PARAM;
+
 
 using namespace ops::adv::tests::grouped_matmul;
 using ops::adv::tests::utils::Platform;
@@ -156,6 +158,8 @@ void *GetGroupedMatmulKernelFunc(Param& mParam) {
             } else {
                 groupedMatmulKernelFunc = (void *)grouped_matmul_quant_bf16;
             }
+        } else if (mParam.mTensorLists["x"].GetDataType() == ge::DataType::DT_INT4) {
+            groupedMatmulKernelFunc = (void *)grouped_matmul_a4w4;
         } else {//非量化
             if (mParam.mTensorLists["weight"].GetDataType() == ge::DataType::DT_FLOAT16) {
                 groupedMatmulKernelFunc = (void *)grouped_matmul_fp16;

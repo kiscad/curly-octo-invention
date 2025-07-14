@@ -39,6 +39,23 @@ const auto Tc_GroupedMatmul_Kernel_Case = ::testing::Values(
               GenTensor("grouped_list", {}, ge::DataType::DT_INT64),
               {}, 0, -1, false, false, -1, 1, 0),
         0),
+    GroupedMatmulCase( /* a4w4 pergroup*/
+            "GroupedMatmul_Case46", true, "", /* CaseName, Enable, DebugInfo */
+            OpInfo(ControlInfo(true, true),
+                    ExpectInfo(true, 4,
+                                ExpectInfo::kFullTilingBlockDim)), /* ExpectSuccess, ExpectTilingKey, ExpectTilingBlockDim */
+            Param({GenTensorList("x", {{256,256}}, ge::DataType::DT_INT4),
+                    GenTensorList("weight", {{4,32,16,16,64}}, ge::DataType::DT_INT4, ge::FORMAT_FRACTAL_NZ),
+                    GenTensorList("bias", {{}}, ge::DataType::DT_FLOAT16),
+                    GenTensorList("scale", {{4,16,2048}}, ge::DataType::DT_UINT64),
+                    GenTensorList("offset", {{}}, ge::DataType::DT_FLOAT),
+                    GenTensorList("antiquant_scale", {{}}, ge::DataType::DT_FLOAT16),
+                    GenTensorList("antiquant_offset", {{}}, ge::DataType::DT_FLOAT16),
+                    GenTensorList("y", {{256,2048}}, ge::DataType::DT_FLOAT16)},
+                    GenTensor("per_token_scale", {256,}, ge::DataType::DT_FLOAT),
+                    GenTensor("grouped_list", {4}, ge::DataType::DT_INT64),
+                    {64,64,64,64}, 3, -1, false, false, 0, 1, 0),
+            0),
     GroupedMatmulCase( /* a8w8 asym quant int8*/
         "GroupedMatmul_Case45", true, "", /* CaseName, Enable, DebugInfo */
         OpInfo(ControlInfo(true, true),

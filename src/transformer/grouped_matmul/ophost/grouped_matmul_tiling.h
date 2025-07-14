@@ -181,6 +181,7 @@ protected:
     ge::graphStatus GMMSetUbDivideBlk();
     ge::graphStatus GMMSetUbDivideBlkAntiquant();
     ge::graphStatus GMMSetUbDivideBlkQuant();
+    ge::graphStatus GMMSetUbDivideBlkA4W4();
     ge::graphStatus GMMCalUbSize(const gert::TilingContext *context, uint32_t ubSize);
     int64_t GMMGetBS(const gert::Shape &xShape) const;
     ge::graphStatus PrepareTilingData(const gert::TilingContext *context);
@@ -247,6 +248,7 @@ private:
     uint32_t actType_;
     uint32_t usedCoreNum_ = 0;
     int64_t tuningConfig_ = 0;
+    bool isA4W4_ = false;
 
     ge::DataType xDType_ = ge::DT_UNDEFINED;
     ge::DataType mmDType_ = ge::DT_UNDEFINED;

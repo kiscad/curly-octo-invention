@@ -52,6 +52,7 @@ set(_GMM_KernelPrivateCompileDefinitionsExt
         KernelCtrlParam grouped_matmul a16w4_bf16 DTYPE_X=bfloat16_t DTYPE_WEIGHT=int4b_t DTYPE_BIAS=float DTYPE_Y=bfloat16_t ORIG_DTYPE_X=DT_BF16 ORIG_DTYPE_WEIGHT=DT_INT4 ORIG_DTYPE_Y=DT_BF16
         KernelCtrlParam grouped_matmul a16w4_fp16 DTYPE_X=half DTYPE_WEIGHT=int4b_t DTYPE_BIAS=half DTYPE_Y=half ORIG_DTYPE_X=DT_FLOAT16 ORIG_DTYPE_WEIGHT=DT_INT4 ORIG_DTYPE_Y=DT_FLOAT16
         KernelCtrlParam grouped_matmul a8w4_msd DTYPE_X=int8_t DTYPE_WEIGHT=int4b_t DTYPE_BIAS=float DTYPE_SCALE=uint64_t DTYPE_Y=bfloat16_t ORIG_DTYPE_X=DT_INT8 ORIG_DTYPE_WEIGHT=DT_INT4 ORIG_DTYPE_Y=DT_BF16
+        KernelCtrlParam grouped_matmul a4w4 DTYPE_X=int4b_t DTYPE_WEIGHT=int4b_t DTYPE_BIAS=half DTYPE_SCALE=uint64_t DTYPE_Y=half ORIG_DTYPE_X=DT_INT4 ORIG_DTYPE_WEIGHT=DT_INT4 ORIG_DTYPE_Y=DT_FLOAT16
 )
 
 set(_GMM_TargetPrivateIncludeExt

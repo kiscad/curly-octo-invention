@@ -62,7 +62,12 @@ ge::graphStatus GMMTiling::CheckMKN(const gert::TilingContext* context) {
   OPS_ERR_IF(mmDataTypeSize_ == 0, OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),
              "GMM get mm dtype[%s] size is 0.", TypeUtils::DataTypeToAscendString(mmDType_).GetString()),
              return ge::GRAPH_FAILED);
-  uint32_t numInOneBlk = ONE_BLK_SIZE / mmDataTypeSize_;
+  uint32_t numInOneBlk = 0;
+  if (isA4W4_) {
+    numInOneBlk = static_cast<uint32_t>(ONE_BLK_SIZE / INT4_DATA_TYPE_SIZE);
+  } else {
+    numInOneBlk = ONE_BLK_SIZE / mmDataTypeSize_;
+  }
   OPS_ERR_IF(numInOneBlk == 0, OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),
              "GMM numInOneBlk cannot be 0."), return ge::GRAPH_FAILED);
   int64_t maxMKN = INT_MAX / numInOneBlk * numInOneBlk;
@@ -99,7 +104,8 @@ ge::graphStatus GMMTiling::PrepareTilingData(const gert::TilingContext* context)
   weightKDim_ = transposeWeight_ ? wDimNum - 1 : wDimNum - 2;  // -2: when w is transposed, the last 1 dim is k; -1: otherwise, the last 2 dim is k
   nzFactor_ = 1;  // init
   if (wFormat_ == matmul_tiling::CubeFormat::NZ) {
-    uint32_t numInOneBlk = UB_BLOCK_UNIT_SIZE / std::max(1, GetSizeByDataType(weightDtype_));
+    uint32_t numInOneBlk = isA4W4_ ? static_cast<uint32_t>(UB_BLOCK_UNIT_SIZE / INT4_DATA_TYPE_SIZE) :
+                           UB_BLOCK_UNIT_SIZE / std::max(1, GetSizeByDataType(weightDtype_));
     if (wDimNum >= 4) {  // 4: least dim num of nz format tensor
       weightNDim_ = transposeWeight_ ? wDimNum - 3 : wDimNum - 4;  // -3: when w is transposed, the last 3 dim is n/nzFactor; -4: when w has nz format, the last 4 dim is n/nzFactor
       // nzFactor_ is a factor used to compute n axis size. If weight is transposed, nzFactor_ is 16; otherwise nzFactor_ is 16 for bf16, 32 for int8
@@ -334,7 +340,23 @@ ge::graphStatus GMMTiling::Init(const gert::TilingContext* context) {
              return ge::GRAPH_FAILED);
   auto biasPtr = context->GetDynamicInputTensor(BIAS_INDEX, 0);  // 0: obtain the first tensor of the tensorList
   hasBias_ = !(biasPtr == nullptr || biasPtr->GetStorageShape().GetShapeSize() == 0);
-
+  if (isA4W4_) {
+    uint64_t quantGroupNum = 0;
+    uint32_t scaleDimNum = context->GetDynamicInputTensor(SCALE_INDEX, 0)->GetStorageShape().GetDimNum();
+    // 3: pergroup scale shape is [e,g,n]
+    if (scaleDimNum == 3) { 
+      quantGroupNum = context->GetDynamicInputTensor(SCALE_INDEX, 0)->GetStorageShape().GetDim(1);
+    // 2: perchannel scale shape is [e, n]
+    } else if (scaleDimNum == 2) {
+      quantGroupNum = 1;
+    } else {
+      OPS_LOG_E(context->GetNodeName(), "GMM A4W4: scale dim should be 2 or 3, but now is %u", scaleDimNum);
+      return ge::GRAPH_FAILED;
+    }
+    tilingData.gmmBaseParams.set_k(maxK_);
+    tilingData.gmmBaseParams.set_n(maxN_);
+    tilingData.gmmBaseParams.set_quantGroupNum(quantGroupNum);
+  }
   tilingData.gmmArray.set_mList(mList_);
   tilingData.gmmArray.set_kList(kList_);
   tilingData.gmmArray.set_nList(nList_);
@@ -439,6 +461,12 @@ ge::graphStatus GMMTiling::DivideUbAndSetWorkspace(gert::TilingContext* context,
     OPS_ERR_IF(SetWorkspscesPerTokenQuant(aicNum, workspaces) != ge::GRAPH_SUCCESS,
                OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "SetWorkspscesPerTokenQuant failed."),
                return ge::GRAPH_FAILED);
+  } else if (xDType_ == ge::DT_INT4) {
+    ubSize = perTokenOrPerGroupSize_ == 1 ?  // is perToken
+      static_cast<uint32_t>(ubSize_ - (baseM_ * sizeof(float)) * QUEUE_DOUBLE_BUFFER) : ubSize_;
+    OPS_ERR_IF(SetWorkspscesPerTokenQuant(aicNum, workspaces) != ge::GRAPH_SUCCESS,
+      OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "SetWorkspscesPerTokenQuant failed."),
+      return ge::GRAPH_FAILED);
   }
   OPS_ERR_IF(GMMSetUbDivideBlk() != ge::GRAPH_SUCCESS,
              OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),
@@ -499,8 +527,14 @@ ge::graphStatus GMMTiling::SetWorkspscesPerTokenQuant(const uint32_t aicNum, siz
     int32_t bestSingleN = FindBestSingleNPertoken(aicNum);
     tilingData.gmmBaseParams.set_singleN(bestSingleN);
   }
-  // 4： when do cv parallelism, four pieces of workspace are used for storing four cycles of matmul output
-  workspaces[0] += 4 * baseM_ * baseN_ * usedCoreNum_ * sizeof(int32_t);
+  if (isA4W4_) {
+    // 4： when do cv parallelism, four pieces of workspace are used for storing four cycles of matmul output
+    workspaces[0] += 4 * baseM_ * baseN_ * usedCoreNum_ * sizeof(short); // a4w4 mmout dtype is half
+  } else {
+    // 4： when do cv parallelism, four pieces of workspace are used for storing four cycles of matmul output
+    workspaces[0] += 4 * baseM_ * baseN_ * usedCoreNum_ * sizeof(int32_t);
+  }
+  
   return ge::GRAPH_SUCCESS;
 }
 
@@ -572,13 +606,12 @@ ge::graphStatus GMMTiling::GMMCalUbSize(const gert::TilingContext* context, uint
              return ge::GRAPH_FAILED);
   uint32_t ubBaseN = 0;  // init
   uint32_t ubBaseK = 0;  // init
+  uint32_t ubBaseM = 0;  // init
   if (transposeWeight_) {
     ubBaseK = BEST_UB_BASEK;
     ubBaseN = ubCalSize / ubBaseK;
     uint32_t alignFactor = UB_BLOCK_UNIT_SIZE;
-    if (weightDtype_ == ge::DT_INT4) {
-        alignFactor <<= 1;  // int4 need 64 elements algin.
-    }
+    if (weightDtype_ == ge::DT_INT4) { alignFactor <<= 1;} // int4 need 64 elements algin.
     ubBaseN = ubBaseN / alignFactor * alignFactor;
   } else {
     if ((xDType_ == ge::DT_BF16 || xDType_ == ge::DT_FLOAT16) &&
@@ -596,6 +629,7 @@ ge::graphStatus GMMTiling::GMMCalUbSize(const gert::TilingContext* context, uint
       ubBaseN = baseN_;
     }
     ubBaseK = ubCalSize / ubBaseN;  // ubCalSize is the number of elements, not in bytes unit.
+    ubBaseM = ubCalSize / ubBaseN;
   }
   if (xDType_ == ge::DT_BF16 && (weightDtype_ == ge::DT_INT8 || weightDtype_ == ge::DT_INT4) && !isA16W8Msd_) {
     OPS_ERR_IF(ubBaseK == 0 || ubBaseN == 0,
@@ -606,6 +640,7 @@ ge::graphStatus GMMTiling::GMMCalUbSize(const gert::TilingContext* context, uint
   tilingData.gmmBaseParams.set_ubRestBytes(ubRestBytes);  // in byte unit
   tilingData.gmmBaseParams.set_ubBaseK(ubBaseK);
   tilingData.gmmBaseParams.set_ubBaseN(ubBaseN);
+  tilingData.gmmBaseParams.set_vBaseM(ubBaseM);
   return ge::GRAPH_SUCCESS;
 }
 
@@ -651,6 +686,10 @@ void GMMTiling::GMMSetTilingKey(gert::TilingContext* context) const {
       }
       return;
     }
+    if (isA4W4_) {
+      context->SetTilingKey(TILING_KEY_QUANT_2VECTOR);
+      return;
+    }
     if (transposeWeight_) {
       context->SetTilingKey(TILING_KEY_TRANS_W);
     } else if (transposeX_ && transposeXSupportDtype) {
@@ -687,6 +726,7 @@ ge::graphStatus GMMTiling::GMMGetAttrs(const gert::TilingContext* context) {
   OPS_LOG_E_IF_NULL(context, w0Desc, return ge::GRAPH_FAILED);
   weightDtype_ = w0Desc->GetDataType();
   isA8W8_ = xDType_ == ge::DT_INT8 && weightDtype_ == ge::DT_INT8;
+  isA4W4_ = xDType_ == ge::DT_INT4 && weightDtype_ == ge::DT_INT4;
 
   auto compileInfoPtr = context->GetCompileInfo<GMMCompileInfo>();
   OPS_LOG_E_IF_NULL(context, compileInfoPtr, return ge::GRAPH_FAILED);  // check compileInfoPtr is not null
@@ -781,12 +821,21 @@ ge::graphStatus GMMTiling::GMMSetUbDivideBlkQuant() {
   return ge::GRAPH_FAILED;
 }
 
+ge::graphStatus GMMTiling::GMMSetUbDivideBlkA4W4() {
+  ubDivideBlkNum_ = UB_A4W4_BLOCK_NUM;
+  ubIoBlkNum_ = UB_A4W4_IO_USED_BLOCK_HALF;  
+  ubBlockAlign_ = UB_A4W4_PER_BLOCK_ALIGN; 
+  return ge::GRAPH_SUCCESS;
+}
+
 ge::graphStatus GMMTiling::GMMSetUbDivideBlk() {
   ubDivideBlkNum_ = 0;  // init ubDivideBlkNum_
   ubIoBlkNum_ = 0;  // init ubIoBlkNum_
   ubBlockAlign_ = 0;  // init ubBlockAlign_
   if (xDType_ == ge::DT_INT8) {
     return GMMSetUbDivideBlkQuant();
+  } else if (isA4W4_) {
+    return GMMSetUbDivideBlkA4W4();
   } else {
     return GMMSetUbDivideBlkAntiquant();
   }
@@ -859,14 +908,22 @@ ge::graphStatus GMMTiling::CalcStepKaKb(const gert::TilingContext* context, cons
   // according to double buffer, recompute the params used for data movement from GM to L1
   uint64_t l1ASize = baseM_ > baseN_ ? L1_PARTA_SIZE : availableL1Size - L1_PARTA_SIZE;
   uint64_t l1BSize = availableL1Size - l1ASize;
-  // 2: double buffer
-  mmStepKa = (l1ASize / 2) / (baseM_ * baseK_ * mmDataTypeSize_);
+  if (isA4W4_) {
+    // 2: double buffer
+    mmStepKa = (l1ASize / 2) / static_cast<uint32_t>(baseM_ * baseK_ * INT4_DATA_TYPE_SIZE);
+    // 2: double buffer
+    mmStepKb = (l1BSize / 2) / static_cast<uint32_t>(baseN_ * baseK_ * INT4_DATA_TYPE_SIZE);
+  } else {
+    // 2: double buffer
+    mmStepKa = (l1ASize / 2) / (baseM_ * baseK_ * mmDataTypeSize_);
+    // 2: double buffer
+    mmStepKb = (l1BSize / 2) / (baseN_ * baseK_ * mmDataTypeSize_);
+  }
   if (compileInfoPtr->socVersion == platform_ascendc::SocVersion::ASCEND310P &&
                                     wFormat_ == matmul_tiling::CubeFormat::NZ && mInMM <= baseM_) {
     mmStepKa = std::min<uint32_t>(mmStepKa, std::max(1, 128 / baseK_));  // 128: nz inner block size. In practice, baseK_*mmStepKa=128 makes performance better.
   }
-  // 2: double buffer
-  mmStepKb = (l1BSize / 2) / (baseN_ * baseK_ * mmDataTypeSize_);
+
   OPS_ERR_IF(mmStepKa == 0 || mmStepKb == 0,
              OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "stepka or stepkb cannot be 0"),
              return ge::GRAPH_FAILED);
@@ -897,6 +954,7 @@ ge::graphStatus GMMTiling::GMMSetMMTiling(const gert::TilingContext* context, co
   OPS_ERR_IF(mm.GetTiling(tilingData.mmTilingData) == -1,
              OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "matmul getTiling failed."),
              return ge::GRAPH_FAILED);
+
   uint32_t mmStepKa = 1;
   uint32_t mmStepKb = 1;
   OPS_ERR_IF(CalcStepKaKb(context, compileInfoPtr, mInMM, mmStepKa, mmStepKb) != ge::GRAPH_SUCCESS,
@@ -972,15 +1030,19 @@ ge::graphStatus GMMTiling::CalMMTiling(const gert::TilingContext* context, const
     baseN_ = BEST_BASEN;
   }
   // according to the double buffer enabled L0B, compute baseK
-  baseK_ = (compileInfoPtr->l0BSize / DOUBLE_BUFFER_L0A_L0B) / (baseN_ * mmDataTypeSize_);
+  baseK_ = isA4W4_ ? (compileInfoPtr->l0BSize / DOUBLE_BUFFER_L0A_L0B) / static_cast<uint32_t>(baseN_ * INT4_DATA_TYPE_SIZE) :
+           (compileInfoPtr->l0BSize / DOUBLE_BUFFER_L0A_L0B) / (baseN_ * mmDataTypeSize_);
   baseK_ = SixteenAlign(baseK_);
   OPS_ERR_IF(baseK_ == 0,
              OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "baseK_ cannot be 0."),
              return ge::GRAPH_FAILED);
   // according to the double buffer enabled L0A/L0C, compute baseM(cube)
   uint32_t maxBaseM = compileInfoPtr->l0CSize / (baseN_ * FP32_DATATYPE_SIZE);
-  baseM_ = std::min<uint32_t>((compileInfoPtr->l0ASize / DOUBLE_BUFFER_L0A_L0B) / (baseK_ * mmDataTypeSize_),
-                              maxBaseM);
+  baseM_ = isA4W4_ ? 
+           std::min<uint32_t>((compileInfoPtr->l0ASize / DOUBLE_BUFFER_L0A_L0B) / 
+           static_cast<uint32_t>(baseK_ * INT4_DATA_TYPE_SIZE), maxBaseM) :
+           std::min<uint32_t>((compileInfoPtr->l0ASize / DOUBLE_BUFFER_L0A_L0B) / 
+           (baseK_ * mmDataTypeSize_), maxBaseM);
 
   if (!isA16W8Msd_) {
     baseM_ = baseM_ > maxM_ ? SixteenAlign(maxM_, true) : SixteenAlign(baseM_);
