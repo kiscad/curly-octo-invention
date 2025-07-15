@@ -50,6 +50,11 @@ target_sources(opsproto PRIVATE
         flash_attention_score_grad_proto.cpp
 )
 
+target_include_directories(optiling PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_CURRENT_SOURCE_DIR}/../regbase/op_kernel
+)
+
 install(FILES
         ${CMAKE_CURRENT_SOURCE_DIR}/aclnn_flash_attention_score_grad.h
         ${CMAKE_CURRENT_SOURCE_DIR}/../regbase/op_host/aclnn_flash_attention_score_grad_v3.h

@@ -51,6 +51,7 @@ list(APPEND _FA_OpTilingSourcesExt ${_Src1} ${_Src2} ${_Src3} ${_Src4})
 
 set(_FA_OpTilingPrivateIncludesExt
         ${OPS_ADV_DIR}/src/transformer/flash_attention_score/regbase/op_kernel
+        ${OPS_ADV_DIR}/src/transformer/flash_attention_score_grad/regbase/op_kernel
 )
 
 file(GLOB _FAG_OpKernelTilingDataDefH_def "${OPS_ADV_DIR}/src/transformer/flash_attention_score_grad/ophost/flash_attention_score_grad_tiling*_def.h")

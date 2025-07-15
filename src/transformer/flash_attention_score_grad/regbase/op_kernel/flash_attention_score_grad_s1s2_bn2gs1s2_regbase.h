@@ -27,6 +27,7 @@
 #include "matmul_modules/matmul_config.h"
 #include "vector_api/vf_ds_abs_reduce_max.h"
 #include "regbase/dropmask.h"
+#include "flash_attention_score_grad_tiling_data_regbase.h"
 
 #define FAG_CLASS_TEMPLATE                                                                                             \
     template <typename T1, typename T2, const bool IS_ATTEN_MASK = 0, const bool IS_PSE = 0, const bool IS_DROP = 0,   \
@@ -44,6 +45,7 @@
         s2TemplateType, dTemplateType
 
 using namespace matmul;
+using namespace optiling::fag;
 
 __aicore__ constexpr uint32_t CeilConst(uint32_t a, uint32_t b) 
 {

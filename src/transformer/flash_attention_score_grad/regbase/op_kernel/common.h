@@ -77,6 +77,10 @@ constexpr uint8_t BN2GS1S2 = 0;
 constexpr uint8_t BN2 = 1;
 constexpr uint8_t BN2S2 = 5;
 
+//  D_TYPE
+constexpr uint8_t FLOAT16_PRECISION = 3;
+constexpr uint8_t BFLOAT16 = 2;
+
 constexpr uint32_t BSNGD = 1;
 constexpr uint32_t SBNGD = 2;
 constexpr uint32_t BNGSD = 3;

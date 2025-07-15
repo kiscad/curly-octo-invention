@@ -106,8 +106,8 @@ inline auto CeilDivideBy(T num1, T num2) -> T
 std::pair<uint32_t, uint32_t> FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetS1S2TemplateType()
 {
     if (fBaseParams.queryType == ge::DT_FLOAT && fBaseParams.d > static_cast<uint32_t>(ConstAxisTemplateNum::NUM256)) {
-        fBaseParams.s1TemplateType = ConstAxisTemplateType::AlignTo64;
-        fBaseParams.s2TemplateType = ConstAxisTemplateType::AlignTo128;
+        fBaseParams.s1TemplateType = ConstAxisTemplateNum::NUM64;
+        fBaseParams.s2TemplateType = ConstAxisTemplateNum::NUM128;
         return std::make_pair(static_cast<uint32_t>(ConstAxisTemplateNum::NUM64),
             static_cast<uint32_t>(ConstAxisTemplateNum::NUM128));
     } else if ((AlignTo(fBaseParams.s1, static_cast<int64_t>(ConstAxisTemplateNum::NUM16)) >
@@ -118,8 +118,8 @@ std::pair<uint32_t, uint32_t> FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetS
                 AlignTo(fBaseParams.s2, static_cast<int64_t>(ConstAxisTemplateNum::NUM16)) >=
                 static_cast<int64_t>(ConstAxisTemplateNum::NUM128) *
                 static_cast<int64_t>(ConstAxisTemplateNum::NUM128)) {
-        fBaseParams.s1TemplateType = ConstAxisTemplateType::AlignTo128;
-        fBaseParams.s2TemplateType = ConstAxisTemplateType::AlignTo128;
+        fBaseParams.s1TemplateType = ConstAxisTemplateNum::NUM128;
+        fBaseParams.s2TemplateType = ConstAxisTemplateNum::NUM128;
         return std::make_pair(static_cast<uint32_t>(ConstAxisTemplateNum::NUM128),
             static_cast<uint32_t>(ConstAxisTemplateNum::NUM128));
     }
@@ -130,19 +130,19 @@ std::pair<uint32_t, uint32_t> FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetS
 uint32_t FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetDTemplateType()
 {
     if (fBaseParams.d <= static_cast<uint32_t>(ConstAxisTemplateNum::NUM64)) {
-        fBaseParams.dTemplateType = ConstAxisTemplateType::AlignTo64;
+        fBaseParams.dTemplateType = ConstAxisTemplateNum::NUM64;
         return static_cast<uint32_t>(ConstAxisTemplateNum::NUM64);
     } else if (fBaseParams.d <= static_cast<uint32_t>(ConstAxisTemplateNum::NUM128)) {
-        fBaseParams.dTemplateType = ConstAxisTemplateType::AlignTo128;
+        fBaseParams.dTemplateType = ConstAxisTemplateNum::NUM128;
         return static_cast<uint32_t>(ConstAxisTemplateNum::NUM128);
     } else if (fBaseParams.d <= static_cast<uint32_t>(ConstAxisTemplateNum::NUM192)) {
-        fBaseParams.dTemplateType = ConstAxisTemplateType::AlignTo192;
+        fBaseParams.dTemplateType = ConstAxisTemplateNum::NUM192;
         return static_cast<uint32_t>(ConstAxisTemplateNum::NUM192);
     } else if (fBaseParams.d <= static_cast<uint32_t>(ConstAxisTemplateNum::NUM256)) {
-        fBaseParams.dTemplateType = ConstAxisTemplateType::AlignTo256;
+        fBaseParams.dTemplateType = ConstAxisTemplateNum::NUM256;
         return static_cast<uint32_t>(ConstAxisTemplateNum::NUM256);
     } else if (fBaseParams.d <= static_cast<uint32_t>(ConstAxisTemplateNum::NUM512)) {
-        fBaseParams.dTemplateType = ConstAxisTemplateType::AlignTo512;
+        fBaseParams.dTemplateType = ConstAxisTemplateNum::NUM512;
         return static_cast<uint32_t>(ConstAxisTemplateNum::NUM512);
     }
     return static_cast<uint32_t>(ConstAxisTemplateNum::NUM512);
@@ -150,8 +150,8 @@ uint32_t FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetDTemplateType()
 
 void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::SetQKVStartIdx()
 {
-    tilingData.s1s2BNGS1S2BaseParams.set_qStartIdx(0);
-    tilingData.s1s2BNGS1S2BaseParams.set_kvStartIdx(0);
+    s1s2BNGS1S2BaseParams_->set_qStartIdx(0);
+    s1s2BNGS1S2BaseParams_->set_kvStartIdx(0);
     auto qStartIdxTensor = context_->GetOptionalInputTensor(static_cast<size_t>(InputIndex::Q_START_IDX));
     if (qStartIdxTensor == nullptr) {
         OPS_LOG_W(context_, "[%s]qStartIdxTensor is null pointer", "FlashAttentionScoreGradTilingS1s2Bn2gs1s2");
@@ -190,8 +190,8 @@ void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::SetQKVStartIdx()
     }
     fBaseParams.kvStartIdx = kvValue[0];
 
-    tilingData.s1s2BNGS1S2BaseParams.set_qStartIdx(fBaseParams.qStartIdx);
-    tilingData.s1s2BNGS1S2BaseParams.set_kvStartIdx(fBaseParams.kvStartIdx);
+    s1s2BNGS1S2BaseParams_->set_qStartIdx(fBaseParams.qStartIdx);
+    s1s2BNGS1S2BaseParams_->set_kvStartIdx(fBaseParams.kvStartIdx);
 }
 
 void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::ProcessDropoutIsDivisibleBy8()
@@ -276,7 +276,9 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::ProcessDropoutInfo
                 shapeSize, dropMaskShapeSize);
             return ge::GRAPH_FAILED;
         }
-        tilingData.s1s2BNGS1S2BaseParams.set_dropMaskOuter(static_cast<uint8_t>(true));
+        s1s2BNGS1S2BaseParams_->set_dropMaskOuter(static_cast<uint8_t>(true));
+    } else {
+        s1s2BNGS1S2BaseParams_->set_dropMaskOuter(static_cast<uint8_t>(false));
     }
     return ge::GRAPH_SUCCESS;
 }
@@ -1168,16 +1170,16 @@ void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::DoPreTiling()
         static_cast<int64_t>(singleCoreNum - (singleCoreUBLoop - 1) * singleUBProcessNum);
     int64_t tailCoreUBLastLoopNum = static_cast<int64_t>(tailCoreNum - (tailCoreUBLoop - 1) * singleUBProcessNum);
 
-    tilingData.preTilingData.set_maskCoreNum(maskUsedCoreNum);
-    tilingData.preTilingData.set_castBufferLen(CAST_BUFFER_LEN);
-    tilingData.preTilingData.set_outputBufferLen(OUTPUT_BUFFER_LEN);
-    tilingData.preTilingData.set_inputBufferLen(inputBufferLen);
-    tilingData.preTilingData.set_singleUBProcessNum(static_cast<uint32_t>(singleUBProcessNum));
-    tilingData.preTilingData.set_maskSingleCoreNum(singleCoreNum); // size == num
-    tilingData.preTilingData.set_maskSingleCoreLoop(singleCoreUBLoop);
-    tilingData.preTilingData.set_maskLastLoopNum(singleCoreUBLastLoopNum);
-    tilingData.preTilingData.set_maskTailCoreLoop(tailCoreUBLoop);
-    tilingData.preTilingData.set_maskTailCoreLastLoopNum(tailCoreUBLastLoopNum);
+    preTilingData_->set_maskCoreNum(maskUsedCoreNum);
+    preTilingData_->set_castBufferLen(CAST_BUFFER_LEN);
+    preTilingData_->set_outputBufferLen(OUTPUT_BUFFER_LEN);
+    preTilingData_->set_inputBufferLen(inputBufferLen);
+    preTilingData_->set_singleUBProcessNum(static_cast<uint32_t>(singleUBProcessNum));
+    preTilingData_->set_maskSingleCoreNum(singleCoreNum); // size == num
+    preTilingData_->set_maskSingleCoreLoop(singleCoreUBLoop);
+    preTilingData_->set_maskLastLoopNum(singleCoreUBLastLoopNum);
+    preTilingData_->set_maskTailCoreLoop(tailCoreUBLoop);
+    preTilingData_->set_maskTailCoreLastLoopNum(tailCoreUBLastLoopNum);
 
     uint32_t qPreBlockFactor = (static_cast<uint32_t>(fBaseParams.qSize) + maskUsedCoreNum - 1) / maskUsedCoreNum;
     uint32_t qPreBlockTotal = (static_cast<uint32_t>(fBaseParams.qSize) + qPreBlockFactor - 1) / qPreBlockFactor;
@@ -1195,17 +1197,17 @@ void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::DoPreTiling()
     uint32_t vPreTailNum = vPreTailNumTmp == static_cast<uint32_t>(0) ? vPreBlockFactor : vPreTailNumTmp;
 
     uint64_t maskPreBlockTotal = fBaseParams.dropMaskSize;
-    tilingData.preTilingData.set_qPreBlockFactor(qPreBlockFactor);
-    tilingData.preTilingData.set_qPreBlockTotal(qPreBlockTotal);
-    tilingData.preTilingData.set_qPreBlockTail(qPreTailNum);
-    tilingData.preTilingData.set_kPreBlockFactor(kPreBlockFactor);
-    tilingData.preTilingData.set_kPreBlockTotal(kPreBlockTotal);
-    tilingData.preTilingData.set_kPreBlockTail(kPreTailNum);
-    tilingData.preTilingData.set_vPreBlockFactor(vPreBlockFactor);
-    tilingData.preTilingData.set_vPreBlockTotal(vPreBlockTotal);
-    tilingData.preTilingData.set_vPreBlockTail(vPreTailNum);
-    tilingData.preTilingData.set_dropoutIsDivisibleBy8(fBaseParams.dropoutIsDivisibleBy8);
-    tilingData.preTilingData.set_maskPreBlockTotal(maskPreBlockTotal);
+    preTilingData_->set_qPreBlockFactor(qPreBlockFactor);
+    preTilingData_->set_qPreBlockTotal(qPreBlockTotal);
+    preTilingData_->set_qPreBlockTail(qPreTailNum);
+    preTilingData_->set_kPreBlockFactor(kPreBlockFactor);
+    preTilingData_->set_kPreBlockTotal(kPreBlockTotal);
+    preTilingData_->set_kPreBlockTail(kPreTailNum);
+    preTilingData_->set_vPreBlockFactor(vPreBlockFactor);
+    preTilingData_->set_vPreBlockTotal(vPreBlockTotal);
+    preTilingData_->set_vPreBlockTail(vPreTailNum);
+    preTilingData_->set_dropoutIsDivisibleBy8(fBaseParams.dropoutIsDivisibleBy8);
+    preTilingData_->set_maskPreBlockTotal(maskPreBlockTotal);
 }
 
 void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::DoPostTiling()
@@ -1234,21 +1236,21 @@ void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::DoPostTiling()
     uint32_t vPostBlockFactor =
         (vPostBlockOuterTotal + fBaseParams.blockOuter * AICV_RATIO_DEFAULT - 1) / (fBaseParams.blockOuter * AICV_RATIO_DEFAULT);
 
-    tilingData.postTilingData.set_postUbBaseSize(postUbBaseSize);
-    tilingData.postTilingData.set_qPostBlockFactor(qPostBlockFactor);
-    tilingData.postTilingData.set_qPostBlockTotal(qPostBlockTotal);
-    tilingData.postTilingData.set_qPostBaseNum(qPostBaseNum);
-    tilingData.postTilingData.set_qPostTailNum(qPostTailNum);
+    postTilingData_->set_postUbBaseSize(postUbBaseSize);
+    postTilingData_->set_qPostBlockFactor(qPostBlockFactor);
+    postTilingData_->set_qPostBlockTotal(qPostBlockTotal);
+    postTilingData_->set_qPostBaseNum(qPostBaseNum);
+    postTilingData_->set_qPostTailNum(qPostTailNum);
 
-    tilingData.postTilingData.set_kPostBlockFactor(kPostBlockFactor);
-    tilingData.postTilingData.set_kPostBlockTotal(kPostBlockTotal);
-    tilingData.postTilingData.set_kPostBaseNum(kPostBaseNum);
-    tilingData.postTilingData.set_kPostTailNum(kPostTailNum);
+    postTilingData_->set_kPostBlockFactor(kPostBlockFactor);
+    postTilingData_->set_kPostBlockTotal(kPostBlockTotal);
+    postTilingData_->set_kPostBaseNum(kPostBaseNum);
+    postTilingData_->set_kPostTailNum(kPostTailNum);
 
-    tilingData.postTilingData.set_vPostBlockFactor(vPostBlockFactor);
-    tilingData.postTilingData.set_vPostBlockTotal(vPostBlockTotal);
-    tilingData.postTilingData.set_vPostBaseNum(vPostBaseNum);
-    tilingData.postTilingData.set_vPostTailNum(vPostTailNum);
+    postTilingData_->set_vPostBlockFactor(vPostBlockFactor);
+    postTilingData_->set_vPostBlockTotal(vPostBlockTotal);
+    postTilingData_->set_vPostBaseNum(vPostBaseNum);
+    postTilingData_->set_vPostTailNum(vPostTailNum);
 }
 
 void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::DetermineMode()
@@ -1281,51 +1283,51 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetWorkspaceSize()
                          AlignTo(fBaseParams.s1, ALIGN128)) *
                         fBaseParams.d;
     if (fBaseParams.splitAxis == SplitAxisEnum::BN2S2) {
-        tilingData.postTilingData.set_dqWorkSpaceOffset(workspaceSize);
+        postTilingData_->set_dqWorkSpaceOffset(workspaceSize);
         // matmal3 q
         workspaceSize += (static_cast<size_t>(qSize) * FP32_BYTES + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
-        tilingData.postTilingData.set_dkWorkSpaceOffset(workspaceSize);
+        postTilingData_->set_dkWorkSpaceOffset(workspaceSize);
         // matmal3 k
         workspaceSize += (fBaseParams.s2Inner * fBaseParams.sfmgdInner * CORE_LIST_NUM * FP32_BYTES + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
-        tilingData.postTilingData.set_dvWorkSpaceOffset(workspaceSize);
+        postTilingData_->set_dvWorkSpaceOffset(workspaceSize);
         // matmal3 v
         workspaceSize += (fBaseParams.s2Inner * fBaseParams.sfmgdInner * CORE_LIST_NUM * FP32_BYTES + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
     } else if (fBaseParams.isBn2) {
-        tilingData.postTilingData.set_dqWorkSpaceOffset(workspaceSize);
+        postTilingData_->set_dqWorkSpaceOffset(workspaceSize);
     } else {
         if (fBaseParams.queryType != ge::DT_FLOAT) {
-            tilingData.postTilingData.set_dqWorkSpaceOffset(workspaceSize);
+            postTilingData_->set_dqWorkSpaceOffset(workspaceSize);
             int64_t kSize =
                 ((fBaseParams.b * fBaseParams.n2 - 1) * fBaseParams.s2 + AlignTo(fBaseParams.s2, ALIGN128)) * fBaseParams.d;
             int64_t vSize =
                 ((fBaseParams.b * fBaseParams.n2 - 1) * fBaseParams.s2 + AlignTo(fBaseParams.s2, ALIGN128)) * fBaseParams.d1;
             // matmal3 q
             workspaceSize = (workspaceSize + static_cast<size_t>(qSize) * FP32_BYTES + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
-            tilingData.postTilingData.set_dkWorkSpaceOffset(workspaceSize);
+            postTilingData_->set_dkWorkSpaceOffset(workspaceSize);
             // matmal3 k
             workspaceSize = (workspaceSize + static_cast<size_t>(kSize) * FP32_BYTES + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
-            tilingData.postTilingData.set_dvWorkSpaceOffset(workspaceSize);
+            postTilingData_->set_dvWorkSpaceOffset(workspaceSize);
             // matmal3 v
             workspaceSize = (workspaceSize + static_cast<size_t>(vSize) * FP32_BYTES + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
         }
 		// fp8 vScaleDs
 		if (fBaseParams.queryType == ge::DT_FLOAT8_E5M2 || fBaseParams.queryType == ge::DT_FLOAT8_E4M3FN) {
-			tilingData.postTilingData.set_vScaleDsWorkSpaceOffset(workspaceSize);
+			postTilingData_->set_vScaleDsWorkSpaceOffset(workspaceSize);
 			workspaceSize = (workspaceSize + fBaseParams.coreNum * ALIGN128 * FP32_BYTES + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
 		}
     }
     // mask bool workspace size
     if (fBaseParams.dropoutIsDivisibleBy8 == 0) {
-        tilingData.postTilingData.set_dropMaskGmOffset(workspaceSize);
+        postTilingData_->set_dropMaskGmOffset(workspaceSize);
         workspaceSize =
             (workspaceSize + static_cast<size_t>(fBaseParams.dropMaskSize) + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
     }
 
     if (fBaseParams.isDeterministic) {
-        tilingData.postTilingData.set_deterGmOffset(workspaceSize);
+        postTilingData_->set_deterGmOffset(workspaceSize);
         workspaceSize += (fBaseParams.s1Inner * S1CV_RATIO_DEFAULT + NUM_TWO * fBaseParams.s2Inner) * fBaseParams.sfmgdInner * fBaseParams.aicNum *
                          FP32_BYTES * NUM_TWO;
-        tilingData.postTilingData.set_deterWorkSpaceOffset(workspaceSize);
+        postTilingData_->set_deterWorkSpaceOffset(workspaceSize);
         workspaceSize += fBaseParams.maxValidBBLen * fBaseParams.aicNum * FP32_BYTES * NUM_TWO;
     }
 
@@ -1379,12 +1381,10 @@ uint64_t FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetTilingKey() const
                     static_cast<int>(splitAxis), static_cast<int>(fBaseParams.inputDtype), isTnd, static_cast<int>(dropValue), static_cast<int>(pseValue), static_cast<int>(attenMaskCfg), 
                     static_cast<int>(fBaseParams.s1TemplateType), static_cast<int>(fBaseParams.s2TemplateType), static_cast<uint32_t>(fBaseParams.dTemplateType),
                     fBaseParams.isDeterministic, hasTail, dNoEqual, static_cast<int>(fBaseParams.outDtype), static_cast<int>(isRegbasePlatformValue));
-    uint64_t tilingKey = GET_TILINGKEY(splitAxis, reserved, fBaseParams.inputDtype, isTnd, dropValue, pseValue,
-                                       attenMaskCfg, fBaseParams.s1TemplateType, fBaseParams.s2TemplateType,
-                                       static_cast<uint32_t>(fBaseParams.dTemplateType) % 10,
-                                       static_cast<uint32_t>(fBaseParams.dTemplateType) / 10,
-                                       fBaseParams.isDeterministic, hasTail,
-                                       dNoEqual, fBaseParams.outDtype, reserved, reserved, reserved, isRegbasePlatformValue);
+    
+    uint64_t tilingKey = GET_TPL_TILING_KEY(0, static_cast<uint8_t>(splitAxis), static_cast<uint8_t>(fBaseParams.inputDtype), static_cast<uint8_t>(isTnd), static_cast<uint8_t>(dropValue), static_cast<uint8_t>(pseValue),
+                                        static_cast<uint8_t>(attenMaskCfg), static_cast<uint16_t>(fBaseParams.s1TemplateType), static_cast<uint16_t>(fBaseParams.s2TemplateType), static_cast<uint16_t>(fBaseParams.dTemplateType),
+                                        static_cast<uint8_t>(fBaseParams.isDeterministic), static_cast<uint8_t>(hasTail), static_cast<uint8_t>(dNoEqual), static_cast<uint8_t>(fBaseParams.outDtype), static_cast<uint8_t>(isRegbasePlatformValue));
 
     OPS_LOG_I(context_, "FAGTiling S1s2Bn2gs1s2 DoTiling success, tiling is %lu.", tilingKey);
     return tilingKey;
@@ -1800,7 +1800,7 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::PostTiling()
     if (fBaseParams.isDeterministic) {
         blockdim = fBaseParams.aicNum;
     } else {
-        blockdim = CalcTschBlockDim(tilingData.s1s2BNGS1S2SplitCoreParams.get_blockOuter() * AICV_RATIO_DEFAULT, fBaseParams.aicNum,
+        blockdim = CalcTschBlockDim(s1s2BNGS1S2SplitCoreParams_->get_blockOuter() * AICV_RATIO_DEFAULT, fBaseParams.aicNum,
                                     fBaseParams.coreNum);
     }
     OPS_ERR_IF(
@@ -1808,9 +1808,6 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::PostTiling()
                                            fBaseParams.coreNum),
                return ge::GRAPH_FAILED);
     context_->SetBlockDim(blockdim);
-
-    tilingData.SaveToBuffer(context_->GetRawTilingData()->GetData(), context_->GetRawTilingData()->GetCapacity());
-    context_->GetRawTilingData()->SetDataSize(tilingData.GetDataSize());
 
     return ge::GRAPH_SUCCESS;
 }
@@ -2600,35 +2597,35 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::CheckAttenMaskShap
 
 ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::SaveToTilingData()
 {
-    tilingData.s1s2BNGS1S2BaseParams.set_coreNum(fBaseParams.coreNum);
+    s1s2BNGS1S2BaseParams_->set_coreNum(fBaseParams.coreNum);
     // set tilingdata baseinfo
-    tilingData.s1s2BNGS1S2BaseParams.set_b(fBaseParams.b);
-    tilingData.s1s2BNGS1S2BaseParams.set_n2(fBaseParams.n2);
-    tilingData.s1s2BNGS1S2BaseParams.set_g(fBaseParams.g);
-    tilingData.s1s2BNGS1S2BaseParams.set_s1(fBaseParams.s1);
-    tilingData.s1s2BNGS1S2BaseParams.set_d(fBaseParams.d);
-    tilingData.s1s2BNGS1S2BaseParams.set_d1(fBaseParams.d1);
-    tilingData.s1s2BNGS1S2BaseParams.set_s2(fBaseParams.s2);
-    tilingData.s1s2BNGS1S2BaseParams.set_pseOptional(fBaseParams.pseOptional);
-    tilingData.s1s2BNGS1S2BaseParams.set_pseType(fBaseParams.pseType);
-    tilingData.s1s2BNGS1S2BaseParams.set_pseShapeType(fBaseParams.pseShapeType);
-    tilingData.s1s2BNGS1S2BaseParams.set_pseLayoutType(fBaseParams.pseLayoutType);
-    tilingData.s1s2BNGS1S2BaseParams.set_pseDtype(fBaseParams.pseDtype);
-    tilingData.s1s2BNGS1S2BaseParams.set_attenMaskOptional(fBaseParams.attenMaskOptional);
-    tilingData.s1s2BNGS1S2BaseParams.set_attenMaskShapeType(fBaseParams.attenMaskShapeType);
-    tilingData.s1s2BNGS1S2BaseParams.set_attenMaskDtype(fBaseParams.attenMaskDtype);
-    tilingData.s1s2BNGS1S2BaseParams.set_layout(fBaseParams.layoutType);
-    tilingData.s1s2BNGS1S2BaseParams.set_scaleValue(fBaseParams.scaleValue);
-    tilingData.s1s2BNGS1S2BaseParams.set_keepProb(fBaseParams.keepProb);
-    tilingData.s1s2BNGS1S2BaseParams.set_keepProbUint8(fBaseParams.keepProbUint8);
-    // fBaseParams.s1Token int64_t类型   tilingData.s1s2BNGS1S2BaseParams.s1Token  int32_t类型 防止溢出
-    tilingData.s1s2BNGS1S2BaseParams.set_s1Token(fBaseParams.s1Token > INT32_MAX ? INT32_MAX : fBaseParams.s1Token);
-    tilingData.s1s2BNGS1S2BaseParams.set_s2Token(fBaseParams.s2Token > INT32_MAX ? INT32_MAX : fBaseParams.s2Token);
-    tilingData.s1s2BNGS1S2BaseParams.set_sparseMode(fBaseParams.sparseMode);
-    tilingData.s1s2BNGS1S2BaseParams.set_attenMaskS2Size(fBaseParams.attenMaskS2Size);
-    tilingData.s1s2BNGS1S2BaseParams.set_attenMaskCompressMode(fBaseParams.attenMaskCompressMode);
-    tilingData.s1s2BNGS1S2BaseParams.set_seed(fBaseParams.seed);
-    tilingData.s1s2BNGS1S2BaseParams.set_offset(fBaseParams.offset);
+    s1s2BNGS1S2BaseParams_->set_b(fBaseParams.b);
+    s1s2BNGS1S2BaseParams_->set_n2(fBaseParams.n2);
+    s1s2BNGS1S2BaseParams_->set_g(fBaseParams.g);
+    s1s2BNGS1S2BaseParams_->set_s1(fBaseParams.s1);
+    s1s2BNGS1S2BaseParams_->set_d(fBaseParams.d);
+    s1s2BNGS1S2BaseParams_->set_d1(fBaseParams.d1);
+    s1s2BNGS1S2BaseParams_->set_s2(fBaseParams.s2);
+    s1s2BNGS1S2BaseParams_->set_pseOptional(fBaseParams.pseOptional);
+    s1s2BNGS1S2BaseParams_->set_pseType(fBaseParams.pseType);
+    s1s2BNGS1S2BaseParams_->set_pseShapeType(fBaseParams.pseShapeType);
+    s1s2BNGS1S2BaseParams_->set_pseLayoutType(fBaseParams.pseLayoutType);
+    s1s2BNGS1S2BaseParams_->set_pseDtype(fBaseParams.pseDtype);
+    s1s2BNGS1S2BaseParams_->set_attenMaskOptional(fBaseParams.attenMaskOptional);
+    s1s2BNGS1S2BaseParams_->set_attenMaskShapeType(fBaseParams.attenMaskShapeType);
+    s1s2BNGS1S2BaseParams_->set_attenMaskDtype(fBaseParams.attenMaskDtype);
+    s1s2BNGS1S2BaseParams_->set_layout(fBaseParams.layoutType);
+    s1s2BNGS1S2BaseParams_->set_scaleValue(fBaseParams.scaleValue);
+    s1s2BNGS1S2BaseParams_->set_keepProb(fBaseParams.keepProb);
+    s1s2BNGS1S2BaseParams_->set_keepProbUint8(fBaseParams.keepProbUint8);
+    // fBaseParams.s1Token int64_t类型   s1s2BNGS1S2BaseParams_->s1Token  int32_t类型 防止溢出
+    s1s2BNGS1S2BaseParams_->set_s1Token(fBaseParams.s1Token > INT32_MAX ? INT32_MAX : fBaseParams.s1Token);
+    s1s2BNGS1S2BaseParams_->set_s2Token(fBaseParams.s2Token > INT32_MAX ? INT32_MAX : fBaseParams.s2Token);
+    s1s2BNGS1S2BaseParams_->set_sparseMode(fBaseParams.sparseMode);
+    s1s2BNGS1S2BaseParams_->set_attenMaskS2Size(fBaseParams.attenMaskS2Size);
+    s1s2BNGS1S2BaseParams_->set_attenMaskCompressMode(fBaseParams.attenMaskCompressMode);
+    s1s2BNGS1S2BaseParams_->set_seed(fBaseParams.seed);
+    s1s2BNGS1S2BaseParams_->set_offset(fBaseParams.offset);
     // 分核优化，对于超出l2 cache的case优先多个核处理BN下的S1S2
     bool isExceedL2Cache = CheckExceedL2Cache();
     bool isNoMaskCasual = fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::NO_MASK) &&
@@ -2637,7 +2634,7 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::SaveToTilingData()
                         fBaseParams.s1Token >= fBaseParams.s1 && fBaseParams.s2Token == 0;
     bool isNoMask = fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::NO_MASK) &&
                     fBaseParams.s1Token >= fBaseParams.s1 && fBaseParams.s2Token >= fBaseParams.s2;
-    tilingData.s1s2BNGS1S2BaseParams.set_isSplitByBlockIdx(
+    s1s2BNGS1S2BaseParams_->set_isSplitByBlockIdx(
         isExceedL2Cache && fBaseParams.splitAxis == SplitAxisEnum::BN2GS1S2 &&
         fBaseParams.layoutType != INPUT_FROAMT_TND && fBaseParams.s1 >= fBaseParams.s2 &&
         fBaseParams.blockOuter == fBaseParams.aicNum &&
@@ -2645,22 +2642,22 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::SaveToTilingData()
          (fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::LEFT_UP_CAUSAL)) ||
          (fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::RIGHT_DOWN_CAUSAL))));
     // s1/s2 split
-    tilingData.s1s2BNGS1S2SplitCoreParams.set_s1Outer(fBaseParams.s1Outer);
-    tilingData.s1s2BNGS1S2SplitCoreParams.set_s1Inner(fBaseParams.s1Inner);
-    tilingData.s1s2BNGS1S2SplitCoreParams.set_s1CvInner(fBaseParams.s1CvInner);
-    tilingData.s1s2BNGS1S2SplitCoreParams.set_s1Tail(fBaseParams.s1Tail);
-    tilingData.s1s2BNGS1S2SplitCoreParams.set_s1CvTail(fBaseParams.s1CvTail);
-    tilingData.s1s2BNGS1S2SplitCoreParams.set_s2Outer(fBaseParams.s2Outer);
-    tilingData.s1s2BNGS1S2SplitCoreParams.set_s2Inner(fBaseParams.s2Inner);
-    tilingData.s1s2BNGS1S2SplitCoreParams.set_s2Tail(fBaseParams.s2Tail);
-    tilingData.s1s2BNGS1S2SplitCoreParams.set_bandIdx(fBaseParams.bandIdx);
-    tilingData.s1s2BNGS1S2BlockNumList.set_blockStarts(fBaseParams.blockStarts);
-    tilingData.s1s2BNGS1S2BlockNumList.set_blockEnds(fBaseParams.blockEnds);
-    tilingData.s1s2BNGS1S2SplitCoreParams.set_blockOuter(fBaseParams.blockOuter);
-    tilingData.s1s2BNGS1S2SplitCoreParams.set_maxValidBBLen(fBaseParams.maxValidBBLen);
-    tilingData.s1s2BNGS1S2SplitCoreParams.set_noNeedDeter(fBaseParams.noNeedDeter);
-    tilingData.s1s2BNGS1S2SplitCoreParams.set_dqIsNeedDeter(fBaseParams.dqIsNeedDeter);
-    tilingData.s1s2BNGS1S2SplitCoreParams.set_dkDvIsNeedDeter(fBaseParams.dkDvIsNeedDeter);
+    s1s2BNGS1S2SplitCoreParams_->set_s1Outer(fBaseParams.s1Outer);
+    s1s2BNGS1S2SplitCoreParams_->set_s1Inner(fBaseParams.s1Inner);
+    s1s2BNGS1S2SplitCoreParams_->set_s1CvInner(fBaseParams.s1CvInner);
+    s1s2BNGS1S2SplitCoreParams_->set_s1Tail(fBaseParams.s1Tail);
+    s1s2BNGS1S2SplitCoreParams_->set_s1CvTail(fBaseParams.s1CvTail);
+    s1s2BNGS1S2SplitCoreParams_->set_s2Outer(fBaseParams.s2Outer);
+    s1s2BNGS1S2SplitCoreParams_->set_s2Inner(fBaseParams.s2Inner);
+    s1s2BNGS1S2SplitCoreParams_->set_s2Tail(fBaseParams.s2Tail);
+    s1s2BNGS1S2SplitCoreParams_->set_bandIdx(fBaseParams.bandIdx);
+    s1s2BNGS1S2BlockNumList_->set_blockStarts(fBaseParams.blockStarts);
+    s1s2BNGS1S2BlockNumList_->set_blockEnds(fBaseParams.blockEnds);
+    s1s2BNGS1S2SplitCoreParams_->set_blockOuter(fBaseParams.blockOuter);
+    s1s2BNGS1S2SplitCoreParams_->set_maxValidBBLen(fBaseParams.maxValidBBLen);
+    s1s2BNGS1S2SplitCoreParams_->set_noNeedDeter(fBaseParams.noNeedDeter);
+    s1s2BNGS1S2SplitCoreParams_->set_dqIsNeedDeter(fBaseParams.dqIsNeedDeter);
+    s1s2BNGS1S2SplitCoreParams_->set_dkDvIsNeedDeter(fBaseParams.dkDvIsNeedDeter);
     return ge::GRAPH_SUCCESS;
 }
 

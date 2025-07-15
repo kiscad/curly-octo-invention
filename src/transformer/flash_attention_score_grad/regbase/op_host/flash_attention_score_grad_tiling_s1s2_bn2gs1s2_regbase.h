@@ -17,7 +17,8 @@
 
  #include "flash_attention_score_grad_tiling_common_regbase.h"
  #include "tiling/tiling_base.h"
- #include "flash_attention_score_grad_tiling_s1s2_bn2gs1s2_regbase_def.h"
+ #include "../op_kernel/flash_attention_score_grad_template_tiling_key.h"
+ #include "../op_kernel/flash_attention_score_grad_tiling_data_regbase.h"
  #include "tiling/tiling_type.h"
  
  namespace optiling {
@@ -179,9 +180,9 @@
      bool isBn2 = false;
      SplitAxisEnum splitAxis = SplitAxisEnum::BN2GS1S2;
  
-     ConstAxisTemplateType s1TemplateType = ConstAxisTemplateType::AlignTo128;
-     ConstAxisTemplateType s2TemplateType = ConstAxisTemplateType::AlignTo128;
-     ConstAxisTemplateType dTemplateType = ConstAxisTemplateType::AlignTo64;
+     ConstAxisTemplateNum s1TemplateType = ConstAxisTemplateNum::NUM128;
+     ConstAxisTemplateNum s2TemplateType = ConstAxisTemplateNum::NUM128;
+     ConstAxisTemplateNum dTemplateType = ConstAxisTemplateNum::NUM64;
  
      int64_t qStartIdx;
      int64_t kvStartIdx;
@@ -195,7 +196,12 @@
      ~FlashAttentionScoreGradTilingUs1s2Bs2Regbase()
      {
      }
-     FlashAttentionScoreGradTilingDataUs1s2Bbn2gs1s2Regbase tilingData;
+     FlashAttentionScoreGradTilingDataUs1s2Bbn2gs1s2Regbase *tilingData = context_->GetTilingData<FlashAttentionScoreGradTilingDataUs1s2Bbn2gs1s2Regbase>();
+     FlashAttentionScoreGradS1S2BNGS1S2BaseParamsRegbase *s1s2BNGS1S2BaseParams_ = &tilingData->s1s2BNGS1S2BaseParams;
+     FlashAttentionScoreGradS1S2BNGS1S2SplitCoreParamsRegbase *s1s2BNGS1S2SplitCoreParams_ = &tilingData->s1s2BNGS1S2SplitCoreParams;
+     BlockNumListParamsRegbase *s1s2BNGS1S2BlockNumList_ = &tilingData->s1s2BNGS1S2BlockNumList;
+     PreParamsRegbase *preTilingData_ = &tilingData->preTilingData;
+     PostParamsRegbase *postTilingData_ = &tilingData->postTilingData;
  
  protected:
      bool IsCapable() override;

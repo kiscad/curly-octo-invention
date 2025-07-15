@@ -25,6 +25,7 @@
 #include "vector_api/vf_broadcast_sub_mul.h"
 #include "vector_api/vf_cast_transdata_deconflict.h"
 #include "matmul_modules/matmul_config.h"
+#include "flash_attention_score_grad_tiling_data_regbase.h"
 
 #define FAG_CLASS_TEMPLATE                                                                                             \
     template <typename T1, typename T2, const bool IS_ATTEN_MASK = 0, const bool IS_PSE = 0, const bool IS_DROP = 0,   \
@@ -40,6 +41,8 @@
 #define FAG_FUNCTION_PARAMS_TEMPLATE                                                                                   \
     T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, IS_TND, HAS_TAIL, IS_DETER, IS_D_NO_EQUAL, SPLIT_AXIS, s1TemplateType,     \
         s2TemplateType, dTemplateType
+
+using namespace optiling::fag;
 
 __aicore__ constexpr bool GetBN2PolicySwitch(const bool IS_TSCM_REUSE)
 {
