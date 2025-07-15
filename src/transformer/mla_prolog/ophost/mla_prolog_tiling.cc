@@ -674,10 +674,6 @@ ge::graphStatus MlaPrologTiling::CheckRequiresParams() const
         OPS_LOG_E(context_->opName, "kvCacheOut should not be null."), return ge::GRAPH_FAILED);
     OPS_ERR_IF((context_->krCacheOut.shape == nullptr) || (context_->krCacheOut.desc == nullptr),
         OPS_LOG_E(context_->opName, "krCacheOut should not be null."), return ge::GRAPH_FAILED);
-    if (!isV1Flag_) {
-        OPS_ERR_IF((context_->dequantScaleQNope.shape == nullptr) || (context_->dequantScaleQNope.desc == nullptr),
-            OPS_LOG_E(context_->opName, "dequantScaleQNope should not be null."), return ge::GRAPH_FAILED);
-    }
 
     OPS_ERR_IF((context_->rmsNormEspilonCq == nullptr),
         OPS_LOG_E(context_->opName, "rmsNormEspilonCq should not be null."), return ge::GRAPH_FAILED);
@@ -739,6 +735,12 @@ ge::graphStatus MlaPrologTiling::CheckOptionalParams() const
     if (context_->weightUqQr.desc->GetDataType() == ge::DT_BF16) {
         OPS_ERR_IF((context_->smoothScalesCq.shape != nullptr) || (context_->smoothScalesCq.desc != nullptr),
             OPS_LOG_E(context_->opName, "smoothScalesCq should be null when weightUqQr dtype is DT_BF16."), return ge::GRAPH_FAILED);
+    }
+
+    // dequantScaleQNope   V1场景允许传入null
+    if (!isV1Flag_) {
+        OPS_ERR_IF((context_->dequantScaleQNope.shape == nullptr) || (context_->dequantScaleQNope.desc == nullptr),
+            OPS_LOG_E(context_->opName, "dequantScaleQNope should not be null."), return ge::GRAPH_FAILED);
     }
 
     return ge::GRAPH_SUCCESS;
@@ -1793,8 +1795,8 @@ ge::graphStatus MlaPrologTiling::RunBigKernelTiling(MlaPrologContext &context, M
 
     std::vector<StatusFunction> requiredTilingFuncs {
         std::bind(&MlaPrologTiling::GetNpuInfo, this),
-        std::bind(&MlaPrologTiling::SetScenarioFlag, this),
         std::bind(&MlaPrologTiling::CheckRequiresParams, this),
+        std::bind(&MlaPrologTiling::SetScenarioFlag, this),
         std::bind(&MlaPrologTiling::CheckOptionalParams, this),
         std::bind(&MlaPrologTiling::CheckAllInputInfo, this),
         std::bind(&MlaPrologTiling::CheckDataType, this),
@@ -1854,30 +1856,30 @@ ge::graphStatus MlaPrologTiling::ConvertContext(gert::TilingContext &context, Ml
     mlaPrologContext.opName = context.GetNodeName();
     mlaPrologContext.opType = context.GetNodeType();
     mlaPrologContext.platformInfo = context.GetPlatformInfo();
-    mlaPrologContext.tokenX.desc = context.GetInputDesc(TOKEN_X_INPUT_INDEX);
-    mlaPrologContext.tokenX.shape = context.GetInputShape(TOKEN_X_INPUT_INDEX);
-    mlaPrologContext.weightDq.desc = context.GetInputDesc(WEIGHT_DQ_INPUT_INDEX);
-    mlaPrologContext.weightDq.shape = context.GetInputShape(WEIGHT_DQ_INPUT_INDEX);
-    mlaPrologContext.weightUqQr.desc = context.GetInputDesc(WEIGHT_UQ_QR_INPUT_INDEX);
-    mlaPrologContext.weightUqQr.shape = context.GetInputShape(WEIGHT_UQ_QR_INPUT_INDEX);
-    mlaPrologContext.weightUk.desc = context.GetInputDesc(WEIGHT_UK_INPUT_INDEX);
-    mlaPrologContext.weightUk.shape = context.GetInputShape(WEIGHT_UK_INPUT_INDEX);
-    mlaPrologContext.weightDkvKr.desc = context.GetInputDesc(WEIGHT_DKV_KR_INPUT_INDEX);
-    mlaPrologContext.weightDkvKr.shape = context.GetInputShape(WEIGHT_DKV_KR_INPUT_INDEX);
-    mlaPrologContext.rmsnormGammaCq.desc = context.GetInputDesc(RMSNORM_GAMMA_CQ_INPUT_INDEX);
-    mlaPrologContext.rmsnormGammaCq.shape = context.GetInputShape(RMSNORM_GAMMA_CQ_INPUT_INDEX);
-    mlaPrologContext.rmsnormGammaCkv.desc = context.GetInputDesc(RMS_NORM_GAMMA_CKV_INPUT_INDEX);
-    mlaPrologContext.rmsnormGammaCkv.shape = context.GetInputShape(RMS_NORM_GAMMA_CKV_INPUT_INDEX);
-    mlaPrologContext.ropeSin.desc = context.GetInputDesc(ROPE_SIN_INPUT_INDEX);
-    mlaPrologContext.ropeSin.shape = context.GetInputShape(ROPE_SIN_INPUT_INDEX);
-    mlaPrologContext.ropeCos.desc = context.GetInputDesc(ROPE_COS_INPUT_INDEX);
-    mlaPrologContext.ropeCos.shape = context.GetInputShape(ROPE_COS_INPUT_INDEX);
-    mlaPrologContext.cacheIndex.desc = context.GetInputDesc(CACHE_INDEX_INPUT_INDEX);
-    mlaPrologContext.cacheIndex.shape = context.GetInputShape(CACHE_INDEX_INPUT_INDEX);
-    mlaPrologContext.kvCache.desc = context.GetInputDesc(KV_CACHE_INPUT_INDEX);
-    mlaPrologContext.kvCache.shape = context.GetInputShape(KV_CACHE_INPUT_INDEX);
-    mlaPrologContext.krCache.desc = context.GetInputDesc(KR_CACHE_INPUT_INDEX);
-    mlaPrologContext.krCache.shape = context.GetInputShape(KR_CACHE_INPUT_INDEX);
+    mlaPrologContext.tokenX.desc = context.GetRequiredInputDesc(TOKEN_X_INPUT_INDEX);
+    mlaPrologContext.tokenX.shape = context.GetRequiredInputShape(TOKEN_X_INPUT_INDEX);
+    mlaPrologContext.weightDq.desc = context.GetRequiredInputDesc(WEIGHT_DQ_INPUT_INDEX);
+    mlaPrologContext.weightDq.shape = context.GetRequiredInputShape(WEIGHT_DQ_INPUT_INDEX);
+    mlaPrologContext.weightUqQr.desc = context.GetRequiredInputDesc(WEIGHT_UQ_QR_INPUT_INDEX);
+    mlaPrologContext.weightUqQr.shape = context.GetRequiredInputShape(WEIGHT_UQ_QR_INPUT_INDEX);
+    mlaPrologContext.weightUk.desc = context.GetRequiredInputDesc(WEIGHT_UK_INPUT_INDEX);
+    mlaPrologContext.weightUk.shape = context.GetRequiredInputShape(WEIGHT_UK_INPUT_INDEX);
+    mlaPrologContext.weightDkvKr.desc = context.GetRequiredInputDesc(WEIGHT_DKV_KR_INPUT_INDEX);
+    mlaPrologContext.weightDkvKr.shape = context.GetRequiredInputShape(WEIGHT_DKV_KR_INPUT_INDEX);
+    mlaPrologContext.rmsnormGammaCq.desc = context.GetRequiredInputDesc(RMSNORM_GAMMA_CQ_INPUT_INDEX);
+    mlaPrologContext.rmsnormGammaCq.shape = context.GetRequiredInputShape(RMSNORM_GAMMA_CQ_INPUT_INDEX);
+    mlaPrologContext.rmsnormGammaCkv.desc = context.GetRequiredInputDesc(RMS_NORM_GAMMA_CKV_INPUT_INDEX);
+    mlaPrologContext.rmsnormGammaCkv.shape = context.GetRequiredInputShape(RMS_NORM_GAMMA_CKV_INPUT_INDEX);
+    mlaPrologContext.ropeSin.desc = context.GetRequiredInputDesc(ROPE_SIN_INPUT_INDEX);
+    mlaPrologContext.ropeSin.shape = context.GetRequiredInputShape(ROPE_SIN_INPUT_INDEX);
+    mlaPrologContext.ropeCos.desc = context.GetRequiredInputDesc(ROPE_COS_INPUT_INDEX);
+    mlaPrologContext.ropeCos.shape = context.GetRequiredInputShape(ROPE_COS_INPUT_INDEX);
+    mlaPrologContext.cacheIndex.desc = context.GetRequiredInputDesc(CACHE_INDEX_INPUT_INDEX);
+    mlaPrologContext.cacheIndex.shape = context.GetRequiredInputShape(CACHE_INDEX_INPUT_INDEX);
+    mlaPrologContext.kvCache.desc = context.GetRequiredInputDesc(KV_CACHE_INPUT_INDEX);
+    mlaPrologContext.kvCache.shape = context.GetRequiredInputShape(KV_CACHE_INPUT_INDEX);
+    mlaPrologContext.krCache.desc = context.GetRequiredInputDesc(KR_CACHE_INPUT_INDEX);
+    mlaPrologContext.krCache.shape = context.GetRequiredInputShape(KR_CACHE_INPUT_INDEX);
     mlaPrologContext.dequantScaleX.desc = context.GetOptionalInputDesc(DEQUANT_SCALE_X_INDEX);
     mlaPrologContext.dequantScaleX.shape = context.GetOptionalInputShape(DEQUANT_SCALE_X_INDEX);
     mlaPrologContext.dequantScaleWDq.desc = context.GetOptionalInputDesc(DEQUANT_SCALE_W_DQ_INDEX);
