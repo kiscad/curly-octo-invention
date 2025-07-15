@@ -52,13 +52,13 @@ private:
     bool IsMxQuantMode(const gert::InferShapeContext *context, const GMMAttrs &gmmAttrs) const;
 
 private:
-    int64_t groupNum_;
-    int64_t xKDim_;
-    int64_t xMDim_;
-    int64_t weightKDim_;
-    int64_t weightNDim_;
-    size_t xdimNum_;
-    size_t weightdimNum_;
+    int64_t groupNum_ = 0L;
+    int64_t xKDim_ = 0L;
+    int64_t xMDim_ = 0L;
+    int64_t weightKDim_ = 0L;
+    int64_t weightNDim_ = 0L;
+    size_t xdimNum_ = 0;
+    size_t weightdimNum_ = 0;
 };
 } // namespace ops
 

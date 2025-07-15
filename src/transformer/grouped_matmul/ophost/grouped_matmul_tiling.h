@@ -48,7 +48,7 @@ TILING_DATA_FIELD_DEF(uint64_t, vBaseM);               // for A8W4 MSD
 TILING_DATA_FIELD_DEF(uint64_t, parallNum);            // for A8W4 MSD
 TILING_DATA_FIELD_DEF(uint64_t, quantGroupNum);        // for A8W4 MSD
 TILING_DATA_FIELD_DEF(uint64_t, isPreTiling);
-TILING_DATA_FIELD_DEF(uint32_t, withOffset);    
+TILING_DATA_FIELD_DEF(uint32_t, withOffset);
 END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(GMMBaseParamsOp, GMMBaseParams)
 
@@ -216,38 +216,38 @@ private:
     int32_t mList_[GroupedMatmul::MAX_TENSOR_CONT] = {0};
     int32_t kList_[GroupedMatmul::MAX_TENSOR_CONT] = {0};
     int32_t nList_[GroupedMatmul::MAX_TENSOR_CONT] = {0};
-    int64_t maxM_ = 0;
-    int64_t maxN_ = 0;
-    int64_t maxK_ = 0;
+    int64_t maxM_ = 0L;
+    int64_t maxN_ = 0L;
+    int64_t maxK_ = 0L;
     int32_t minK_ = INT32_MAX;
-    int32_t baseM_;
-    int32_t baseN_;
-    int32_t baseK_;
-    uint64_t ubSize_;
-    uint32_t mmDataTypeSize_;
-    uint32_t ubDivideBlkNum_;
-    uint32_t ubIoBlkNum_;
-    uint32_t ubBlockAlign_;
-    uint64_t workspacesSize_ = 0;  // for antiquant
+    int32_t baseM_ = 0;
+    int32_t baseN_ = 0;
+    int32_t baseK_ = 0;
+    uint64_t ubSize_ = 0UL;
+    uint32_t mmDataTypeSize_ = 0;
+    uint32_t ubDivideBlkNum_ = 0;
+    uint32_t ubIoBlkNum_ = 0;
+    uint32_t ubBlockAlign_ = 0;
+    uint64_t workspacesSize_ = 0UL;  // for antiquant
     uint32_t groupNum_ = 0;
-    bool transposeWeight_;
-    bool transposeX_;
-    bool isSingleWeight_;
-    bool isSingleX_;
-    bool isSingleY_;
-    bool isAllSingleTensor_;
-    bool hasBias_;
-    int32_t groupType_;
-    int64_t splitItem_;
-    uint32_t groupListType_;
-    uint32_t xKDim_;
-    uint32_t weightNDim_;
-    uint32_t weightKDim_;
-    uint32_t xDimNum_;
+    bool transposeWeight_ = false;
+    bool transposeX_ = false;
+    bool isSingleWeight_ = false;
+    bool isSingleX_ = false;
+    bool isSingleY_ = false;
+    bool isAllSingleTensor_ = false;
+    bool hasBias_ = false;
+    int32_t groupType_ = 0;
+    int64_t splitItem_ = 0L;
+    uint32_t groupListType_ = 0;
+    uint32_t xKDim_ = 0;
+    uint32_t weightNDim_ = 0;
+    uint32_t weightKDim_ = 0;
+    uint32_t xDimNum_ = 0;
     bool antiquantPerformance_ = false;
-    uint32_t actType_;
+    uint32_t actType_ = 0;
     uint32_t usedCoreNum_ = 0;
-    int64_t tuningConfig_ = 0;
+    int64_t tuningConfig_ = 0L;
     bool isA4W4_ = false;
 
     ge::DataType xDType_ = ge::DT_UNDEFINED;
