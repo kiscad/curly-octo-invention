@@ -1495,6 +1495,10 @@ ge::graphStatus IFATiling::CheckMlaMisc()
         OPS_LOG_E(context_->opName, "pseShift is not supported in MLA."),
         return ge::GRAPH_FAILED);
 
+    OPS_ERR_IF(antiQuantFlag_,
+        OPS_LOG_E(context_->opName, "antiquant is not supported in MLA."),
+        return ge::GRAPH_FAILED);
+
     if (antiQuantFlag_) {
         OPS_ERR_IF(inputQType_ != ge::DT_BF16,
             OPS_LOG_E(context_->opName, "when antiquant is enabled, input Q dtype must be bf16 in MLA."),
