@@ -632,47 +632,73 @@ ge::graphStatus IFATilingV2::CheckLse()
 }
 
 ge::graphStatus IFATilingV2::CheckKvCache() {
-    maxBlockNumPerSeq_ = context_->blockTable.tensor->GetStorageShape().GetDim(1);
-    sMax_ = maxBlockNumPerSeq_ * blockSize_;
-    seqSize_ = sMax_;
-    uint32_t kDimNum = context_->key.shape->GetStorageShape().GetDimNum();
-    OPS_ERR_IF((kDimNum != 3 && kDimNum != 4),
-            OPS_LOG_E(context_->opName, "When Page Attention is enabled, kvCache dimensions[%u] should be 3 or 4", kDimNum),
-            return ge::GRAPH_FAILED);
-    if (kDimNum == 3U) { // BSH
-      pageAttentionKvLayoutType_ = kvCacheLayout::KV_CACHE_BSH;
-    } else { // BNSD
-      pageAttentionKvLayoutType_ = kvCacheLayout::KV_CACHE_BNSD;
-    }
-    const std::string inputLayoutStr = context_->layOut;
-    OPS_ERR_IF((kDimNum == DIM_BNSD && inputLayout_ != IfaLayout::BNSD),
-            OPS_LOG_E(context_->opName, "When Page Attention is enabled, kvCache is BNBD, query layout must be BNSD or BNSD_BSND"),
-            return ge::GRAPH_FAILED);
-    if (kDimNum == 3U) { // BSH
-      uint32_t blockSize = context_->key.shape->GetStorageShape().GetDim(1);
-      uint32_t hOfKeyCache = context_->key.shape->GetStorageShape().GetDim(2);
-      uint32_t hOfKey = numKvHeads_ * headDim_;
-      OPS_ERR_IF((blockSize != blockSize_),
-              OPS_LOG_E(context_->opName, "When Page Attention is enabled, blockSize of kvCache[%u] should be %u", blockSize, blockSize_),
-              return ge::GRAPH_FAILED);
+  maxBlockNumPerSeq_ = context_->blockTable.tensor->GetStorageShape().GetDim(1);
+  sMax_ = maxBlockNumPerSeq_ * blockSize_;
+  seqSize_ = sMax_;
+  uint32_t kDimNum = context_->key.shape->GetStorageShape().GetDimNum();
+  OPS_ERR_IF((kDimNum != 3 && kDimNum != 4),
+             OPS_LOG_E(context_->opName, "When Page Attention is enabled, kvCache dimensions[%u] should be 3 or 4", kDimNum),
+             return ge::GRAPH_FAILED);
+  if (kDimNum == 3U) { // BSH
+    pageAttentionKvLayoutType_ = kvCacheLayout::KV_CACHE_BSH;
+  } else { // BNSD
+    pageAttentionKvLayoutType_ = kvCacheLayout::KV_CACHE_BNSD;
+  }
+  const std::string inputLayoutStr = context_->layOut;
+  OPS_ERR_IF((kDimNum == DIM_BNSD && inputLayout_ != IfaLayout::BNSD),
+             OPS_LOG_E(context_->opName, "When Page Attention is enabled, and KV cache dimensions are 4-dimensional, "
+                                         "inputlayout must be BNSD or BNSD_BSND"),
+             return ge::GRAPH_FAILED);
+  if (CheckKvCacheValue(kDimNum) != ge::GRAPH_SUCCESS) {
+    return ge::GRAPH_FAILED;
+  }
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus IFATilingV2::CheckKvCacheValue(uint32_t kDimNum) {
+  if (kDimNum == 3U) { // BSH
+    uint32_t blockSize = context_->key.shape->GetStorageShape().GetDim(1);
+    uint32_t hOfKeyCache = context_->key.shape->GetStorageShape().GetDim(2);
+    uint32_t hOfKey = numKvHeads_ * headDim_;
+    OPS_ERR_IF((blockSize != blockSize_),
+               OPS_LOG_E(context_->opName, "When Page Attention is enabled, blockSize of kvCache[%u] should be %u", blockSize, blockSize_),
+               return ge::GRAPH_FAILED);
+    if (inputKvType_ == ge::DT_INT4) {
       OPS_ERR_IF((hOfKeyCache != hOfKey),
-              OPS_LOG_E(context_->opName, "When Page Attention is enabled, H of kvCache[%u] should be %u", hOfKeyCache, hOfKey),
-              return ge::GRAPH_FAILED);
+                 OPS_LOG_E(context_->opName,
+                 "When Page Attention is enabled, if input kv dataType is INT32, H of kvCache[%u] should be %u; "
+                 "if input kv dataType is INT4, H of kvCache[%u] should be %u",
+                 hOfKeyCache / 8, hOfKey / 8, hOfKeyCache, hOfKey),
+                 return ge::GRAPH_FAILED);
     } else {
-      uint32_t nOfKey = context_->key.shape->GetStorageShape().GetDim(1);
-      uint32_t blockSize = context_->key.shape->GetStorageShape().GetDim(2);
-      uint32_t dimOfKey = context_->key.shape->GetStorageShape().GetDim(3);
-      OPS_ERR_IF((blockSize != blockSize_),
-              OPS_LOG_E(context_->opName, "When Page Attention is enabled, blockSize of kvCache[%u] should be %u", blockSize, blockSize_),
-              return ge::GRAPH_FAILED);
-      OPS_ERR_IF((nOfKey != numKvHeads_),
-              OPS_LOG_E(context_->opName, "When Page Attention is enabled, numHeads of kvCache[%u] should be %u", nOfKey, numKvHeads_),
-              return ge::GRAPH_FAILED);
-      OPS_ERR_IF((dimOfKey != headDim_),
-              OPS_LOG_E(context_->opName, "When Page Attention is enabled, headDim of kvCache[%u] should be %u", dimOfKey, headDim_),
-              return ge::GRAPH_FAILED);
+      OPS_ERR_IF((hOfKeyCache != hOfKey),
+                 OPS_LOG_E(context_->opName, "When Page Attention is enabled, H of kvCache[%u] should be %u", hOfKeyCache, hOfKey),
+                 return ge::GRAPH_FAILED);
     }
-    return ge::GRAPH_SUCCESS;
+  } else { // BNSD
+    uint32_t nOfKey = context_->key.shape->GetStorageShape().GetDim(1);
+    uint32_t blockSize = context_->key.shape->GetStorageShape().GetDim(2);
+    uint32_t dimOfKey = context_->key.shape->GetStorageShape().GetDim(3);
+    OPS_ERR_IF((blockSize != blockSize_),
+               OPS_LOG_E(context_->opName, "When Page Attention is enabled, blockSize of kvCache[%u] should be %u", blockSize, blockSize_),
+               return ge::GRAPH_FAILED);
+    OPS_ERR_IF((nOfKey != numKvHeads_),
+               OPS_LOG_E(context_->opName, "When Page Attention is enabled, numHeads of kvCache[%u] should be %u", nOfKey, numKvHeads_),
+               return ge::GRAPH_FAILED);
+    if (inputKvType_ == ge::DT_INT4) {
+      OPS_ERR_IF((dimOfKey != headDim_),
+                 OPS_LOG_E(context_->opName,
+                 "When Page Attention is enabled, if input kv dataType is INT32, headDim of kvCache[%u] should be %u; "
+                 "if input kv dataType is INT4, headDim of kvCache[%u] should be %u",
+                 dimOfKey / 8, headDim_ / 8, dimOfKey, headDim_),
+                 return ge::GRAPH_FAILED);
+    } else {
+      OPS_ERR_IF((dimOfKey != headDim_),
+                 OPS_LOG_E(context_->opName, "When Page Attention is enabled, headDim of kvCache[%u] should be %u", dimOfKey, headDim_),
+                 return ge::GRAPH_FAILED);
+    }
+  }
+  return ge::GRAPH_SUCCESS;
 }
 
 ge::graphStatus IFATilingV2::KvShapePostProcess() {
@@ -1257,7 +1283,9 @@ ge::graphStatus IFATilingV2::ProcessActualSeqLen() {
           static_cast<uint32_t>(actLen) > seqSize, OPS_LOG_E(context_->opName, "ActualSeqLengths[%u](%ld) cannot be greater than seqLength(%u) in input key.", i, actLen, seqSize),
                    return ge::GRAPH_FAILED);
       }
-      totalBatchActlen += actLen;
+      if (pageAttentionFlag_) {
+        needBlockNum_ += (static_cast<uint64_t>(actLen) + blockSize_ - 1U) / blockSize_;
+      }
       maxActualseq_ = maxActualseq_ < static_cast<uint32_t>(actLen) ? static_cast<uint32_t>(actLen) : maxActualseq_;
     }
   } else {
@@ -1868,10 +1896,9 @@ ge::graphStatus IFATilingV2::ProcessBlockTable() {
   }
 
   uint32_t blockNum = context_->key.shape->GetStorageShape().GetDim(0);
-  uint32_t needBlockNum = (static_cast<uint32_t>(totalBatchActlen) + blockSize_ - 1U) / blockSize_;
-  OPS_ERR_IF(blockNum < needBlockNum,
-              OPS_LOG_E(context_->opName, "blockNum[%u] cannot be less than the sum of blocks in each batch calculated based on actualSeqLenKv and blockSize[%u]", 
-              blockNum, needBlockNum), return ge::GRAPH_FAILED);
+  OPS_ERR_IF(blockNum < needBlockNum_,
+              OPS_LOG_E(context_->opName, "blockNum[%u] cannot be less than the sum of blocks in each batch calculated based on actualSeqLenKv and blockSize[%lu]", 
+              blockNum, needBlockNum_), return ge::GRAPH_FAILED);
 
   totalBlockNum_ = context_->kCache[0]->GetStorageShape().GetDim(0);
   if (antiquantParamsInPageAttentionFlag_) {

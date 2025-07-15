@@ -95,6 +95,7 @@ class IFATilingV2 {
   ge::graphStatus InitInOutMode();
   ge::graphStatus KvShapePostProcess();
   ge::graphStatus CheckKvCache();
+  ge::graphStatus CheckKvCacheValue(uint32_t kDimNum);
   ge::graphStatus CheckInputAntiquantFormat();
   ge::graphStatus CheckKVShape();
   ge::graphStatus CheckQKOutShape();
@@ -272,6 +273,7 @@ class IFATilingV2 {
   uint32_t maxBlockNumPerSeq_ = 0;
   size_t kvPageResUbSize_ = 0;
   uint32_t totalBlockNum_ = 0;
+  uint64_t needBlockNum_ = 0;
 
   bool batchContinuousFlag_ = true;
   std::vector<int64_t> kvListSeqLens_;
@@ -287,7 +289,6 @@ class IFATilingV2 {
   uint32_t actualLenDims_ = 0;
   uint32_t actualLenQDims_ = 0;
   uint32_t maxActualseq_ = 0;
-  int64_t totalBatchActlen  = 0;
 
   // flash config
   uint32_t sInnerLoopTimes_ = 0;
