@@ -669,19 +669,18 @@ ge::graphStatus IFATiling::CheckKVAntiQuantPerChannel(const gert::Shape& inputPa
         gert::Shape expectParamShapeBSND = gert::Shape({numKvHeads_, headDim_});
         gert::Shape expectParamShapeBH = gert::Shape({numKvHeads_ * headDim_});
         validOffsetShape = (inputParaShape == expectParamShapeBNSD) ||
-                                (inputParaShape == expectParamShapeBSND) ||
-                                (inputParaShape == expectParamShapeBH);
+                           (inputParaShape == expectParamShapeBSND) ||
+                           (inputParaShape == expectParamShapeBH);
     } else {
         gert::Shape expectParamShapeBNSD = gert::Shape({antiquantNum_, numKvHeads_, 1, headDim_});
         gert::Shape expectParamShapeBSNDType1 = gert::Shape({antiquantNum_, 1, numKvHeads_, headDim_});
         gert::Shape expectParamShapeBSNDType2 = gert::Shape({antiquantNum_, numKvHeads_, headDim_});
         gert::Shape expectParamShapeBH = gert::Shape({antiquantNum_, numKvHeads_ * headDim_});
         validOffsetShape = (inputParaShape == expectParamShapeBNSD) ||
-                                (inputParaShape == expectParamShapeBSNDType1) ||
-                                (inputParaShape == expectParamShapeBSNDType2) ||
-                                (inputParaShape == expectParamShapeBH);
+                           (inputParaShape == expectParamShapeBSNDType1) ||
+                           (inputParaShape == expectParamShapeBSNDType2) ||
+                           (inputParaShape == expectParamShapeBH);
     }
-
 
     OPS_ERR_IF(
         (!validOffsetShape && inputParaShape.GetDimNum() == DIM_PER_CHANNEL_BNSD),
@@ -927,10 +926,10 @@ bool IFATiling::EnableCubeViewMM()
     if (headDim_ != 128) {
         return false;
     }
-    if (innerPrecise_ == IFA_HIGH_PRECISION){
+    if (innerPrecise_ == IFA_HIGH_PRECISION) {
         return false;
     }
-    if(softmaxLseFlag_){
+    if (softmaxLseFlag_) {
         return false;
     }
 
@@ -1038,13 +1037,13 @@ bool IFATiling::EnableCubeViewMMFullLoad()
     if (headDim_ != 128) {
         return false;
     }
-    if (IsFlashDecode(aicNum_, IfaPerfMode::CUBE_VIEW_MM_FULL_LOAD) == true) {
+    if (IsFlashDecode(aicNum_, IfaPerfMode::CUBE_VIEW_MM_FULL_LOAD)) {
         return false;
     }
-    if (innerPrecise_ == IFA_HIGH_PRECISION){
+    if (innerPrecise_ == IFA_HIGH_PRECISION) {
         return false;
     }
-    if(softmaxLseFlag_){
+    if (softmaxLseFlag_) {
         return false;
     }
 
@@ -1241,7 +1240,7 @@ ge::graphStatus IFATiling::ProcessAttenMask()
         return ge::GRAPH_FAILED;
     }
 
-    if ((ropeFlag_ && qSeqSize_ > 1U) || gqaMtpFlag_) {
+    if ((ropeFlag_ && (qSeqSize_ > 1U)) || gqaMtpFlag_) {
         auto shape = context_->attenMask.tensor->GetStorageShape();
         OPS_ERR_IF(shape.GetDimNum() != 2U || shape.GetDim(0) != 2048 || shape.GetDim(1) != 2048,  // 2， 只支持2维shape
             OPS_LOG_E(context_->opName, "when queryS > 1 and sparse = 3, atten_mask tensor shape must be [2048, 2048] in MLA."),
@@ -1536,12 +1535,10 @@ ge::graphStatus IFATiling::CheckMlaMisc()
         OPS_LOG_E(context_->opName, "blockSize(%u), MLA only support {128} when KvCache layout is NZ.", blockSize_),
         return ge::GRAPH_FAILED);
 
-    OPS_ERR_IF(blockSize_ != 16U && blockSize_ != 128U, //16 , 128  只支持
+    OPS_ERR_IF(blockSize_ != 16U && blockSize_ != 128U, // 16, 128  只支持
         OPS_LOG_E(context_->opName, "blockSize(%u), MLA only support {16, 128} when KvCache layout is ND.", blockSize_),
         return ge::GRAPH_FAILED);
 
     return ge::GRAPH_SUCCESS;
 }
-
-
 } // namespace optiling

@@ -70,19 +70,8 @@ template <typename... Args> constexpr uint64_t IFA_GET_TILINGKEY(Args... templat
     return RecursiveSum(templateIds...);
 }
 
-#define PRE_LOAD_NUM 4
-
-// #define IFA_SOFTMAX_WITHOUT_BRC_PRELOAD
-
-// #ifdef IFA_SOFTMAX_WITHOUT_BRC_PRELOAD
-// #define PRE_LOAD_NUM_DD 8
-// #else
-// #define PRE_LOAD_NUM_DD 4
-// #endif
-
-// #define PRE_LOAD_NUM_DD 2
-#define BUF_NUM 6
-
+constexpr uint32_t PRE_LOAD_NUM = 4;
+constexpr uint32_t BUF_NUM = 6;
 constexpr uint32_t PRE_LOAD_NUM_MLA = 2;
 constexpr uint32_t ATB_MODE_VAL = 3;
 constexpr uint32_t ATB_INNER_PRECISE = 2;
@@ -316,7 +305,6 @@ ge::graphStatus IFATiling::QKVPreProcess()
         sOfQuery = context_->query.shape->GetStorageShape().GetDim(1);
         headDim_ = context_->query.shape->GetStorageShape().GetDim(2) / numHeads_; // 2, QK dim of H
         sOfHeadnum = numHeads_;
-        // uint32_t kDimNum = context_->key.shape->GetStorageShape().GetDimNum();
         if ((*context_->kvHeadNums) && (kDimNum == 3U)) { // 3, dim of kv when the layout of kv is BSH
             sOfHeadnum = headDim_ * numHeads_ * numKvHeads_ / context_->key.shape->GetStorageShape().GetDim(2); // 2, dim of H
         }
@@ -367,16 +355,16 @@ ge::graphStatus IFATiling::QKVPreProcess()
         ropeFlag_ = true;
     }
 
-    if (sOfQuery > 1 && sOfQuery <=16 && !ropeFlag_) {
+    if (sOfQuery > 1U && sOfQuery <= 16U && !ropeFlag_) {  // 投机推理场景，QS在1到16之间
         gqaMtpFlag_ = true;
     }
     if (kDimNum == 5U && !ropeFlag_) {
         gqaKvNZFlag_ = true;
     }
     if (!ropeFlag_ && !gqaMtpFlag_) {
-        OPS_ERR_IF(sOfQuery != 1, OPS_LOG_E(context_->opName, "S of Query:%u is invalid, it should be 1", sOfQuery),
+        OPS_ERR_IF(sOfQuery != 1, 
+            OPS_LOG_E(context_->opName, "In case where MLA is not applied, S of Query:%u is invalid. It should be in range [1, 16]", sOfQuery),
                    return ge::GRAPH_FAILED);
-
     } else if (layout != "TND" && layout != "TND_NTD") {
         OPS_ERR_IF(sOfQuery > 16, OPS_LOG_E(context_->opName, "QueryS(%u) should not be bigger than 16 in MLA.", sOfQuery),
                    return ge::GRAPH_FAILED);
@@ -549,8 +537,8 @@ void IFATiling::SetupPerfMode()
         if (ropeFlag_) {
             perfMode_ = IfaPerfMode::CUBE_VIEW_MM_MLA;
         } else if (EnableCubeViewMMDD()) {
-                perfMode_ = IfaPerfMode::CUBE_VIEW_MM_DD;
-        }else {
+            perfMode_ = IfaPerfMode::CUBE_VIEW_MM_DD;
+        } else {
             if (EnableAllVec()) {
                 perfMode_ = IfaPerfMode::BMM_ALL_BY_VEC;
             } else if (EnableCubeViewMMFullLoad()) {
@@ -607,6 +595,9 @@ ge::graphStatus IFATiling::ProcessPageAttentionFlag()
                 inputKvLayout_ = IfaLayout::BNSD;
             } else if (kDimNum == 5U) { // NZ: block_num, N, D/(32/sizeof(KV_T)), block_size, (32/sizeof(KV_T))
                 inputKvLayout_ = IfaLayout::NZ;
+            } else {
+                OPS_LOG_E(context_->opName, "The dim of keyShape[%u] should be one of 3,4,5.", kDimNum);
+                    return ge::GRAPH_FAILED;
             }
         } else {
             if (kDimNum == 3U) { // BSH
@@ -1807,8 +1798,7 @@ ge::graphStatus IFATiling::SplitUnbalanced() {
         gMax_ = 512;  // 3buf场景下切512
     }
     if (gqaMtpFlag_) {
-        gMax_ = antiQuantFlag_ ? 32 : 64;
-        // gMax_ = antiQuantFlag_ ? 16 : 32;
+        gMax_ = antiQuantFlag_ ? 32U : 64U;  // 伪量化场景下，g切32，非伪量化场景切64
     }
 
     if (ropeFlag_ || gqaMtpFlag_) {
@@ -2091,22 +2081,17 @@ ge::graphStatus IFATiling::CalcInnerSize(uint32_t seqSize)
      */
     sInnerSize_ = MAX_SPLIT_SIZE; // 8192
     if (antiQuantFlag_ && nNumOfQInOneGroup_ > 1) {
-        sInnerSize_ = 1024U;
-        if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM || perfMode_ == IfaPerfMode::CUBE_VIEW_MM_FULL_LOAD) {
+        if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM || perfMode_ == IfaPerfMode::CUBE_VIEW_MM_FULL_LOAD || perfMode_ == IfaPerfMode::CUBE_VIEW_MM_DD) {
             sInnerSize_ = 2048U;
-        } else if (perfMode_ == IfaPerfMode::CUBE_VIEW_MM_DD ) {
-#ifdef IFA_SOFTMAX_WITHOUT_BRC_PRELOAD
+        } else {            
             sInnerSize_ = 1024U;
-#else
-            sInnerSize_ = 2048U;
-#endif
         }
     } else if (!antiQuantFlag_) {
         /** 当前版本限制workspace大小不超过32MB，否则会影响网络中前后算子性能，
          *  GQA场景下 nNumOfQInOneGroup_和sInnerSize_切分大小直接影响workspace大小,
          *  具体计算参考CalcWorkSpace函数，这里根据nNumOfQInOneGroup_将sInnerSize_
          *  分为8192，4096，2048三档，nNumOfQInOneGroup_增大时减小sInnerSize_，
-         *   保证最终workspace大小不超过32MB。
+         *  保证最终workspace大小不超过32MB。
          */
         uint32_t sInnerSize[3U] = {8192U, 4096U, 2048U};
         uint32_t idx = std::min(nNumOfQInOneGroup_ / 5U, 2U);
