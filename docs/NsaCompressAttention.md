@@ -329,7 +329,7 @@ REG_OP(NsaCompressAttention)
 
       double scale = 1.0;
       int64_t headNum = N1;
-      char inputLayout[3] = {'T', 'N', 'D'};
+      char inputLayout[5] = {'T', 'N', 'D', 0};
       int64_t sparseMode = 1;
 
       // 3. 调用CANN算子库API
