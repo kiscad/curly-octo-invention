@@ -663,15 +663,10 @@ ge::graphStatus IFATiling::CheckKVAntiQuantPerHead(const gert::Shape &inputParaS
 ge::graphStatus IFATiling::CheckKVAntiQuantPerChannel(const gert::Shape& inputParaShape)
 {
     std::string layOutStr = context_->layOut;
-    bool validOffsetShape = false;
     if (gqaKvNZFlag_ && kvAntiParamSplitFlag_) {
-        gert::Shape expectParamShapeBNSD = gert::Shape({numKvHeads_, 1, headDim_});
-        gert::Shape expectParamShapeBSND = gert::Shape({numKvHeads_, headDim_});
-        gert::Shape expectParamShapeBH = gert::Shape({numKvHeads_ * headDim_});
-        validOffsetShape = (inputParaShape == expectParamShapeBNSD) ||
-                           (inputParaShape == expectParamShapeBSND) ||
-                           (inputParaShape == expectParamShapeBH);
+        return CheckGqaAntiQuantPerChannel(inputParaShape);
     } else {
+        bool validOffsetShape = false;
         gert::Shape expectParamShapeBNSD = gert::Shape({antiquantNum_, numKvHeads_, 1, headDim_});
         gert::Shape expectParamShapeBSNDType1 = gert::Shape({antiquantNum_, 1, numKvHeads_, headDim_});
         gert::Shape expectParamShapeBSNDType2 = gert::Shape({antiquantNum_, numKvHeads_, headDim_});
@@ -680,28 +675,58 @@ ge::graphStatus IFATiling::CheckKVAntiQuantPerChannel(const gert::Shape& inputPa
                            (inputParaShape == expectParamShapeBSNDType1) ||
                            (inputParaShape == expectParamShapeBSNDType2) ||
                            (inputParaShape == expectParamShapeBH);
+        OPS_ERR_IF(
+            (!validOffsetShape && inputParaShape.GetDimNum() == DIM_PER_CHANNEL_BNSD),
+            OPS_LOG_E(context_->opName, "The shape of antiquant parameter[%ld, %ld, %ld, %ld] is not expected. "
+                "Expect [%u, %u, 1, %u] or [%u, %u, %u] or [%u, %u] when per_channel mode.", inputParaShape.GetDim(BNSD_B_IDX),
+                inputParaShape.GetDim(BNSD_N_IDX), inputParaShape.GetDim(BNSD_S_IDX), inputParaShape.GetDim(BNSD_D_IDX),
+                antiquantNum_, numKvHeads_, headDim_, antiquantNum_, numKvHeads_, headDim_, antiquantNum_, numKvHeads_ * headDim_),
+            return ge::GRAPH_FAILED);
+        OPS_ERR_IF(
+            (!validOffsetShape && inputParaShape.GetDimNum() == DIM_PER_CHANNEL_BSND),
+            OPS_LOG_E(context_->opName, "The shape of antiquant parameter[%ld, %ld, %ld] is not expected. "
+                "Expect [%u, %u, 1, %u] or [%u, %u, %u] or [%u, %u] when per_channel mode.", inputParaShape.GetDim(BND_B_IDX),
+                inputParaShape.GetDim(BND_N_IDX), inputParaShape.GetDim(BND_D_IDX), antiquantNum_, numKvHeads_, headDim_,
+                antiquantNum_, numKvHeads_, headDim_, antiquantNum_, numKvHeads_ * headDim_),
+            return ge::GRAPH_FAILED);
+        OPS_ERR_IF(
+            (!validOffsetShape && inputParaShape.GetDimNum() == DIM_BH),
+            OPS_LOG_E(context_->opName, "The shape of antiquant parameter[%ld, %ld] is not expected. "
+                "Expect [%u, %u, 1, %u] or [%u, %u, %u] or [%u, %u] when per_channel mode.", inputParaShape.GetDim(BH_B_IDX),
+                inputParaShape.GetDim(BH_H_IDX), antiquantNum_, numKvHeads_, headDim_, antiquantNum_, numKvHeads_, headDim_,
+                antiquantNum_, numKvHeads_ * headDim_),
+            return ge::GRAPH_FAILED);
     }
+    return ge::GRAPH_SUCCESS;
+}
 
+ge::graphStatus IFATiling::CheckGqaAntiQuantPerChannel(const gert::Shape& inputParaShape)
+{
+    bool validOffsetShape = false;
+    gert::Shape expectParamShapeBNSD = gert::Shape({numKvHeads_, 1, headDim_});
+    gert::Shape expectParamShapeBSND = gert::Shape({numKvHeads_, headDim_});
+    gert::Shape expectParamShapeBH = gert::Shape({numKvHeads_ * headDim_});
+    validOffsetShape = (inputParaShape == expectParamShapeBNSD) ||
+                        (inputParaShape == expectParamShapeBSND) ||
+                        (inputParaShape == expectParamShapeBH);
     OPS_ERR_IF(
         (!validOffsetShape && inputParaShape.GetDimNum() == DIM_PER_CHANNEL_BNSD),
         OPS_LOG_E(context_->opName, "The shape of antiquant parameter[%ld, %ld, %ld, %ld] is not expected. "
-            "Expect [%u, %u, 1, %u] or [%u, %u, %u] or [%u, %u] when per_channel mode.", inputParaShape.GetDim(BNSD_B_IDX),
+            "Expect [%u, %u, %u] when per_channel mode in GQA KV NZ.", inputParaShape.GetDim(BNSD_B_IDX),
             inputParaShape.GetDim(BNSD_N_IDX), inputParaShape.GetDim(BNSD_S_IDX), inputParaShape.GetDim(BNSD_D_IDX),
-            antiquantNum_, numKvHeads_, headDim_, antiquantNum_, numKvHeads_, headDim_, antiquantNum_, numKvHeads_ * headDim_),
+            numKvHeads_, 1U, headDim_),
         return ge::GRAPH_FAILED);
     OPS_ERR_IF(
         (!validOffsetShape && inputParaShape.GetDimNum() == DIM_PER_CHANNEL_BSND),
         OPS_LOG_E(context_->opName, "The shape of antiquant parameter[%ld, %ld, %ld] is not expected. "
-            "Expect [%u, %u, 1, %u] or [%u, %u, %u] or [%u, %u] when per_channel mode.", inputParaShape.GetDim(BND_B_IDX),
-            inputParaShape.GetDim(BND_N_IDX), inputParaShape.GetDim(BND_D_IDX), antiquantNum_, numKvHeads_, headDim_,
-            antiquantNum_, numKvHeads_, headDim_, antiquantNum_, numKvHeads_ * headDim_),
+            "Expect [%u, %u] when per_channel mode in GQA KV NZ.", inputParaShape.GetDim(BND_B_IDX),
+            inputParaShape.GetDim(BND_N_IDX), inputParaShape.GetDim(BND_D_IDX), numKvHeads_, headDim_),
         return ge::GRAPH_FAILED);
     OPS_ERR_IF(
         (!validOffsetShape && inputParaShape.GetDimNum() == DIM_BH),
         OPS_LOG_E(context_->opName, "The shape of antiquant parameter[%ld, %ld] is not expected. "
-            "Expect [%u, %u, 1, %u] or [%u, %u, %u] or [%u, %u] when per_channel mode.", inputParaShape.GetDim(BH_B_IDX),
-            inputParaShape.GetDim(BH_H_IDX), antiquantNum_, numKvHeads_, headDim_, antiquantNum_, numKvHeads_, headDim_,
-            antiquantNum_, numKvHeads_ * headDim_),
+            "Expect [%u] when per_channel mode in GQA KV NZ.", inputParaShape.GetDim(BH_B_IDX),
+            inputParaShape.GetDim(BH_H_IDX), numKvHeads_ * headDim_),
         return ge::GRAPH_FAILED);
     return ge::GRAPH_SUCCESS;
 }
@@ -1490,13 +1515,13 @@ ge::graphStatus IFATiling::CheckMlaKeyRope()
 // 本函数检查当前支持的MLA特性，泛化后删除
 ge::graphStatus IFATiling::CheckMlaMisc()
 {
-    OPS_ERR_IF(pseShiftFlag_,
-        OPS_LOG_E(context_->opName, "pseShift is not supported in MLA."),
-        return ge::GRAPH_FAILED);
-
     OPS_ERR_IF(antiQuantFlag_,
         OPS_LOG_E(context_->opName, "antiquant is not supported in MLA."),
         return ge::GRAPH_FAILED);
+
+    if (CheckDefaultMisc("MLA") != ge::GRAPH_SUCCESS) {
+        return ge::GRAPH_FAILED;
+    }
 
     if (antiQuantFlag_) {
         OPS_ERR_IF(inputQType_ != ge::DT_BF16,
@@ -1514,22 +1539,6 @@ ge::graphStatus IFATiling::CheckMlaMisc()
             return ge::GRAPH_FAILED);
     }
 
-    OPS_ERR_IF(!batchContinuousFlag_,
-        OPS_LOG_E(context_->opName, "kvcache must be continues in MLA."),
-        return ge::GRAPH_FAILED);
-
-    OPS_ERR_IF(sysPrefixFlag_,
-        OPS_LOG_E(context_->opName, "SysPrefix is not supported in MLA."),
-        return ge::GRAPH_FAILED);
-
-    OPS_ERR_IF(softmaxLseFlag_,
-        OPS_LOG_E(context_->opName, "softmaxLse output is not supported in MLA."),
-        return ge::GRAPH_FAILED);
-
-    OPS_ERR_IF(outputType_ == ge::DT_INT8,
-        OPS_LOG_E(context_->opName, "postQuant is not supported in MLA."),
-        return ge::GRAPH_FAILED);
-
     // Kv NZ blocksize：128
     OPS_ERR_IF(inputKvLayout_ == IfaLayout::NZ && blockSize_ != 128U, // 128, NZ只支持
         OPS_LOG_E(context_->opName, "blockSize(%u), MLA only support {128} when KvCache layout is NZ.", blockSize_),
@@ -1539,6 +1548,225 @@ ge::graphStatus IFATiling::CheckMlaMisc()
         OPS_LOG_E(context_->opName, "blockSize(%u), MLA only support {16, 128} when KvCache layout is ND.", blockSize_),
         return ge::GRAPH_FAILED);
 
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus IFATiling::CheckDefaultMisc(std::string scene)
+{
+    OPS_ERR_IF(pseShiftFlag_,
+        OPS_LOG_E(context_->opName, "PseShift is not supported in %s.", scene.c_str()),
+        return ge::GRAPH_FAILED);
+    OPS_ERR_IF(!batchContinuousFlag_,
+        OPS_LOG_E(context_->opName, "Kvcache must be continues in %s.", scene.c_str()),
+        return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF(sysPrefixFlag_,
+        OPS_LOG_E(context_->opName, "SysPrefix is not supported in %s.", scene.c_str()),
+        return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF(softmaxLseFlag_,
+        OPS_LOG_E(context_->opName, "SoftmaxLse output is not supported in %s.", scene.c_str()),
+        return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF(outputType_ == ge::DT_INT8,
+        OPS_LOG_E(context_->opName, "PostQuant is not supported in %s.", scene.c_str()),
+        return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF(kvPaddingSizeFlag_,
+        OPS_LOG_E(context_->opName, "kvPaddingSizeFlag_ is not supported in %s.", scene.c_str()),
+        return ge::GRAPH_FAILED);
+
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus IFATiling::CheckGqaTensor()
+{   
+    if (CheckGqaIOTensor() != ge::GRAPH_SUCCESS || CheckGqaAntiquantTensor() != ge::GRAPH_SUCCESS || 
+        CheckGqaBlockTable() != ge::GRAPH_SUCCESS) {
+        return ge::GRAPH_FAILED;
+    }
+
+    // other tensors should be empty
+    return CheckGqaTensorEmpty();
+}
+
+ge::graphStatus IFATiling::CheckGqaIOTensor()
+{
+    if (!antiQuantFlag_) {
+        return ge::GRAPH_FAILED;
+    }
+    OPS_ERR_IF(context_->query.desc->GetDataType() != ge::DT_BF16,
+        OPS_REPORT_VECTOR_INNER_ERR(context_->opName, "In IFA GQA with KV NZ antiquant, query type should be BFLOAT16, but now it's %d!",
+        context_->query.desc->GetDataType()), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(context_->key.desc->GetDataType() != ge::DT_INT8,
+        OPS_REPORT_VECTOR_INNER_ERR(context_->opName, "In IFA GQA with KV NZ antiquant, key type should be INT8, but now it's %d!",
+        context_->key.desc->GetDataType()), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(context_->value.desc->GetDataType() != ge::DT_INT8,
+        OPS_REPORT_VECTOR_INNER_ERR(context_->opName, "In IFA GQA with KV NZ antiquant, value type should be INT8, but now it's %d!",
+        context_->value.desc->GetDataType()), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(context_->attenOut.desc->GetDataType() != ge::DT_BF16,
+        OPS_REPORT_VECTOR_INNER_ERR(context_->opName, "In IFA GQA with KV NZ antiquant, attenOut type should be BFLOAT16, but now it's %d!",
+        context_->attenOut.desc->GetDataType()), return ge::GRAPH_FAILED);
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus IFATiling::CheckGqaAntiquantTensor()
+{
+    OPS_ERR_IF((context_->keyAntiquantScale.desc == nullptr || context_->valueAntiquantScale.desc == nullptr),
+        OPS_LOG_E(context_->opName, "In IFA GQA with KV NZ antiquant, keyAntiquantScale/valueAntiquantScale desc should not be null!"),
+        return ge::GRAPH_FAILED);
+    OPS_ERR_IF((context_->keyAntiquantScale.tensor == nullptr || context_->valueAntiquantScale.tensor == nullptr),
+        OPS_LOG_E(context_->opName, "In IFA GQA with KV NZ antiquant, keyAntiquantScale/valueAntiquantScale tensor should not be null!"),
+        return ge::GRAPH_FAILED);
+
+    if (CheckGqaAntiquantType() != ge::GRAPH_SUCCESS) {
+        return ge::GRAPH_FAILED;
+    }
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus IFATiling::CheckGqaAntiquantType()
+{
+    // check type
+    OPS_ERR_IF(context_->keyAntiquantScale.desc->GetDataType() != ge::DT_BF16,
+        OPS_REPORT_VECTOR_INNER_ERR(context_->opName, "In IFA GQA with KV NZ antiquant, keyAntiquantScale type should be BFLOAT16, but now it's %d!",
+        context_->keyAntiquantScale.desc->GetDataType()), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(context_->valueAntiquantScale.desc->GetDataType() != ge::DT_BF16,
+        OPS_REPORT_VECTOR_INNER_ERR(context_->opName, "In IFA GQA with KV NZ antiquant, valueAntiquantScale type should be BFLOAT16, but now it's %d!",
+        context_->valueAntiquantScale.desc->GetDataType()), return ge::GRAPH_FAILED);
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus IFATiling::CheckGqaBlockTable()
+{
+    OPS_ERR_IF(!pageAttentionFlag_, 
+        OPS_LOG_E(context_->opName, "In IFA GQA with KV NZ antiquant, blocktable should not be null!"),
+            return ge::GRAPH_FAILED);
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus IFATiling::CheckGqaTensorEmpty()
+{
+    OPS_ERR_IF(context_->pseShift.desc != nullptr, 
+        OPS_LOG_E(context_->opName, "Redundant tensor pseShift for IFA GQA with KV NZ passed in!"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(context_->actualSeqLengthsQ.desc != nullptr, 
+        OPS_LOG_E(context_->opName, "Redundant tensor actualSeqLengthsQ for IFA GQA with KV NZ passed in!"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(context_->deqScale1.desc != nullptr, 
+        OPS_LOG_E(context_->opName, "Redundant tensor deqScale1 for IFA GQA with KV NZ passed in!"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(context_->quantScale1.desc != nullptr, 
+        OPS_LOG_E(context_->opName, "Redundant tensor quantScale1 for IFA GQA with KV NZ passed in!"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(context_->deqScale2.desc != nullptr, 
+        OPS_LOG_E(context_->opName, "Redundant tensor deqScale2 for IFA GQA with KV NZ passed in!"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(context_->quantScale2.desc != nullptr, 
+        OPS_LOG_E(context_->opName, "Redundant tensor quantScale2 for IFA GQA with KV NZ passed in!"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(context_->quantOffset2.desc != nullptr, 
+        OPS_LOG_E(context_->opName, "Redundant tensor quantOffset2 for IFA GQA with KV NZ passed in!"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(context_->antiquantScale.desc != nullptr, 
+        OPS_LOG_E(context_->opName, "Redundant tensor antiquantScale for IFA GQA with KV NZ passed in!"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(context_->antiquantOffset.desc != nullptr, 
+        OPS_LOG_E(context_->opName, "Redundant tensor antiquantOffset for IFA GQA with KV NZ passed in!"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(context_->queryPaddingSize.desc != nullptr, 
+        OPS_LOG_E(context_->opName, "Redundant tensor queryPaddingSize for IFA GQA with KV NZ passed in!"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(context_->kvPaddingSize.desc != nullptr, 
+        OPS_LOG_E(context_->opName, "Redundant tensor kvPaddingSize for IFA GQA with KV NZ passed in!"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(context_->keyAntiquantOffset.desc != nullptr, 
+        OPS_LOG_E(context_->opName, "Redundant tensor keyAntiquantOffset for IFA GQA with KV NZ passed in!"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(context_->valueAntiquantOffset.desc != nullptr, 
+        OPS_LOG_E(context_->opName, "Redundant tensor valueAntiquantOffset for IFA GQA with KV NZ passed in!"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(context_->keySharedPrefix.desc != nullptr, 
+        OPS_LOG_E(context_->opName, "Redundant tensor keySharedPrefix for IFA GQA with KV NZ passed in!"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(context_->valueSharedPrefix.desc != nullptr, 
+        OPS_LOG_E(context_->opName, "Redundant tensor valueSharedPrefix for IFA GQA with KV NZ passed in!"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(context_->actualSharedPrefixLen.desc != nullptr, 
+        OPS_LOG_E(context_->opName, "Redundant tensor actualSharedPrefixLen for IFA GQA with KV NZ passed in!"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(context_->queryRope.desc != nullptr, 
+        OPS_LOG_E(context_->opName, "Redundant tensor queryRope for IFA GQA with KV NZ passed in!"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(context_->keyRope.desc != nullptr, 
+        OPS_LOG_E(context_->opName, "Redundant tensor keyRope for IFA GQA with KV NZ passed in!"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(context_->keyRopeAntiquantScale.desc != nullptr, 
+        OPS_LOG_E(context_->opName, "Redundant tensor keyRopeAntiquantScale for IFA GQA with KV NZ passed in!"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(context_->dequantScaleQuery.desc != nullptr, 
+        OPS_LOG_E(context_->opName, "Redundant tensor dequantScaleQuery for IFA GQA with KV NZ passed in!"), return ge::GRAPH_FAILED);
+    OPS_ERR_IF(context_->lseOut.desc != nullptr, 
+        OPS_LOG_E(context_->opName, "Redundant tensor lseOut for IFA GQA with KV NZ passed in!"), return ge::GRAPH_FAILED);
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus IFATiling::CheckGqaAttribute()
+{
+    OPS_ERR_IF(headDim_ != 128U,
+        OPS_LOG_E(context_->opName, "headDim = %u, IFA GQA with KV NZ only support 128.", headDim_), return ge::GRAPH_FAILED);
+
+    if (numHeads_ == 10U) {
+        OPS_ERR_IF(numKvHeads_ != 1U,
+            OPS_LOG_E(context_->opName, "When numHead = 10, numKvHeads should be 1, but now it's %u in IFA GQA with KV NZ.", numKvHeads_), return ge::GRAPH_FAILED);
+    } else if (numHeads_ == 64U) {
+        OPS_ERR_IF(numKvHeads_ != 8U,
+            OPS_LOG_E(context_->opName, "When numHead = 64, numKvHeads should be 8, but now it's %u in IFA GQA with KV NZ.", numKvHeads_), return ge::GRAPH_FAILED);
+    } else if (numHeads_ == 80U) {
+        OPS_ERR_IF(numKvHeads_ != 8U,
+            OPS_LOG_E(context_->opName, "When numHead = 80, numKvHeads should be 8, but now it's %u in IFA GQA with KV NZ.", numKvHeads_), return ge::GRAPH_FAILED);
+    } else if (numHeads_ == 128U) {
+        OPS_ERR_IF(numKvHeads_ != 16U,
+            OPS_LOG_E(context_->opName, "When numHead = 128, numKvHeads should be 16, but now it's %u in IFA GQA with KV NZ.", numKvHeads_), return ge::GRAPH_FAILED);
+    } else {
+        OPS_LOG_E(context_->opName, "Parameters numHeads = %u, numKvHeads = %u is not expected in IFA GQA with KV NZ. "
+            "Expect [10, 1], [64, 8], [80, 8], [128, 16].", numHeads_, numKvHeads_);
+        return ge::GRAPH_FAILED;
+    }
+
+    OPS_ERR_IF(nNumOfQInOneGroup_ != 8U && nNumOfQInOneGroup_ != 10U,
+        OPS_LOG_E(context_->opName, "NumHeads / numKvHeads = %u, GQA only support {8, 10}.", nNumOfQInOneGroup_), return ge::GRAPH_FAILED);
+
+    std::string layout(context_->layOut);
+    OPS_ERR_IF(layout != "BSH" && layout != "BSND" && layout != "BNSD",
+        OPS_LOG_E(context_->opName, "In IFA GQA with KV NZ antiquant, only BSH, BSND and BNSD layout are supported, but now it's %s", layout.c_str()),
+        return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF(context_->keyAntiquantMode == nullptr || context_->valueAntiquantMode == nullptr,
+        OPS_LOG_E(context_->opName, "keyAntiquantMode or valueAntiquantMode is null!"), return ge::GRAPH_FAILED);
+    int64_t keyAntiquantMode = context_->keyAntiquantMode != nullptr ? *context_->keyAntiquantMode : 0;
+    int64_t valueAntiquantMode = context_->valueAntiquantMode != nullptr ? *context_->valueAntiquantMode : 0;
+    OPS_ERR_IF(keyAntiquantMode != 0 || valueAntiquantMode != 0,
+        OPS_LOG_E(context_->opName, "keyAntiquantMode(%ld) and valueAntiquantMode(%ld) should be 0 in GQA.", 
+        keyAntiquantMode, valueAntiquantMode), return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF(blockSize_ != 128U && blockSize_ != 512U,  // block size only support 128 and 512 in GQA
+        OPS_LOG_E(context_->opName, "blockSize(%u) only support 128 and 512 in GQA.", blockSize_), return ge::GRAPH_FAILED);
+
+    OPS_ERR_IF((innerPrecise_ != IFA_HIGH_PERFORMANCE),
+        OPS_LOG_E(context_->opName, "precision mode[%u] only support 1(hign performance) in GQA", innerPrecise_), return ge::GRAPH_FAILED);
+
+    if (qSeqSize_ == 1U) {
+        OPS_ERR_IF((sparseMode_ != 0),
+            OPS_LOG_E(context_->opName, "SparseMode[%d] only support 0 in IFA GQA with KV NZ when query is 1", sparseMode_), return ge::GRAPH_FAILED);
+        OPS_ERR_IF(context_->attenMask.desc != nullptr, 
+            OPS_LOG_E(context_->opName, "Redundant tensor attenMask for IFA GQA with KV NZ passed in when query S is 1!"), return ge::GRAPH_FAILED);
+    } else if (qSeqSize_ > 1U) {
+        OPS_ERR_IF((sparseMode_ != 3),  // when qs bigger than 1, sparse mode only support 3
+            OPS_LOG_E(context_->opName, "SparseMode[%d] only support 3 in IFA GQA with KV NZ when query is bigger than 1", sparseMode_), return ge::GRAPH_FAILED);
+        auto attenMaskShape = context_->attenMask.desc;
+        auto attenMaskTensor = context_->attenMask.tensor;
+        OPS_ERR_IF(attenMaskShape == nullptr || attenMaskTensor == nullptr ||
+            attenMaskTensor->GetStorageShape().GetDim(0) != 2048U || attenMaskTensor->GetStorageShape().GetDim(1) != 2048U,  // mask shape: 2048*2048
+            OPS_LOG_E(context_->opName, "Redundant tensor attenMask for IFA GQA with KV NZ passed in when query S is 1!"), return ge::GRAPH_FAILED);
+    } else {
+        OPS_LOG_E(context_->opName, "Invalid query S %d", qSeqSize_);
+        return ge::GRAPH_FAILED;
+    }
+
+    if (CheckDefaultMisc("IFA GQA with KV NZ") != ge::GRAPH_SUCCESS|| CheckGqaDefault() != ge::GRAPH_SUCCESS) {
+        return ge::GRAPH_FAILED;
+    }
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus IFATiling::CheckGqaDefault()
+{
+    int64_t queryQuantMode = context_->queryQuantMode != nullptr ? *context_->queryQuantMode : 0;
+    OPS_ERR_IF(queryQuantMode != DEQUANT_PER_CHANNEL_MODE, 
+        OPS_LOG_E(context_->opName, "Attribute queryQuantMode(%ld) for IFA GQA with KV NZ should be default value %u!", queryQuantMode, DEQUANT_PER_CHANNEL_MODE),
+        return ge::GRAPH_FAILED);
     return ge::GRAPH_SUCCESS;
 }
 } // namespace optiling

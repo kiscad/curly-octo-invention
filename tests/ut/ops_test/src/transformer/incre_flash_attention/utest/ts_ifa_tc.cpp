@@ -1027,7 +1027,7 @@ TEST_F(Ts_Ifa_Ascend910B2, case_pa_nz)
     ASSERT_TRUE(cs.Init());
     cs.key = Tensor("key", {16, 1, 32, 128, 16}, "BNSD", cs.mParam.qDataType, ge::FORMAT_ND);
     cs.value = Tensor("value", {16, 1, 32, 128, 16}, "BNSD", cs.mParam.qDataType, ge::FORMAT_ND);
-    cs.mOpInfo.mExp.mSuccess = true;
+    cs.mOpInfo.mExp.mSuccess = false;
     ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 

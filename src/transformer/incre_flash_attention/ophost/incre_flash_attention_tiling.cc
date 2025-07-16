@@ -30,6 +30,7 @@ namespace optiling {
 
 const int64_t tokenDefault = 2147483647; // 2147483647 for token default value
 const int32_t sparseDefault = 0;
+
 uint64_t PFA_BENCHMARK_TILING_KEY = 1000000000000000000;
 
 template <typename T> inline T Align(T num, T rnd)
@@ -534,6 +535,10 @@ void IFATiling::SetupPerfMode()
     if (socVersion_ == IfaSocVersion::SOC_ASCEND_310P) {
         perfMode_ = IfaPerfMode::BMM_ALL_BY_VEC;
     } else {
+        if (gqaKvNZFlag_) {
+            perfMode_ = IfaPerfMode::CUBE_VIEW_MM_DD;
+            return;
+        }
         if (ropeFlag_) {
             perfMode_ = IfaPerfMode::CUBE_VIEW_MM_MLA;
         } else if (EnableCubeViewMMDD()) {
@@ -739,7 +744,8 @@ ge::graphStatus IFATiling::ProcessOptionalTensors()
         (ProcessAntiQuant() != ge::GRAPH_SUCCESS) ||
         (ProcessBlockTable() != ge::GRAPH_SUCCESS) ||
         (ProcessKVPaddingSize() != ge::GRAPH_SUCCESS) ||
-        (ProcessMlaRope() != ge::GRAPH_SUCCESS)) {
+        (ProcessMlaRope() != ge::GRAPH_SUCCESS) || 
+        (ProcessGqaKvNz() != ge::GRAPH_SUCCESS)) {
         return ge::GRAPH_FAILED;
     }
 
@@ -784,42 +790,42 @@ ge::graphStatus IFATiling::ProcessActualSeqLen()
         actualSeqLenFlag_ = true;
         maxActualseq_ = sMax_;
     } else {
-    if (context_->actualSeqLengths.tensor == nullptr) {
-        OPS_LOG_D(context_->opName, "actual_seq_lengths is nullptr");
-        maxActualseq_ = sMax_;
+        if (context_->actualSeqLengths.tensor == nullptr) {
+            OPS_LOG_D(context_->opName, "actual_seq_lengths is nullptr");
+            maxActualseq_ = sMax_;
 
-        // pa场景必须带actual_seq_lens；第1次tiling调用时(isWorkspace为true)
-        // actualSeqLengths会被强制置None，需要跳过校验
-        OPS_LOG_D(context_->opName, "isWorkspace: %d", isWorkspace_);
-        if (pageAttentionFlag_ && (!isWorkspace_)) {
+            // pa场景必须带actual_seq_lens；第1次tiling调用时(isWorkspace为true)
+            // actualSeqLengths会被强制置None，需要跳过校验
+            OPS_LOG_D(context_->opName, "isWorkspace: %d", isWorkspace_);
+            if (pageAttentionFlag_ && (!isWorkspace_)) {
+                OPS_LOG_E(context_->opName,
+                    "actual_seq_lengths is null, but actual_seq_lengths must exist in pageAttention scene");
+                return ge::GRAPH_FAILED;
+            }
+        return ge::GRAPH_SUCCESS;
+        }
+        OPS_LOG_D(context_->opName, "actual_seq_lengths is not nullptr");
+
+        actualSeqLenFlag_ = true;
+        actualLenDims_ = context_->actualSeqLengths.tensor->GetShapeSize();
+        OPS_LOG_D(context_->opName, "number of elements in actual_seq_lengths is %u", actualLenDims_);
+        if (actualLenDims_ == 0) {
+            // pa场景必须带actual_seq_lens
+            if (pageAttentionFlag_) {
+                OPS_LOG_W(context_->opName, "actual_seq_lengths size[%u] can not be zero in pageAttention scene",
+                        actualLenDims_);
+            }
+            maxActualseq_ = sMax_;
+            return ge::GRAPH_SUCCESS;
+        }
+
+        OPS_ERR_IF(actualLenDims_ != 1 && actualLenDims_ < batchSize_,
             OPS_LOG_E(context_->opName,
-                "actual_seq_lengths is null, but actual_seq_lengths must exist in pageAttention scene");
-            return ge::GRAPH_FAILED;
-        }
-        return ge::GRAPH_SUCCESS;
-    }
-    OPS_LOG_D(context_->opName, "actual_seq_lengths is not nullptr");
+                "actual_seq_lengths size[%u] should be greater than q batch[%u] or equal to 1.",
+                actualLenDims_, batchSize_),
+            return ge::GRAPH_FAILED);
 
-    actualSeqLenFlag_ = true;
-    actualLenDims_ = context_->actualSeqLengths.tensor->GetShapeSize();
-    OPS_LOG_D(context_->opName, "number of elements in actual_seq_lengths is %u", actualLenDims_);
-    if (actualLenDims_ == 0) {
-        // pa场景必须带actual_seq_lens
-        if (pageAttentionFlag_) {
-            OPS_LOG_W(context_->opName, "actual_seq_lengths size[%u] can not be zero in pageAttention scene",
-                      actualLenDims_);
-        }
-        maxActualseq_ = sMax_;
-        return ge::GRAPH_SUCCESS;
-    }
-
-    OPS_ERR_IF(actualLenDims_ != 1 && actualLenDims_ < batchSize_,
-        OPS_LOG_E(context_->opName,
-            "actual_seq_lengths size[%u] should be greater than q batch[%u] or equal to 1.",
-            actualLenDims_, batchSize_),
-        return ge::GRAPH_FAILED);
-
-    actualLenDims_ = std::min(actualLenDims_, batchSize_);
+        actualLenDims_ = std::min(actualLenDims_, batchSize_);
     }
 
     const int64_t *actualLenData = context_->actualSeqLengths.tensor->GetData<int64_t>();
@@ -1639,6 +1645,18 @@ ge::graphStatus IFATiling::Split()
     } else {
         return SplitUnbalanced();
     }
+}
+
+ge::graphStatus IFATiling::ProcessGqaKvNz()
+{
+    if (!gqaKvNZFlag_) {
+        return ge::GRAPH_SUCCESS;
+    }
+
+    if (CheckGqaTensor() != ge::GRAPH_SUCCESS || CheckGqaAttribute() != ge::GRAPH_SUCCESS) {
+        return ge::GRAPH_FAILED;
+    }
+    return ge::GRAPH_SUCCESS;
 }
 
 ge::graphStatus IFATiling::SplitBalanced() {

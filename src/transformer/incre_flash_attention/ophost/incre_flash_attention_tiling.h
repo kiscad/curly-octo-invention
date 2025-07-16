@@ -362,7 +362,7 @@ constexpr uint32_t PER_TOKEN_N = 0;
 constexpr uint32_t PER_TOKEN_B = 1;
 constexpr uint32_t PER_TOKEN_S = 2;
 constexpr uint32_t FIA_BALANCE_SG_BASIC_SIZE = 128;   // 均衡分核格式，cube M轴的tiling大小
-
+constexpr uint32_t DIM_B = 0;
 
 class IFATiling {
 public:
@@ -453,6 +453,7 @@ private:
     ge::graphStatus CheckKVAntiQuantParamsInPagedAttention();
     ge::graphStatus CheckKVAntiQuantParamsShapeInPagedAttention(const gert::Shape &inputParaShape);
     ge::graphStatus CheckKVAntiQuantPerChannel(const gert::Shape &inputParaShape);
+    ge::graphStatus CheckGqaAntiQuantPerChannel(const gert::Shape &inputParaShape);
     ge::graphStatus CheckKVAntiQuantParaShapeLegal(const gert::Shape &inputParaShape);
     ge::graphStatus CheckAntiQuantParam(const gert::Tensor *antiquantScaleTensor,
                                         const gert::Tensor *antiquantOffsetTensor,
@@ -475,6 +476,7 @@ private:
     ge::graphStatus CheckMlaKeyRope();
     ge::graphStatus CheckMlaQueryRope();
     ge::graphStatus CheckMlaMisc();
+    ge::graphStatus CheckDefaultMisc(std::string scene);
     ge::graphStatus CheckMlaAttrs();
 
     bool CalcUbBmm();
@@ -497,6 +499,18 @@ private:
     ge::graphStatus SplitUnbalanced();
     ge::graphStatus CalcInnerSize(uint32_t seqSize);
     ge::graphStatus SplitBN();
+    ge::graphStatus ProcessGqaKvNz();
+    ge::graphStatus CheckGqaTensor();
+    ge::graphStatus CheckGqaIOTensor();
+    ge::graphStatus CheckGqaAntiquantTensor();
+    ge::graphStatus CheckGqaActualSeqKv();
+    ge::graphStatus CheckGqaAntiquantType();
+    ge::graphStatus CheckGqaAntiquantShape();
+    ge::graphStatus CheckGqaMask();
+    ge::graphStatus CheckGqaBlockTable();
+    ge::graphStatus CheckGqaTensorEmpty();
+    ge::graphStatus CheckGqaAttribute();
+    ge::graphStatus CheckGqaDefault();
 
     std::vector<int64_t> InitSparseValidArray(const int64_t *actualLens);
     bool BalanceLoad(const std::vector<int64_t> &sparseValidArray, int64_t totalSize, int64_t validAivNum,
