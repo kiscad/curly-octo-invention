@@ -75,7 +75,7 @@ public:
                 DataCopy(l1, aGlobal, nd2nzParams);
                 nd2nzParams.dValue = flag.dSizeRope;
                 nd2nzParams.srcDValue = flag.ropeKa;
-                DataCopy(l1[tileHeight * flag.dSize], ropeGlobal, nd2nzParams);
+                DataCopy(l1[Align16Func(tileHeight) * flag.dSize], ropeGlobal, nd2nzParams);
                 MATMUL_MODULE(CubeInBuffer)->EnQue(l1);
                 MATMUL_MODULE(CubeInBuffer)->DeQue();
             }

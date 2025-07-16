@@ -359,12 +359,14 @@ static aclnnStatus ContiguousInputTensor(FagTensorInput &tensorInput, aclOpExecu
 static aclnnStatus ContiguousOptionalInputTensor(
     const aclTensor *pseShiftOptional, const aclTensor *dropMaskOptional, const aclTensor *paddingMaskOptional,
     const aclTensor *attenMaskOptional, const aclTensor *softmaxMaxOptional, const aclTensor *softmaxSumOptional,
-    const aclTensor *softmaxInOptional, const aclTensor *dScaleQOptional, const aclTensor *dScaleKOptional,
+    const aclTensor *softmaxInOptional, const aclTensor *queryRopeOptional, const aclTensor *keyRopeOptional,
+    const aclTensor *dScaleQOptional, const aclTensor *dScaleKOptional,
     const aclTensor *dScaleVOptional, const aclTensor *dScaleDyOptional, const aclTensor *dScaleOOptional,
     const aclTensor **pseShiftOptionalCngs, const aclTensor **dropMaskOptionalCngs,
     const aclTensor **paddingMaskOptionalCngs, const aclTensor **attenMaskOptionalCngs,
     const aclTensor **softmaxMaxOptionalCngs, const aclTensor **softmaxSumOptionalCngs,
-    const aclTensor **softmaxInOptionalCngs, const aclTensor **dScaleQOptionalCngs,
+    const aclTensor **softmaxInOptionalCngs, const aclTensor **queryRopeOptionalCngs,
+    const aclTensor **keyRopeOptionalCngs, const aclTensor **dScaleQOptionalCngs,
     const aclTensor **dScaleKOptionalCngs, const aclTensor **dScaleVOptionalCngs, const aclTensor **dScaleDyOptionalCngs,
     const aclTensor **dScaleOOptionalCngs, aclOpExecutor *executor)
 {
@@ -396,6 +398,14 @@ static aclnnStatus ContiguousOptionalInputTensor(
 
     // softmaxInOptional如果非连续，需要转连续
     ret = ContiguousTensorWithCheck(softmaxInOptional, softmaxInOptionalCngs, executor);
+    CHECK_RET(ret == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
+
+    // queryRopeOptional如果非连续，需要转连续
+    ret = ContiguousTensorWithCheck(queryRopeOptional, queryRopeOptionalCngs, executor);
+    CHECK_RET(ret == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
+
+    // keyRopeOptional如果非连续，需要转连续
+    ret = ContiguousTensorWithCheck(keyRopeOptional, keyRopeOptionalCngs, executor);
     CHECK_RET(ret == ACLNN_SUCCESS, ACLNN_ERR_INNER_NULLPTR);
 
     // dScaleQOptional如果非连续，需要转连续
@@ -836,7 +846,8 @@ static aclnnStatus PreFlashAttentionScoreGrad(FagTensorInput &tensorInput,
 
 static aclnnStatus PostFlashAttentionScoreGrad(std::array<const aclTensor *, l0op::MAX_FAG_OUTPUT_CNT> &fagOut,
                                                const aclTensor **dqOut, const aclTensor **dkOut,
-                                               const aclTensor **dvOut, const aclTensor **dpseOut,
+                                               const aclTensor **dvOut, const aclTensor **dqRopeOut,
+                                               const aclTensor **dkRopeOut, const aclTensor **dpseOut,
                                                FagInShapeInfo fagShape, FagShapeArray &fagShapeArray,
                                                aclOpExecutor *executor)
 {
@@ -871,6 +882,14 @@ static aclnnStatus PostFlashAttentionScoreGrad(std::array<const aclTensor *, l0o
     auto dpseOutViewCopyRes = l0op::ViewCopy(fagOut[3], *dpseOut, executor);
     CHECK_RET(dpseOutViewCopyRes != nullptr, ACLNN_ERR_INNER_NULLPTR);
 
+    if (dqRopeOut != nullptr && *dqRopeOut != nullptr) {
+        auto dqRopeOutViewCopyRes = l0op::ViewCopy(fagOut[4], *dqRopeOut, executor);
+        CHECK_RET(dqRopeOutViewCopyRes != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    }
+    if (dkRopeOut != nullptr && *dkRopeOut != nullptr) {
+        auto dkRopeOutViewCopyRes = l0op::ViewCopy(fagOut[5], *dkRopeOut, executor);
+        CHECK_RET(dkRopeOutViewCopyRes != nullptr, ACLNN_ERR_PARAM_NULLPTR);
+    }
     return ACLNN_SUCCESS;
 }
 
@@ -879,6 +898,7 @@ static aclnnStatus FlashAttentionScoreGradV3GetWorkspace(
     const aclTensor *pseShiftOptional, const aclTensor *dropMaskOptional, const aclTensor *paddingMaskOptional,
     const aclTensor *attenMaskOptional, const aclTensor *softmaxMaxOptional, const aclTensor *softmaxSumOptional,
     const aclTensor *softmaxInOptional, const aclTensor *attentionInOptional,
+    const aclTensor *queryRopeOptional, const aclTensor *keyRopeOptional,
     const aclTensor *dScaleQOptional, const aclTensor *dScaleKOptional, const aclTensor *dScaleVOptional,
     const aclTensor *dScaleDyOptional, const aclTensor *dScaleOOptional, const aclIntArray *prefixOptional,
     const aclIntArray *actualSeqQLenOptional, const aclIntArray *actualSeqKvLenOptional,
@@ -886,6 +906,7 @@ static aclnnStatus FlashAttentionScoreGradV3GetWorkspace(
     double keepProb, int64_t preTokens, int64_t nextTokens, int64_t headNum,
     char *inputLayout, int64_t innerPrecise, int64_t sparseMode, int64_t outDtypeOptional, int64_t pseType,
     int64_t seed, int64_t offset, const aclTensor *dqOut, const aclTensor *dkOut, const aclTensor *dvOut,
+    const aclTensor *dqRopeOut, const aclTensor *dkRopeOut,
     const aclTensor *dpseOut, uint64_t *workspaceSize, aclOpExecutor *executor) {
     // 获取基本参数
     FagInShapeInfo fagShape;
@@ -913,6 +934,8 @@ static aclnnStatus FlashAttentionScoreGradV3GetWorkspace(
     const aclTensor *softmaxMaxOptionalCngs = nullptr;
     const aclTensor *softmaxSumOptionalCngs = nullptr;
     const aclTensor *softmaxInOptionalCngs = nullptr;
+    const aclTensor *queryRopeOptionalCngs = nullptr;
+    const aclTensor *keyRopeOptionalCngs = nullptr;
     const aclTensor *dScaleQOptionalCngs = nullptr;
     const aclTensor *dScaleKOptionalCngs = nullptr;
     const aclTensor *dScaleVOptionalCngs = nullptr;
@@ -925,10 +948,12 @@ static aclnnStatus FlashAttentionScoreGradV3GetWorkspace(
 
     ret = ContiguousOptionalInputTensor(
         pseShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional, softmaxMaxOptional,
-        softmaxSumOptional, softmaxInOptional, dScaleQOptional, dScaleKOptional, dScaleVOptional,
-        dScaleDyOptional, dScaleOOptional, &pseShiftOptionalCngs, &dropMaskOptionalCngs, &paddingMaskOptionalCngs,
+        softmaxSumOptional, softmaxInOptional, queryRopeOptional, keyRopeOptional,
+        dScaleQOptional, dScaleKOptional, dScaleVOptional, dScaleDyOptional, dScaleOOptional,
+        &pseShiftOptionalCngs, &dropMaskOptionalCngs, &paddingMaskOptionalCngs,
         &attenMaskOptionalCngs, &softmaxMaxOptionalCngs, &softmaxSumOptionalCngs, &softmaxInOptionalCngs,
-        &dScaleQOptionalCngs, &dScaleKOptionalCngs, &dScaleVOptionalCngs, &dScaleDyOptionalCngs, &dScaleOOptionalCngs, executor);
+        &queryRopeOptionalCngs, &keyRopeOptionalCngs, &dScaleQOptionalCngs, &dScaleKOptionalCngs,
+        &dScaleVOptionalCngs, &dScaleDyOptionalCngs, &dScaleOOptionalCngs, executor);
     CHECK_RET(ret == ACLNN_SUCCESS, ret);
 
     // reshape + PAD + Transpose
@@ -947,13 +972,14 @@ static aclnnStatus FlashAttentionScoreGradV3GetWorkspace(
         attenMaskOptionalCngs, softmaxMaxOptionalCngs, softmaxSumOptionalCngs, softmaxInOptionalCngs,
         attentionInOptionalCngs, prefixOptional, actualSeqQLenOptional, actualSeqKvLenOptional, qStartIdxOptional,
         kvStartIdxOptional, dScaleQOptionalCngs, dScaleKOptionalCngs, dScaleVOptionalCngs, dScaleDyOptionalCngs,
-        dScaleOOptionalCngs, nullptr, nullptr, scaleValue, keepProb, preTokens, nextTokens, headNum,
-        inputLayoutUnderTrans, innerPrecise, sparseMode, pseType, seed, offset,  outDtypeOptional, executor);
+        dScaleOOptionalCngs, queryRopeOptionalCngs, keyRopeOptionalCngs, scaleValue, keepProb, preTokens, nextTokens,
+        headNum, inputLayoutUnderTrans, innerPrecise, sparseMode, pseType, seed, offset,  outDtypeOptional, executor);
     CHECK_RET(fagRes[0] != nullptr && fagRes[1] != nullptr && fagRes[2] != nullptr,  // 0: dqOut 1: dkOut 2:dvOut
               ACLNN_ERR_INNER_NULLPTR);
 
     // transpose + slice + reshape + viewCopy
-    ret = PostFlashAttentionScoreGrad(fagRes, &dqOut, &dkOut, &dvOut, &dpseOut, fagShape, fagShapeArray, executor);
+    ret = PostFlashAttentionScoreGrad(fagRes, &dqOut, &dkOut, &dvOut, &dqRopeOut, &dkRopeOut, &dpseOut, fagShape,
+                                      fagShapeArray, executor);
     CHECK_RET(ret == ACLNN_SUCCESS, ret);
 
     return ACLNN_SUCCESS;
@@ -963,7 +989,8 @@ aclnnStatus aclnnFlashAttentionScoreGradV3GetWorkspaceSize(
     const aclTensor *query, const aclTensor *keyIn, const aclTensor *value, const aclTensor *dy,
     const aclTensor *pseShiftOptional, const aclTensor *dropMaskOptional, const aclTensor *paddingMaskOptional,
     const aclTensor *attenMaskOptional, const aclTensor *softmaxMaxOptional, const aclTensor *softmaxSumOptional,
-    const aclTensor *softmaxInOptional, const aclTensor *attentionInOptional, const aclTensor *dScaleQOptional,
+    const aclTensor *softmaxInOptional, const aclTensor *attentionInOptional, const aclTensor *queryRopeOptional,
+    const aclTensor *keyRopeOptional, const aclTensor *dScaleQOptional,
     const aclTensor *dScaleKOptional, const aclTensor *dScaleVOptional, const aclTensor *dScaleDyOptional,
     const aclTensor *dScaleOOptional, const aclIntArray *prefixOptional,
     const aclIntArray *actualSeqQLenOptional, const aclIntArray *actualSeqKvLenOptional,
@@ -971,17 +998,18 @@ aclnnStatus aclnnFlashAttentionScoreGradV3GetWorkspaceSize(
     double keepProbOptional, int64_t preTokensOptional, int64_t nextTokensOptional, int64_t headNum,
     char *inputLayout, int64_t innerPreciseOptional, int64_t sparseModeOptional, int64_t pseTypeOptional,
     int64_t seed, int64_t offset, int64_t outDtypeOptional,
-    const aclTensor *dqOut, const aclTensor *dkOut, const aclTensor *dvOut, const aclTensor *dpseOut,
+    const aclTensor *dqOut, const aclTensor *dkOut, const aclTensor *dvOut,
+    const aclTensor *dqRopeOut, const aclTensor *dkRopeOut, const aclTensor *dpseOut,
     uint64_t *workspaceSize, aclOpExecutor **executor) 
 {
     L2_DFX_PHASE_1(aclnnFlashAttentionScoreGradV3,
         DFX_IN(query, keyIn, value, dy, pseShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional,
-               softmaxMaxOptional, softmaxSumOptional, softmaxInOptional, attentionInOptional, 
-               dScaleQOptional, dScaleKOptional, dScaleVOptional, dScaleDyOptional, dScaleOOptional, prefixOptional,
-               actualSeqQLenOptional, actualSeqKvLenOptional, qStartIdxOptional, kvStartIdxOptional, scaleValueOptional,
-               keepProbOptional, preTokensOptional, nextTokensOptional, headNum, inputLayout, innerPreciseOptional,
-               sparseModeOptional, pseTypeOptional, seed, offset, outDtypeOptional),
-        DFX_OUT(dqOut, dkOut, dvOut, dpseOut));
+               softmaxMaxOptional, softmaxSumOptional, softmaxInOptional, attentionInOptional, queryRopeOptional,
+               keyRopeOptional, dScaleQOptional, dScaleKOptional, dScaleVOptional, dScaleDyOptional, dScaleOOptional,
+               prefixOptional, actualSeqQLenOptional, actualSeqKvLenOptional, qStartIdxOptional, kvStartIdxOptional,
+               scaleValueOptional, keepProbOptional, preTokensOptional, nextTokensOptional, headNum, inputLayout,
+               innerPreciseOptional, sparseModeOptional, pseTypeOptional, seed, offset, outDtypeOptional),
+        DFX_OUT(dqOut, dkOut, dvOut, dqRopeOut, dkRopeOut, dpseOut));
  
     // 固定写法，创建OpExecutor
     auto uniqueExecutor = CREATE_EXECUTOR();
@@ -1014,12 +1042,12 @@ aclnnStatus aclnnFlashAttentionScoreGradV3GetWorkspaceSize(
     // calculate fag
     auto ret = FlashAttentionScoreGradV3GetWorkspace(
         query, keyIn, value, dy, pseShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional,
-        softmaxMaxOptional, softmaxSumOptional, softmaxInOptional, attentionInOptional, 
-        dScaleQOptional, dScaleKOptional, dScaleVOptional, dScaleDyOptional, dScaleOOptional, prefixOptional,
-        actualSeqQLenOptional, actualSeqKvLenOptional, qStartIdxOptional, kvStartIdxOptional, scaleValueOptional,
-        keepProbOptional, preTokensOptional, nextTokensOptional, headNum, inputLayout, innerPreciseOptional,
-        sparseModeOptional, outDtypeOptional, pseTypeOptional, seed, offset, dqOut, dkOut, dvOut, dpseOut,
-        workspaceSize, uniqueExecutor.get());
+        softmaxMaxOptional, softmaxSumOptional, softmaxInOptional, attentionInOptional, queryRopeOptional,
+        keyRopeOptional, dScaleQOptional, dScaleKOptional, dScaleVOptional, dScaleDyOptional, dScaleOOptional,
+        prefixOptional, actualSeqQLenOptional, actualSeqKvLenOptional, qStartIdxOptional, kvStartIdxOptional,
+        scaleValueOptional, keepProbOptional, preTokensOptional, nextTokensOptional, headNum, inputLayout,
+        innerPreciseOptional, sparseModeOptional, outDtypeOptional, pseTypeOptional, seed, offset, dqOut, dkOut,
+        dvOut, dqRopeOut, dkRopeOut, dpseOut, workspaceSize, uniqueExecutor.get());
     CHECK_RET(ret == ACLNN_SUCCESS, ret);
  
     // 固定写法，获取计算过程中需要使用的workspace大小

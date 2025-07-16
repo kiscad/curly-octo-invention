@@ -371,6 +371,14 @@ static aclnnStatus Contiguous(FaTensorInput &faTensorInput, aclOpExecutor *execu
         faTensorInput.attenMaskOptional = l0op::Contiguous(faTensorInput.attenMaskOptional, executor);
         CHECK_RET(faTensorInput.attenMaskOptional != nullptr, ACLNN_ERR_INNER_NULLPTR);
     }
+    if (faTensorInput.queryRopeOptional) {
+        faTensorInput.queryRopeOptional = l0op::Contiguous(faTensorInput.queryRopeOptional, executor);
+        CHECK_RET(faTensorInput.queryRopeOptional != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    }
+    if (faTensorInput.keyRopeOptional) {
+        faTensorInput.keyRopeOptional = l0op::Contiguous(faTensorInput.keyRopeOptional, executor);
+        CHECK_RET(faTensorInput.keyRopeOptional != nullptr, ACLNN_ERR_INNER_NULLPTR);
+    }
     if (faTensorInput.dScaleQOptional) {
         faTensorInput.dScaleQOptional = l0op::Contiguous(faTensorInput.dScaleQOptional, executor);
         CHECK_RET(faTensorInput.dScaleQOptional != nullptr, ACLNN_ERR_INNER_NULLPTR);
@@ -517,27 +525,28 @@ static aclnnStatus CheckFaParam(FaTensorInput &faTensorInput, const char *inputL
 aclnnStatus aclnnFlashAttentionScoreV3GetWorkspaceSize(
     const aclTensor *query, const aclTensor *key, const aclTensor *value, const aclTensor *realShiftOptional,
     const aclTensor *dropMaskOptional, const aclTensor *paddingMaskOptional, const aclTensor *attenMaskOptional,
-    const aclTensor *dScaleQOptional, const aclTensor *dScaleKOptional, const aclTensor *dScaleVOptional,
-    const aclIntArray *prefixOptional, const aclIntArray *actualSeqQLenOptional,
-    const aclIntArray *actualSeqKvLenOptional, const aclIntArray *qStartIdxOptional,
-    const aclIntArray *kvStartIdxOptional, double scaleValue, double keepProb, int64_t preTokens,
-    int64_t nextTokens, int64_t headNum, char *inputLayout, int64_t innerPrecise, int64_t sparseMode,
-    int64_t outDtype, int64_t pseType, int64_t seed, int64_t offset, const aclTensor *softmaxMaxOut,
-    const aclTensor *softmaxSumOut, const aclTensor *softmaxOutOut, const aclTensor *attentionOutOut,
-    uint64_t *workspaceSize, aclOpExecutor **executor)
+    const aclTensor *queryRopeOptional, const aclTensor *keyRopeOptional, const aclTensor *dScaleQOptional,
+    const aclTensor *dScaleKOptional, const aclTensor *dScaleVOptional, const aclIntArray *prefixOptional,
+    const aclIntArray *actualSeqQLenOptional, const aclIntArray *actualSeqKvLenOptional,
+    const aclIntArray *qStartIdxOptional, const aclIntArray *kvStartIdxOptional, double scaleValue,
+    double keepProb, int64_t preTokens, int64_t nextTokens, int64_t headNum, char *inputLayout,
+    int64_t innerPrecise, int64_t sparseMode, int64_t outDtype, int64_t pseType, int64_t seed, int64_t offset,
+    const aclTensor *softmaxMaxOut, const aclTensor *softmaxSumOut, const aclTensor *softmaxOutOut,
+    const aclTensor *attentionOutOut, uint64_t *workspaceSize, aclOpExecutor **executor)
 {
     FaTensorInput faTensorInput = {query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional,
                                    attenMaskOptional, dScaleQOptional, dScaleKOptional, dScaleVOptional,
-                                   nullptr, nullptr};
+                                   queryRopeOptional, keyRopeOptional};
     FaTensorOutput faTensorOutput = {softmaxMaxOut, softmaxSumOut, softmaxOutOut, attentionOutOut};
     CHECK_RET(CheckFaParam(faTensorInput, inputLayout,faTensorOutput, workspaceSize, executor) == ACLNN_SUCCESS,
               ACLNN_ERR_INNER_NULLPTR);
     L2_DFX_PHASE_1(aclnnFlashAttentionScoreV3,
                    DFX_IN(faTensorInput.query, faTensorInput.key, faTensorInput.value, faTensorInput.realShiftOptional,
                           faTensorInput.dropMaskOptional, faTensorInput.paddingMaskOptional,
-                          faTensorInput.attenMaskOptional, faTensorInput.dScaleQOptional,
-                          faTensorInput.dScaleKOptional, faTensorInput.dScaleVOptional, faTensorInput.queryRopeOptional,
-                          faTensorInput.keyRopeOptional, prefixOptional, actualSeqQLenOptional, actualSeqKvLenOptional,
+                          faTensorInput.attenMaskOptional, faTensorInput.queryRopeOptional,
+                          faTensorInput.keyRopeOptional, faTensorInput.dScaleQOptional,
+                          faTensorInput.dScaleKOptional, faTensorInput.dScaleVOptional,
+                          prefixOptional, actualSeqQLenOptional, actualSeqKvLenOptional,
                           qStartIdxOptional, kvStartIdxOptional, scaleValue, keepProb, preTokens, nextTokens, headNum,
                           inputLayout, innerPrecise, sparseMode, outDtype, pseType,
                           seed, offset),

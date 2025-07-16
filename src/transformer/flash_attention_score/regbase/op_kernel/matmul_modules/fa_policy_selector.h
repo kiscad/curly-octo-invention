@@ -28,8 +28,8 @@ struct Bmm1ConstPolicySelector {
     struct Result : MatmulPolicy<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };
 
-template<>
-struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned192, S2TemplateType::Aligned128, S1TemplateType::Aligned128, true, false, false, true> {
+template<bool hasOptInput>
+struct Bmm1ConstPolicySelector<false, DTemplateType::Aligned192, S2TemplateType::Aligned128, S1TemplateType::Aligned128, hasOptInput, false, false, true> {
     template<const auto &MM_CFG, typename IMPL, typename A_TYPE, typename B_TYPE, typename C_TYPE, typename BIAS_TYPE>
     struct Result : FACustomMatmulPolicyS1s2AlignRope<MM_CFG, IMPL, A_TYPE, B_TYPE, C_TYPE, BIAS_TYPE>{};
 };

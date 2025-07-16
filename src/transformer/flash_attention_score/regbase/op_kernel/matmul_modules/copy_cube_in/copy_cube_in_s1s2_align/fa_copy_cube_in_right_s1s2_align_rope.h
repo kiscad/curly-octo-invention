@@ -93,7 +93,7 @@ public:
                 DataCopy(l1, aGlobal, nd2nzParams);
                 nd2nzParams.dValue = flag.dSizeRope;
                 nd2nzParams.srcDValue = flag.ropeKb;
-                DataCopy(l1[tileHeight * flag.dSize], ropeGlobal, nd2nzParams);
+                DataCopy(l1[Align16Func(tileHeight) * flag.dSize], ropeGlobal, nd2nzParams);
                 MATMUL_MODULE(CubeInBuffer)->EnQue(l1);
                 MATMUL_MODULE(CubeInBuffer)->DeQue();
             } else {
@@ -142,7 +142,7 @@ public:
                 MATMUL_MODULE(CubeInBuffer)->DeQue();
                 nd2nzParams.dValue = flag.dSizeRope;
                 nd2nzParams.srcDValue = flag.ropeKb;
-                DataCopy(l1[flag.baseFlag.nextMOrN * flag.dSize], ropeGlobal, nd2nzParams);
+                DataCopy(l1[Align16Func(flag.baseFlag.nextMOrN) * flag.dSize], ropeGlobal, nd2nzParams);
                 MATMUL_MODULE(CubeInBuffer)->EnQue(l1);
             }
         }

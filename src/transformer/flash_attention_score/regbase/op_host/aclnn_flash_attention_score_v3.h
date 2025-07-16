@@ -29,6 +29,8 @@ aclnnStatus aclnnFlashAttentionScoreV3GetWorkspaceSize(
     const aclTensor *dropMaskOptional,
     const aclTensor *paddingMaskOptional,
     const aclTensor *attenMaskOptional,
+    const aclTensor *queryRopeOptional,
+    const aclTensor *keyRopeOptional,
     const aclTensor *dScaleQOptional,
     const aclTensor *dScaleKOptional,
     const aclTensor *dScaleVOptional,
