@@ -77,14 +77,14 @@ extern aclnnStatus aclnnInnerFusedInferAttentionScore(void *workspace, uint64_t 
 extern "C" aclnnStatus __attribute__((weak)) NnopbaseDisableOptionalInput(void *executor, const size_t irIndex);
 
 void TensorPreProcessV3(const aclTensorList *key, const aclTensorList *value, const aclTensorList *&tensorListKey,
-                      const aclTensorList *&tensorListValue)
+                        const aclTensorList *&tensorListValue)
 {
     if (tensorListKey == nullptr) {
-        OP_LOGD("TensorListKey is nullptr,TensorPreProcess exit.");
+        OP_LOGD("tensorListKey is nullptr, TensorPreProcess exit.");
         return;
     }
     if (tensorListValue == nullptr) {
-        OP_LOGD("tensorListValue is nullptr,TensorPreProcess exit.");
+        OP_LOGD("tensorListValue is nullptr, TensorPreProcess exit.");
         return;
     }
     if ((*tensorListKey)[0]->GetDataType() != DataType::DT_INT32) {
@@ -125,7 +125,7 @@ void TensorPreProcessV3(const aclTensorList *key, const aclTensorList *value, co
 }
 
 void PrefixTensorPreProcessV3(const aclTensor *keyPrefix, const aclTensor *valuePrefix, const aclTensor *&tensorKey,
-                            const aclTensor *&tensorValue)
+                              const aclTensor *&tensorValue)
 {
     if (tensorKey == nullptr) {
         OP_LOGD("TensorListKey is nullptr,TensorPreProcess exit.");
@@ -218,6 +218,29 @@ aclnnStatus aclnnFusedInferAttentionScoreV3GetMaxWorkspaceSize(
     PrefixTensorPreProcessV3(keySharedPrefixOptional, valueSharedPrefixOptional, tensorKeySharedPrefixOptional,
                            tensorValueSharedPrefixOptional);
 
+    aclIntArray *fakeActualSeqLengthsOptional{nullptr};
+    aclIntArray *fakeActualSeqLengthsKvOptional{nullptr};
+    aclIntArray *fakeActualSharedPrefixLenOptional{nullptr};
+
+    // nullptr不处理， nullptr是空指针，这样不会影响原来就不传入actual seq length为空的逻辑
+    aclnnStatus ret = FakeArray(actualSeqLengthsOptional, fakeActualSeqLengthsOptional);
+    CHECK_RET_CODE(ret, "Try alloc fake actualSeqLengthsOptional failed");
+
+    ret = FakeArray(actualSeqLengthsKvOptional, fakeActualSeqLengthsKvOptional);
+    if (ret != ACLNN_SUCCESS) {
+        OP_LOGE(ACLNN_ERR_INNER_NULLPTR, "Try alloc fake actualSeqLengthsKvOptional failed");
+        aclDestroyIntArray(fakeActualSeqLengthsOptional); // 没有返回值无需校验
+        return ret;
+    }
+
+    ret = FakeArray(actualSharedPrefixLenOptional, fakeActualSharedPrefixLenOptional);
+    if (ret != ACLNN_SUCCESS) {
+        OP_LOGE(ACLNN_ERR_INNER_NULLPTR, "Try alloc fake actualSharedPrefixLenOptional failed");
+        aclDestroyIntArray(fakeActualSeqLengthsOptional); // 没有返回值无需校验
+        aclDestroyIntArray(fakeActualSeqLengthsKvOptional);
+        return ret;
+    }
+
     const aclTensor *placeHolder = nullptr;
     const aclTensor *tempTensor = nullptr;
     if (softmaxLseFlag == false) {
@@ -229,20 +252,6 @@ aclnnStatus aclnnFusedInferAttentionScoreV3GetMaxWorkspaceSize(
     } else {
         placeHolder = softmaxLse;
     }
-
-    aclIntArray *fakeActualSeqLengthsOptional{nullptr};
-    aclIntArray *fakeActualSeqLengthsKvOptional{nullptr};
-    aclIntArray *fakeActualSharedPrefixLenOptional{nullptr};
-
-    // nullptr不处理， nullptr是空指针，这样不会影响原来就不传入actual seq length为空的逻辑
-    aclnnStatus ret = FakeArray(actualSeqLengthsOptional, fakeActualSeqLengthsOptional);
-    CHECK_RET_CODE(ret, "Try alloc fake actualSeqLengthsOptional failed");
-
-    ret = FakeArray(actualSeqLengthsKvOptional, fakeActualSeqLengthsKvOptional);
-    CHECK_RET_CODE(ret, "Try alloc fake actualSeqLengthsKvOptional failed");
-
-    ret = FakeArray(actualSharedPrefixLenOptional, fakeActualSharedPrefixLenOptional);
-    CHECK_RET_CODE(ret, "Try alloc fake actualSharedPrefixLenOptional failed");
 
     ret = aclnnInnerFusedInferAttentionScoreGetWorkspaceSize(
         query, tensorListKey, tensorListValue, pseShiftOptional, attenMaskOptional, fakeActualSeqLengthsOptional,

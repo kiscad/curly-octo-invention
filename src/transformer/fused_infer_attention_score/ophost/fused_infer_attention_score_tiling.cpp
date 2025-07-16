@@ -953,6 +953,9 @@ ge::graphStatus TilingFusedInferAttentionScore(gert::TilingContext *context)
 
 FIA_EXTERN_C ge::graphStatus DoOpTilingFusedInferAttentionScore(gert::TilingContext *context)
 {
+    OPS_ERR_IF(context == nullptr,
+        OPS_REPORT_VECTOR_INNER_ERR("FusedInferAttentionScore", "Tiling context is null."),
+        return ge::GRAPH_FAILED);
     auto platformInfoPtr = context->GetPlatformInfo();
     OPS_ERR_IF(platformInfoPtr == nullptr,
         OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(), "platformInfoPtr is null"),
