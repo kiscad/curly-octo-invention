@@ -1233,6 +1233,9 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
     TILING_KEY_IS(12000000000400401);
     TILING_KEY_IS(13000000000400401);
     TILING_KEY_IS(10000000000500401);
+    TILING_KEY_IS(10000000000600401);
+    TILING_KEY_IS(10000000000700401);
+    TILING_KEY_IS(12000000000600401);
     TILING_KEY_IS(13000000000500401);
     TILING_KEY_IS(10000000002000400);
     TILING_KEY_IS(12000000002000400);
@@ -1316,6 +1319,15 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
     #elif TILING_KEY_VAR == 10000000000500401
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, false, true,
                                    LAYOUT::BSH, 1);
+    #elif TILING_KEY_VAR == 10000000000600401
+        INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, true, false,
+                                   LAYOUT::BSH, 1);
+    #elif TILING_KEY_VAR == 10000000000700401
+        INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, true, true,
+                                   LAYOUT::BSH, 1);
+    #elif TILING_KEY_VAR == 12000000000600401
+        INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, half, int4b_t, half, half, true, false,
+                                   LAYOUT::BSH, 1);                                  
     #elif TILING_KEY_VAR == 13000000000500401
         INVOKE_IFA_NO_KFC_OP_IMPL(IncreFlashAttentionAttenPreload, half, int4b_t, half, half, false, true,
                                   LAYOUT::BSH, 1);
@@ -2558,6 +2570,9 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
 
 #if (ORIG_DTYPE_QUERY == DT_BF16) && (ORIG_DTYPE_ATTENTION_OUT == DT_BF16) && (ORIG_DTYPE_KEY == DT_INT4)
     TILING_KEY_IS(10000000000022420);
+    TILING_KEY_IS(10000000000622421);
+    TILING_KEY_IS(10000000000722421);
+    TILING_KEY_IS(12000000000622421);
     TILING_KEY_IS(12000000000022420);
     TILING_KEY_IS(13000000000022420);
     TILING_KEY_IS(10000000000122420);
@@ -2600,6 +2615,15 @@ extern "C" __global__ __aicore__ void incre_flash_attention_FIAS(
     #if TILING_KEY_VAR == 10000000000022420
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,
                                    false, false, LAYOUT::BNSD);
+    #elif TILING_KEY_VAR == 10000000000622421
+        INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t, 
+                                    true, false, LAYOUT::BSH, 1);
+    #elif TILING_KEY_VAR == 10000000000722421
+        INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t, 
+                                    true, true, LAYOUT::BSH, 1);
+    #elif TILING_KEY_VAR == 12000000000622421
+        INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t, 
+                                    true, false, LAYOUT::BSH, 1);
     #elif TILING_KEY_VAR == 12000000000022420
         KERNEL_TASK_TYPE(12000000000022420, KERNEL_TYPE_MIX_AIC_1_1);
         INVOKE_IFA_GENERAL_OP_IMPL(IncreFlashAttentionAttenSplitBbn2s2Us2, bfloat16_t, int4b_t, bfloat16_t, bfloat16_t,

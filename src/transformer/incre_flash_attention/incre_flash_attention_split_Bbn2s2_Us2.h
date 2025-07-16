@@ -15,6 +15,8 @@
 #ifndef INCRE_FLASH_ATTENTION_SPLIT_BBN2S2_US2
 #define INCRE_FLASH_ATTENTION_SPLIT_BBN2S2_US2
 
+#define KVINT4_HALF_BYTE 2
+
 #include "kernel_operator.h"
 #include "kernel_operator_list_tensor_intf.h"
 #include "kernel_tiling/kernel_tiling.h"
@@ -181,6 +183,13 @@ public:
 
         uint64_t blockIdBaseOffset = bmm1BIdx * maxBlockNumPerBatch;
         uint32_t blockElementCnt = BYTE_BLOCK / sizeof(KV_T);
+        uint32_t width = useK;
+        uint32_t gCol = bmm1Kb;
+        if constexpr(KVINT4) {
+            blockElementCnt = blockElementCnt * KVINT4_HALF_BYTE;
+            width = useK / KVINT4_HALF_BYTE;
+            gCol = bmm1Kb / KVINT4_HALF_BYTE;
+        } 
         while (copyFinishRowCnt < useN) {
             uint64_t blockIdOffset = curSeqIdx / kvCacheBlockSize; // 获取block table上的索引
             uint64_t offsetInBlock = curSeqIdx % kvCacheBlockSize; // 获取在单个块上超出的行数
@@ -206,7 +215,7 @@ public:
 
             if (bmm1BaseN == kvCacheBlockSize) { // bmm1BaseN = kvCacheBlockSize时不需要考虑k方向step，一次拷贝效率更高
                 CopyND2NZ(dst[copyFinishRowCnt * blockElementCnt], src[srcOffset + row * bmm1BaseK], 0, 0,
-                          currentCopyRowCnt, useK, bmm1Kb, 1, 0, 0, alignedUseN);
+                          currentCopyRowCnt, width, gCol, 1, 0, 0, alignedUseN);
             } else {
                 for (int i = 0; i < bmm1StepKb; i++) { // K方向多Step
                     uint32_t alignedCurrentCopyRowCnt = (currentCopyRowCnt + blockElementCnt - 1) / blockElementCnt * blockElementCnt;
@@ -214,10 +223,13 @@ public:
                     uint32_t remainColCnt = headSize - row * bmm1BaseK - i * bmm1BaseK;
                     uint32_t currentCopyColCnt = remainColCnt < bmm1BaseK ? remainColCnt : bmm1BaseK;
                     uint32_t dstOffset = copyFinishRowCnt * blockElementCnt;
+                    if constexpr(KVINT4) {
+                        currentCopyColCnt = currentCopyColCnt / KVINT4_HALF_BYTE;
+                    }
                     // Kb方向多step时，算dst L1上偏移时N方向需要考虑完整的useN，且需要对齐处理
                     dstOffset += i * bmm1BaseK * alignedUseN;
                     CopyND2NZ(dst[dstOffset], src[srcOffset + row * bmm1BaseK + i * bmm1BaseK], baseRowOffsetInBlock, 0,
-                              currentCopyRowCnt, currentCopyColCnt, bmm1Kb, 1, 0, 0, alignedUseN);
+                              currentCopyRowCnt, currentCopyColCnt, gCol, 1, 0, 0, alignedUseN);
                 }
             }
 
@@ -285,6 +297,13 @@ public:
         uint64_t blockIdBaseOffset = bmm2BIdx * maxBlockNumPerBatch;
         // 分块拷贝,块数为ndNum
         uint32_t blockElementCnt = 32 / sizeof(KV_T);
+        uint32_t width = useN;
+        uint32_t gCol = bmm2N;
+        if constexpr(KVINT4) {
+            blockElementCnt = blockElementCnt * KVINT4_HALF_BYTE;
+            width = useN / KVINT4_HALF_BYTE;
+            gCol = bmm2N / KVINT4_HALF_BYTE;
+        }
         // 考虑S2方向上不对齐场景，dst 多个分形之间的间隔需要考虑对齐
         uint32_t alignedUseK = ((useK - 1 + blockElementCnt) / blockElementCnt) * blockElementCnt;
         while (copyFinishRowCnt < useK) {
@@ -314,7 +333,7 @@ public:
             // MDL下，每次回调拷贝一组step*base，每次都是从头开始拷贝，只需要关注copyFinishRowCnt
             uint32_t dstOffset = copyFinishRowCnt * blockElementCnt;
 
-            CopyND2NZ(dst[dstOffset], src[srcOffset], baseRowOffsetInBlock, 0, currentCopyRowCnt, useN, bmm2N, 1, 0, 0,
+            CopyND2NZ(dst[dstOffset], src[srcOffset], baseRowOffsetInBlock, 0, currentCopyRowCnt, width, gCol, 1, 0, 0,
                       alignedUseK);
 
             // 更新循环变量

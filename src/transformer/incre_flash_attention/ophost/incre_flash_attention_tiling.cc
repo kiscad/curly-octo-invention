@@ -478,9 +478,9 @@ ge::graphStatus IFATiling::InputAttrsPreProcess()
         uint32_t blockTableDim1 = context_->blockTable.tensor->GetStorageShape().GetDim(1);
         OPS_LOG_I(context_->opName, "pageAttentionFlag_ is true. The shape of blockTable is [%u, %u].", blockTableDim0, blockTableDim1);
         OPS_ERR_IF(
-            inputKvType_ == ge::DT_INT4,
+            inputKvType_ == ge::DT_INT4 && inputLayout_ != IfaLayout::BSH_BSND,
             OPS_LOG_E(context_->opName,
-                "IFA don't support PageAttenion if the KV Inputtype is INT4 or INT32 currently."),
+                "IFA don't support PageAttenion if the KV Inputtype is INT4 or INT32 and inputlayout isn't BSH_BSND currently."),
             return ge::GRAPH_FAILED);
         OPS_ERR_IF(
             context_->blockTable.tensor->GetStorageShape().GetShapeSize() == 0,
