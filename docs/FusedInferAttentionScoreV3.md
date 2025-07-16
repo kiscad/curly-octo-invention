@@ -291,7 +291,7 @@
             - 昇腾910_95 AI处理器：
                 - 非量化场景：query，key，value的类型全部为FLOAT16、BFLOAT16，D轴1-512全部支持。
                 - 全量化场景：query，key，value的类型全部INT8/HIFLOAT8/FLOAT8_E4M3FN/FLOAT8_E5M2时，D轴1-512全部支持。
-                - 伪量化场景：query类型为FLOAT16、BFLOAT16，key、value类型为INT8/HIFLOAT8/FLOAT8_E4M3FN/FLOAT8_E5M2/FLOAT4_E1M2/FLOAT4_E2M1/INT4（INT32），其中当key、value类型为INT4（INT32）D轴仅支持64对齐（INT32仅支持D 8对齐）。
+                - 伪量化场景：query类型为FLOAT16、BFLOAT16，key、value类型为INT8/HIFLOAT8/FLOAT8_E4M3FN/FLOAT8_E5M2/FLOAT4_E1M2/FLOAT4_E2M1/INT4（INT32），其中当key、value类型为FLOAT4_E1M2/FLOAT4_E2M1/INT4（INT32），query的D轴以及key、value的D轴仅支持64对齐（INT32仅支持key、value的D 8对齐）。
    -   actualSeqLengths入参，传入时应为非负数。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：该入参中每个batch的有效Sequence Length应该不大于query中对应batch的Sequence Length。seqlen的传入长度为1时，每个Batch使用相同seqlen；传入长度大于等于Batch时取seqlen的前Batch个数。其他长度不支持。当query的inputLayout为TND/NTD_TND时，综合约束请见[约束说明](#约束说明)。
       - 昇腾910_95 AI处理器：在inputLayout不同时，其含义与拦截条件不同：当inputLayout不为TND时，该入参为可选入参，其长度为1或大于等于query的batch值，该入参中的值代表每个batch的实际长度，其值应该不大于Q_S。当inputLayout为TND时，该入参必须传入，第b个值表示前b个batch的S轴累加长度，其值应递增（大于等于前一个值）排列，且该入参长度代表总batch数。
@@ -395,7 +395,7 @@
       -   在INT4（INT32）伪量化场景下，若KV INT4拼接成INT32输入，那么KV的N、D或者H是实际值的八分之一（prefix同理）。
       -   key、value在特定数据数据类型下存在对于D轴的限制
           - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：key、value输入类型为INT4（INT32）时，D轴需要64对齐（INT32仅支持D 8对齐）。
-          - 昇腾910_95 AI处理器：key、value输入类型为FLOAT4_E1M2/FLOAT4_E2M1/INT4（INT32）时，D轴需要64对齐（INT32仅支持D 8对齐）。
+          - 昇腾910_95 AI处理器：key、value输入类型为FLOAT4_E1M2/FLOAT4_E2M1/INT4（INT32）时，query的D轴以及key、value的D轴需要64对齐（INT32仅支持key、value的D 8对齐）。
   -   actualSeqLengths入参，传入时应为非负数。
       - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：当query的inputLayout不为TND时，Q_S为1时该参数无效。当query的inputLayout为TND/TND_NTD时，综合约束请见[约束说明](#约束说明)。
       - 昇腾910_95 AI处理器：在未输入rope参数时不生效。输入rope参数时生效，在inputLayout不同时，其含义与拦截条件不同：当inputLayout不为TND时，该入参为可选入参，其长度为1或大于等于query的batch值，该入参中的值代表每个batch的实际长度，其值应该不大于Q_S。当inputLayout为TND时，该入参必须传入，第b个值表示前b个batch的S轴累加长度，其值应递增（大于等于前一个值）排列，且该入参长度代表总batch数。

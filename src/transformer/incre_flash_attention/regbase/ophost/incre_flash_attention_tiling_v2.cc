@@ -1588,7 +1588,7 @@ ge::graphStatus IFATilingV2::CheckKVAntiQuantParaShapeLegal(const int64_t antiqu
     //pertoken kv分离允许1BS/BS
     OPS_ERR_IF(((inputParaShape.GetDimNum() != 3) && !(kvAntiParamSplitFlag_ && inputParaShape.GetDimNum() == 2)),
       OPS_LOG_E(context_->opName, "The dimension[%lu] of antiquant is illegal, it should be 2 or 3 "
-                "when split mode of per_token mode, or should be 2 when not split mode of per_token mode.",
+                "when split mode of per_token mode, or should be 3 when not split mode of per_token mode.",
                 inputParaShape.GetDimNum()),
                 return ge::GRAPH_FAILED);
     // [2/1, B, S]
@@ -1635,7 +1635,7 @@ ge::graphStatus IFATilingV2::CheckKVAntiQuantPerHead(const gert::Shape &inputPar
 {
   if (antiquantMode_ == PER_TOKEN_HEAD_MODE) { // per-token head
     OPS_ERR_IF((inputParaShape.GetDimNum() != 3), // 3: Dim of BGS is 3
-                OPS_LOG_E(context_->opName, "The dimension of antiquant should be 3 instead of the current %lu.",
+                OPS_LOG_E(context_->opName, "The dimension of antiquant should be 3 instead of the current %lu, when per_token_head mode.",
                           inputParaShape.GetDimNum()),
                           return ge::GRAPH_FAILED);
     OPS_ERR_IF((inputParaShape.GetDim(0) != batchSize_),
@@ -1655,7 +1655,7 @@ ge::graphStatus IFATilingV2::CheckKVAntiQuantPerHead(const gert::Shape &inputPar
   } else { // per-tensor head
     gert::Shape expectParamShape = gert::Shape({numKvHeads_});
     OPS_ERR_IF((inputParaShape.GetDimNum() != 1), // 1: Dim of N is 1
-                OPS_LOG_E(context_->opName, "The dimension of antiquant should be 1 instead of the current %lu.",
+                OPS_LOG_E(context_->opName, "The dimension of antiquant should be 1 instead of the current %lu, when per_tensor_head mode.",
                           inputParaShape.GetDimNum()),
                           return ge::GRAPH_FAILED);
     OPS_ERR_IF((inputParaShape != expectParamShape),
