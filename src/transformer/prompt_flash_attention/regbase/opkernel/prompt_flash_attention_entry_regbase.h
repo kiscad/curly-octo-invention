@@ -3743,8 +3743,8 @@ inline __aicore__ void prompt_flash_attention_FIAS_regbase(__gm__ uint8_t* query
             DTemplateType::Aligned256, DTemplateType::Aligned256, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false, true);
     #elif TILING_KEY_VAR == 1002312000041111112
         // BSH layout HighPrecision, No mask, No pse, Cube split, 常量化, D128, bf16, useDN
-        constexpr uint64_t vec1ResultSize = SOUTER_CONST_64 * SINNER_CONST_64 * 2;
-        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_64, SINNER_CONST_64) * DSIZE_CONST_128, SINNER_CONST_64 * DSIZE_CONST_128) * 2;
+        constexpr uint64_t vec1ResultSize = SOUTER_CONST_128 * SOUTER_CONST_128 * 2;
+        constexpr uint64_t qkvSizeRsv2 = MAX(MAX(SOUTER_CONST_128, SOUTER_CONST_128) * DSIZE_CONST_128, SOUTER_CONST_128 * DSIZE_CONST_128) * 2;
         INVOKE_PFA_GENERAL_OP_IMPL_ASCEND910_95_FA(FlashAttentionScoreInfer, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum::AA_HIGH_PRECISION,
             LayOutTypeEnum::LAYOUT_BSH, S1TemplateType::Aligned128, S2TemplateType::Aligned128,
             DTemplateType::Aligned128, DTemplateType::Aligned128, PseTypeEnum::PSE_NONE_TYPE, false, false, false, false, bfloat16_t, true, false);
