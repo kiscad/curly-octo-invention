@@ -35,7 +35,7 @@ param [out] dstTensor output LocalTensor
 param [in] gradTensor input grad LocalTensor
 param [in] srcTensor input src LocalTensor
 */
-template <typename T, uint32_t srcN, const bool IS_DETER = 0>
+template <typename T, uint32_t srcN, const bool IS_DETER_OLD = 0>
 __aicore__ inline void BroadcastSubMul(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor,
                                        const LocalTensor<T> &gradTensor, const LocalTensor<T> &sfmTensor,
                                        uint32_t srcM, uint32_t realN = srcN)
@@ -73,7 +73,7 @@ __aicore__ inline void BroadcastSubMul(const LocalTensor<T> &dstTensor, const Lo
                 Mul(vregMul, vregSub, vregSfm, pregTailExe);
                 DataCopy<float, MicroAPI::PostLiteral::POST_MODE_UPDATE>(
                     ((__ubuf__ float *&)dstLocalInt), vregMul, 128, pregFullExe);
-                if constexpr (IS_DETER) { // 确定性计算需要将64~128的数据补零， 否则会有脏数据inf
+                if constexpr (IS_DETER_OLD) { // 确定性计算需要将64~128的数据补零， 否则会有脏数据inf
                     Duplicate(vregMul, 0);
                     DataCopy<float, MicroAPI::PostLiteral::POST_MODE_UPDATE>(
                         (__ubuf__ float *&)dstLocalIntZero, vregMul, 128, pregFullExe);
@@ -122,7 +122,7 @@ __aicore__ inline void BroadcastSubMul(const LocalTensor<T> &dstTensor, const Lo
 
 }
 #else
-template <typename T, uint32_t srcN, const bool IS_DETER = 0>
+template <typename T, uint32_t srcN, const bool IS_DETER_OLD = 0>
 __aicore__ inline void BroadcastSubMul(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor,
                                        const LocalTensor<T> &gradTensor, const LocalTensor<T> &sfmTensor,
                                        uint32_t srcM, uint32_t realN = srcN)

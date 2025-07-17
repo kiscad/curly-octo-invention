@@ -69,11 +69,11 @@ constexpr uint8_t MM1_NEXT_ENCODING_TABLE[9] = {2, 0, 7, 5, 0, 8, 0, 0, 3}; // p
 constexpr uint8_t MM2_ENCODING_TABLE[25] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 6, 0, 3, 0, 5, 0, 8, 0, 0, 2, 0, 7};
 
 template <typename T, S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType,
-          const uint8_t SPLIT_AXIS = 0, const bool IS_DETER = 0, const bool IS_TND = 0>
+          const uint8_t SPLIT_AXIS = 0, const bool IS_DETER_OLD = 0, const bool IS_TND = 0>
 __aicore__ inline void InitTSCMBuffer(TPipe *pipeBase, GlobalTscmArrayStatic *tscmArray)
 {
     if ASCEND_IS_AIC {
-        if constexpr (IS_TSCM_REUSE((uint32_t)dTemplateType, T, IS_DETER)) {
+        if constexpr (IS_TSCM_REUSE((uint32_t)dTemplateType, T, IS_DETER_OLD)) {
             pipeBase->InitBuffer(tscmArray[0].localQue, 1,
                                  (uint32_t)s1TemplateType * (uint32_t)dTemplateType * sizeof(T)); // dx ping
             pipeBase->InitBuffer(tscmArray[1].localQue, 1,
@@ -88,7 +88,7 @@ __aicore__ inline void InitTSCMBuffer(TPipe *pipeBase, GlobalTscmArrayStatic *ts
                                  (uint32_t)s1TemplateType * (uint32_t)dTemplateType * sizeof(T)); // q pong
             pipeBase->InitBuffer(tscmArray[6].localQue, 1,
                                  (uint32_t)s2TemplateType * (uint32_t)dTemplateType * sizeof(T)); // k pong
-            if constexpr (IS_TSCM_PRELOAD((uint32_t)dTemplateType, T, SPLIT_AXIS, IS_DETER, IS_TND)) {
+            if constexpr (IS_TSCM_PRELOAD((uint32_t)dTemplateType, T, SPLIT_AXIS, IS_DETER_OLD, IS_TND)) {
                 pipeBase->InitBuffer(tscmArray[7].localQue, 1,
                                      (uint32_t)s1TemplateType * (uint32_t)dTemplateType * sizeof(T)); // dx next
                 pipeBase->InitBuffer(tscmArray[8].localQue, 1,
@@ -119,11 +119,11 @@ struct GlobalL0CArrayStatic {
 __BLOCK_LOCAL__ __inline__ GlobalL0CArrayStatic *gL0cArray;
 
 template <typename T1, S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType,
-          const bool IS_DETER = 0, const bool IS_TND = 0>
+          const bool IS_DETER_OLD = 0, const bool IS_TND = 0>
 __aicore__ inline void InitL0CBuffer(AscendC::TPipe *pipeBase, GlobalL0CArrayStatic *l0cArray)
 {
     if ASCEND_IS_AIC {
-        if (IS_L0C_REUSE((uint32_t)s1TemplateType, (uint32_t)s2TemplateType, (uint32_t)dTemplateType, IS_DETER, T1,
+        if (IS_L0C_REUSE((uint32_t)s1TemplateType, (uint32_t)s2TemplateType, (uint32_t)dTemplateType, IS_DETER_OLD, T1,
                          IS_TND)) {
             constexpr uint32_t L0C_BUF_NUM =
                 GET_L0C_BUF_NUM((uint32_t)s1TemplateType, (uint32_t)s2TemplateType, (uint32_t)dTemplateType);

@@ -512,7 +512,7 @@ constexpr static const uint32_t TND = 3;
 #if __CCE_AICORE__ == 310
 // implementation of kernel function
 template<uint8_t IsEmptyTensor, uint8_t SplitAxis, uint8_t InputDType, bool IsTnd, bool IsDrop, bool IsPse, bool IsAttenMask, uint16_t S1TemplateNum,
-    uint16_t S2TemplateNum, uint16_t DTemplateNum, bool IsDeter, bool HasTail, bool IsDNoEqual, uint8_t OutDType, bool IsRegbase>
+    uint16_t S2TemplateNum, uint16_t DTemplateNum, uint8_t DeterType, bool HasTail, bool IsDNoEqual, uint8_t OutDType, bool IsRegbase>
 __global__ __aicore__ void flash_attention_score_grad(
     __gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value, __gm__ uint8_t *dy, __gm__ uint8_t *pse_shift,
     __gm__ uint8_t *drop_mask, __gm__ uint8_t *padding_mask, __gm__ uint8_t *atten_mask, __gm__ uint8_t *softmax_max,
@@ -558,7 +558,7 @@ extern "C" __global__ __aicore__ void flash_attention_score_grad(
         #endif
         return;
     } else {
-        RegbaseFAG<SplitAxis, InputDType, IsTnd, IsDrop, IsPse, IsAttenMask, S1TemplateNum, S2TemplateNum, DTemplateNum, IsDeter, HasTail,
+        RegbaseFAG<SplitAxis, InputDType, IsTnd, IsDrop, IsPse, IsAttenMask, S1TemplateNum, S2TemplateNum, DTemplateNum, DeterType, HasTail,
             IsDNoEqual, OutDType, IsRegbase>(
                 query, key, value, dy, pse_shift, drop_mask, padding_mask, atten_mask, softmax_max, softmax_sum,
                 softmax_in, attention_in, prefix, actual_seq_qlen, actual_seq_kvlen,

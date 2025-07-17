@@ -23,6 +23,7 @@
  #endif
  
  #define ASCENDC_TPL_3_BW 3
+ #define ASCENDC_TPL_4_BW 4
  #define ASCENDC_TPL_8_BW 8
  #define ASCENDC_TPL_12_BW 12
  
@@ -64,24 +65,27 @@
      ASCENDC_TPL_UINT_DECL(S2TemplateNum, ASCENDC_TPL_8_BW, ASCENDC_TPL_UI_LIST, 0, 128),
      // bit: 38-27 DTemplateType
      ASCENDC_TPL_UINT_DECL(DTemplateNum, ASCENDC_TPL_12_BW, ASCENDC_TPL_UI_LIST, 0, 64, 128, 192, 256, 512),
-     // bit: 39 IsDeterministic
-     //      0: DISABLE
-     //      1: ENABLE
-     ASCENDC_TPL_BOOL_DECL(IsDeter, 0, 1),
-     // bit: 40 HasTail
+     // bit: 39-42 DeterSparseType
+     // 0: NO_DETER
+     // 1: DETER_OLD
+     // 2: DETER_DENSE
+     // 3: DETER_CAUSAL
+     // 4: DETER_BAND
+     ASCENDC_TPL_UINT_DECL(DeterType, ASCENDC_TPL_4_BW, ASCENDC_TPL_UI_LIST, 0, 1, 2, 3, 4),
+     // bit: 43 HasTail
      //      0: DISABLE
      //      1: ENABLE
      ASCENDC_TPL_BOOL_DECL(HasTail, 0, 1),
-     // bit: 41 DNoEqual
+     // bit: 44 DNoEqual
      //      0: DISABLE
      //      1: ENABLE
      ASCENDC_TPL_BOOL_DECL(IsDNoEqual, 0, 1),
-     // bit: 44-42 OutDType
+     // bit: 47-45 OutDType
      //      1: FLOAT32
      //      2: BFLOAT16
      //      3: FLOAT16_PRECISION
      ASCENDC_TPL_UINT_DECL(OutDType, ASCENDC_TPL_3_BW, ASCENDC_TPL_UI_LIST, 0, 1, 2, 3),
-     // bit: 45 IsRegbasePlatformValue
+     // bit: 48 IsRegbasePlatformValue
      ASCENDC_TPL_BOOL_DECL(IsRegbase, 0, 1),
  );
  
@@ -100,7 +104,7 @@
              ASCENDC_TPL_UINT_SEL(S1TemplateNum, ASCENDC_TPL_UI_LIST, 128),
              ASCENDC_TPL_UINT_SEL(S2TemplateNum, ASCENDC_TPL_UI_LIST, 128),
              ASCENDC_TPL_UINT_SEL(DTemplateNum, ASCENDC_TPL_UI_LIST, 64, 128, 192, 256, 512),
-             ASCENDC_TPL_BOOL_SEL(IsDeter, 0, 1),
+             ASCENDC_TPL_UINT_SEL(DeterType, ASCENDC_TPL_UI_LIST, 0, 1, 2, 3, 4),
              ASCENDC_TPL_BOOL_SEL(HasTail, 0, 1),
              ASCENDC_TPL_BOOL_SEL(IsDNoEqual, 0, 1),
              ASCENDC_TPL_UINT_SEL(OutDType, ASCENDC_TPL_UI_LIST, 3),
@@ -118,7 +122,7 @@
              ASCENDC_TPL_UINT_SEL(S1TemplateNum, ASCENDC_TPL_UI_LIST, 128),
              ASCENDC_TPL_UINT_SEL(S2TemplateNum, ASCENDC_TPL_UI_LIST, 128),
              ASCENDC_TPL_UINT_SEL(DTemplateNum, ASCENDC_TPL_UI_LIST, 64, 128, 192, 256, 512),
-             ASCENDC_TPL_BOOL_SEL(IsDeter, 0),
+             ASCENDC_TPL_UINT_SEL(DeterType, ASCENDC_TPL_UI_LIST, 0),
              ASCENDC_TPL_BOOL_SEL(HasTail, 0, 1),
              ASCENDC_TPL_BOOL_SEL(IsDNoEqual, 0, 1),
              ASCENDC_TPL_UINT_SEL(OutDType, ASCENDC_TPL_UI_LIST, 3),
@@ -136,7 +140,7 @@
              ASCENDC_TPL_UINT_SEL(S1TemplateNum, ASCENDC_TPL_UI_LIST, 128),
              ASCENDC_TPL_UINT_SEL(S2TemplateNum, ASCENDC_TPL_UI_LIST, 128),
              ASCENDC_TPL_UINT_SEL(DTemplateNum, ASCENDC_TPL_UI_LIST, 64, 128, 192, 256, 512),
-             ASCENDC_TPL_BOOL_SEL(IsDeter, 0),
+             ASCENDC_TPL_UINT_SEL(DeterType, ASCENDC_TPL_UI_LIST, 0),
              ASCENDC_TPL_BOOL_SEL(HasTail, 0, 1),
              ASCENDC_TPL_BOOL_SEL(IsDNoEqual, 0, 1),
              ASCENDC_TPL_UINT_SEL(OutDType, ASCENDC_TPL_UI_LIST, 3),
@@ -157,7 +161,7 @@
              ASCENDC_TPL_UINT_SEL(S1TemplateNum, ASCENDC_TPL_UI_LIST, 128),
              ASCENDC_TPL_UINT_SEL(S2TemplateNum, ASCENDC_TPL_UI_LIST, 128),
              ASCENDC_TPL_UINT_SEL(DTemplateNum, ASCENDC_TPL_UI_LIST, 64, 128, 192, 256, 512),
-             ASCENDC_TPL_BOOL_SEL(IsDeter, 0, 1),
+             ASCENDC_TPL_UINT_SEL(DeterType, ASCENDC_TPL_UI_LIST, 0, 1, 2, 3, 4),
              ASCENDC_TPL_BOOL_SEL(HasTail, 0, 1),
              ASCENDC_TPL_BOOL_SEL(IsDNoEqual, 0, 1),
              ASCENDC_TPL_UINT_SEL(OutDType, ASCENDC_TPL_UI_LIST, 2),
@@ -175,7 +179,7 @@
              ASCENDC_TPL_UINT_SEL(S1TemplateNum, ASCENDC_TPL_UI_LIST, 128),
              ASCENDC_TPL_UINT_SEL(S2TemplateNum, ASCENDC_TPL_UI_LIST, 128),
              ASCENDC_TPL_UINT_SEL(DTemplateNum, ASCENDC_TPL_UI_LIST, 64, 128, 192, 256, 512),
-             ASCENDC_TPL_BOOL_SEL(IsDeter, 0),
+             ASCENDC_TPL_UINT_SEL(DeterType, ASCENDC_TPL_UI_LIST, 0),
              ASCENDC_TPL_BOOL_SEL(HasTail, 0, 1),
              ASCENDC_TPL_BOOL_SEL(IsDNoEqual, 0, 1),
              ASCENDC_TPL_UINT_SEL(OutDType, ASCENDC_TPL_UI_LIST, 2),
@@ -193,7 +197,7 @@
              ASCENDC_TPL_UINT_SEL(S1TemplateNum, ASCENDC_TPL_UI_LIST, 128),
              ASCENDC_TPL_UINT_SEL(S2TemplateNum, ASCENDC_TPL_UI_LIST, 128),
              ASCENDC_TPL_UINT_SEL(DTemplateNum, ASCENDC_TPL_UI_LIST, 64, 128, 192, 256, 512),
-             ASCENDC_TPL_BOOL_SEL(IsDeter, 0),
+             ASCENDC_TPL_UINT_SEL(DeterType, ASCENDC_TPL_UI_LIST, 0),
              ASCENDC_TPL_BOOL_SEL(HasTail, 0, 1),
              ASCENDC_TPL_BOOL_SEL(IsDNoEqual, 0, 1),
              ASCENDC_TPL_UINT_SEL(OutDType, ASCENDC_TPL_UI_LIST, 2),
@@ -215,7 +219,7 @@
              ASCENDC_TPL_UINT_SEL(S1TemplateNum, ASCENDC_TPL_UI_LIST, 64, 128),
              ASCENDC_TPL_UINT_SEL(S2TemplateNum, ASCENDC_TPL_UI_LIST, 128),
              ASCENDC_TPL_UINT_SEL(DTemplateNum, ASCENDC_TPL_UI_LIST, 64, 128, 192, 256, 512),
-             ASCENDC_TPL_BOOL_SEL(IsDeter, 0, 1),
+             ASCENDC_TPL_UINT_SEL(DeterType, ASCENDC_TPL_UI_LIST, 0, 1, 2, 3, 4),
              ASCENDC_TPL_BOOL_SEL(HasTail, 0, 1),
              ASCENDC_TPL_BOOL_SEL(IsDNoEqual, 0, 1),
              ASCENDC_TPL_UINT_SEL(OutDType, ASCENDC_TPL_UI_LIST, 1),
@@ -237,7 +241,7 @@
              ASCENDC_TPL_UINT_SEL(S1TemplateNum, ASCENDC_TPL_UI_LIST, 128),
              ASCENDC_TPL_UINT_SEL(S2TemplateNum, ASCENDC_TPL_UI_LIST, 128),
              ASCENDC_TPL_UINT_SEL(DTemplateNum, ASCENDC_TPL_UI_LIST, 64, 128, 192, 256, 512),
-             ASCENDC_TPL_BOOL_SEL(IsDeter, 0),
+             ASCENDC_TPL_UINT_SEL(DeterType, ASCENDC_TPL_UI_LIST, 0),
              ASCENDC_TPL_BOOL_SEL(HasTail, 0, 1),
              ASCENDC_TPL_BOOL_SEL(IsDNoEqual, 0, 1),
              ASCENDC_TPL_UINT_SEL(OutDType, ASCENDC_TPL_UI_LIST, 2, 3),
@@ -259,7 +263,7 @@
              ASCENDC_TPL_UINT_SEL(S1TemplateNum, ASCENDC_TPL_UI_LIST, 128),
              ASCENDC_TPL_UINT_SEL(S2TemplateNum, ASCENDC_TPL_UI_LIST, 128),
              ASCENDC_TPL_UINT_SEL(DTemplateNum, ASCENDC_TPL_UI_LIST, 64, 128, 192, 256, 512),
-             ASCENDC_TPL_BOOL_SEL(IsDeter, 0),
+             ASCENDC_TPL_UINT_SEL(DeterType, ASCENDC_TPL_UI_LIST, 0),
              ASCENDC_TPL_BOOL_SEL(HasTail, 0, 1),
              ASCENDC_TPL_BOOL_SEL(IsDNoEqual, 0, 1),
              ASCENDC_TPL_UINT_SEL(OutDType, ASCENDC_TPL_UI_LIST, 2, 3),
@@ -280,7 +284,7 @@
          ASCENDC_TPL_UINT_SEL(S1TemplateNum, ASCENDC_TPL_UI_LIST, 0),
          ASCENDC_TPL_UINT_SEL(S2TemplateNum, ASCENDC_TPL_UI_LIST, 0),
          ASCENDC_TPL_UINT_SEL(DTemplateNum, ASCENDC_TPL_UI_LIST, 0),
-         ASCENDC_TPL_BOOL_SEL(IsDeter, 0),
+         ASCENDC_TPL_UINT_SEL(DeterType, ASCENDC_TPL_UI_LIST, 0),
          ASCENDC_TPL_BOOL_SEL(HasTail, 0),
          ASCENDC_TPL_BOOL_SEL(IsDNoEqual, 0),
          ASCENDC_TPL_UINT_SEL(OutDType, ASCENDC_TPL_UI_LIST, 0),

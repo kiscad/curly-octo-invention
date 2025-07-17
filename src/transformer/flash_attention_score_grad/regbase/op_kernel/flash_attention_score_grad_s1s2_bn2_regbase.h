@@ -29,17 +29,17 @@
 
 #define FAG_CLASS_TEMPLATE                                                                                             \
     template <typename T1, typename T2, const bool IS_ATTEN_MASK = 0, const bool IS_PSE = 0, const bool IS_DROP = 0,   \
-              const bool IS_TND = 0, const bool HAS_TAIL = 0, const bool IS_DETER = 0, const bool IS_D_NO_EQUAL = 0,   \
+              const bool IS_TND = 0, const bool HAS_TAIL = 0, const uint8_t DETER_SPARSE_TYPE = 0, const bool IS_D_NO_EQUAL = 0,   \
               const uint8_t SPLIT_AXIS = 0, S1TemplateType s1TemplateType = S1TemplateType::Aligned128,                \
               S2TemplateType s2TemplateType = S2TemplateType::Aligned128,                                              \
               DTemplateType dTemplateType = DTemplateType::Aligned128>
 #define FAG_FUNCTION_TEMPLATE                                                                                          \
     template <typename T1, typename T2, const bool IS_ATTEN_MASK, const bool IS_PSE, const bool IS_DROP,               \
-              const bool IS_TND, const bool HAS_TAIL, const bool IS_DETER, const bool IS_D_NO_EQUAL,                   \
+              const bool IS_TND, const bool HAS_TAIL, const uint8_t DETER_SPARSE_TYPE, const bool IS_D_NO_EQUAL,                   \
               const uint8_t SPLIT_AXIS, S1TemplateType s1TemplateType, S2TemplateType s2TemplateType,                  \
               DTemplateType dTemplateType>
 #define FAG_FUNCTION_PARAMS_TEMPLATE                                                                                   \
-    T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, IS_TND, HAS_TAIL, IS_DETER, IS_D_NO_EQUAL, SPLIT_AXIS, s1TemplateType,     \
+    T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, IS_TND, HAS_TAIL, DETER_SPARSE_TYPE, IS_D_NO_EQUAL, SPLIT_AXIS, s1TemplateType,     \
         s2TemplateType, dTemplateType
 
 using namespace optiling::fag;
@@ -133,10 +133,10 @@ public:
 
     // 开启c1Shared后，确保每一块L0C大小够用
     constexpr static uint32_t SHARED_C1_BUFFER_SZIE = GET_SHARED_C1_BUFFER_SZIE(CUBE_BASEM, CUBE_BASEN, HEAD_DIM_ALIGN);
-    constexpr static bool IS_TSCM_REUSE = IS_TSCM_REUSE(HEAD_DIM_ALIGN, T1, IS_DETER);
+    constexpr static bool IS_TSCM_REUSE = IS_TSCM_REUSE(HEAD_DIM_ALIGN, T1, IS_DETER_OLD(DETER_SPARSE_TYPE));
     constexpr static bool IS_L0DB =
         (HEAD_DIM_ALIGN <= (uint32_t)DTemplateType::Aligned128 && !IsSameType<T1, float>::value);
-    constexpr static bool IS_TSCM_PRELOAD = IS_TSCM_PRELOAD(HEAD_DIM_ALIGN, T1, SPLIT_AXIS, IS_DETER, IS_TND);
+    constexpr static bool IS_TSCM_PRELOAD = IS_TSCM_PRELOAD(HEAD_DIM_ALIGN, T1, SPLIT_AXIS, IS_DETER_OLD(DETER_SPARSE_TYPE), IS_TND);
     constexpr static MatmulConfig MM1_CFG_SAMEAB =
         GetBN2Mm1Cfg<T1>(IS_ATTEN_MASK, IS_PSE, IS_DROP, HAS_TAIL, CUBE_BASEM, CUBE_BASEN, HEAD_DIM_ALIGN,
                          IS_TSCM_REUSE, IS_L0DB, SHARED_C1_BUFFER_SZIE, MM1_MAX_BASE_RATIO);
@@ -848,7 +848,7 @@ FlashAttentionScoreGradUs1s2Bbn2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>::Pro
     CopyInAttenMask<IS_ATTEN_MASK, VECTOR_BASEM, VECTOR_BASEN>(constInfo, runInfo, attenMaskInfo, attenMaskOrYInQue,
                                                                pseOrDyInQue, attenMaskU8Gm);
     CopyInPse<T1, T2, IS_PSE>(constInfo, runInfo, pseInfo, pseOrDyInQue, pseGm);
-    CalculatePseMulsSelSimpleSoftMax<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DETER, VECTOR_BASEM, VECTOR_BASEN>(
+    CalculatePseMulsSelSimpleSoftMax<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DETER_OLD(DETER_SPARSE_TYPE), VECTOR_BASEM, VECTOR_BASEN>(
         constInfo, runInfo, pseInfo, attenMaskInfo, maxSumQue[runInfo.commonRunInfo.taskIdMod2], attenMaskOrYInQue,
         pseOrDyInQue, mm2ResQueInTensor, mm2ResQueInTensor, pseSlope);
     LocalTensor<T2> mm1ResQueInTensor = mm1ResInQue[runInfo.commonRunInfo.taskIdMod2].AllocTensor<T2>();

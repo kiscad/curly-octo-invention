@@ -132,7 +132,7 @@ pseInQue：pse分配Que，入参
 dstTensor：返回计算结果，出参
 srcTensor：VF输入，入参
 *************************/
-template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK = 0, const uint32_t IS_PSE = 0, const uint32_t IS_DETER = 0,
+template <typename T1, typename T2, const uint32_t IS_ATTEN_MASK = 0, const uint32_t IS_PSE = 0, const uint32_t IS_DETER_OLD = 0,
           const uint32_t VECTOR_BASEM = 64, const uint32_t VECTOR_BASEN = 128>
 __aicore__ inline void
 CalculatePseMulsSelSimpleSoftMax(FagConstInfo &constInfo, FagRunInfo &runInfo, PseInfo& pseInfo, AttenMaskInfo &attenMaskInfo,
@@ -162,12 +162,12 @@ CalculatePseMulsSelSimpleSoftMax(FagConstInfo &constInfo, FagRunInfo &runInfo, P
         ComputeInnerPseOffset<T2, T1, IS_PSE>(slopes, posShift, runInfo.commonRunInfo, constInfo.commonConstInfo, pseInfo, pseSlope);
         LocalTensor<T1> pseTensor = pseInQue.DeQue<T1>();
         if (runInfo.commonRunInfo.s2RealSize > 64) {
-            AscendC::MulsSelSimpleSoftMax<T1, T2, 128, IS_ATTEN_MASK, IS_PSE, IS_DETER>(
+            AscendC::MulsSelSimpleSoftMax<T1, T2, 128, IS_ATTEN_MASK, IS_PSE, IS_DETER_OLD>(
             dstTensor, maxSumTensor, maxSumTensor[VECTOR_BASEM * MAX_SUM_REDUCE_AXIS_SIZE / sizeof(T2)], srcTensor, pseTensor, 
             attenMaskTensor, constInfo.scaleValue, constInfo.attenMaskMinValue, runInfo.commonRunInfo.halfS1RealSize, 
             runInfo.commonRunInfo.s2RealSize, pseInfo.pseType, pseInfo.pseLayoutType, posShift, slopes);
         } else {
-            AscendC::MulsSelSimpleSoftMax<T1, T2, 64, IS_ATTEN_MASK, IS_PSE, IS_DETER>(
+            AscendC::MulsSelSimpleSoftMax<T1, T2, 64, IS_ATTEN_MASK, IS_PSE, IS_DETER_OLD>(
             dstTensor, maxSumTensor, maxSumTensor[VECTOR_BASEM * MAX_SUM_REDUCE_AXIS_SIZE / sizeof(T2)], srcTensor, pseTensor, 
             attenMaskTensor, constInfo.scaleValue, constInfo.attenMaskMinValue, runInfo.commonRunInfo.halfS1RealSize,
             runInfo.commonRunInfo.s2RealSize, pseInfo.pseType, pseInfo.pseLayoutType, posShift, slopes);
@@ -175,12 +175,12 @@ CalculatePseMulsSelSimpleSoftMax(FagConstInfo &constInfo, FagRunInfo &runInfo, P
         pseInQue.FreeTensor(pseTensor);
     } else {
         if (runInfo.commonRunInfo.s2RealSize > 64) {
-            AscendC::MulsSelSimpleSoftMax<T1, T2, 128, IS_ATTEN_MASK, IS_PSE, IS_DETER>(
+            AscendC::MulsSelSimpleSoftMax<T1, T2, 128, IS_ATTEN_MASK, IS_PSE, IS_DETER_OLD>(
             dstTensor, maxSumTensor, maxSumTensor[VECTOR_BASEM * MAX_SUM_REDUCE_AXIS_SIZE / sizeof(T2)], srcTensor, pseTensor, 
             attenMaskTensor, constInfo.scaleValue, constInfo.attenMaskMinValue, runInfo.commonRunInfo.halfS1RealSize,
             runInfo.commonRunInfo.s2RealSize);
         } else {
-            AscendC::MulsSelSimpleSoftMax<T1, T2, 64, IS_ATTEN_MASK, IS_PSE, IS_DETER>(
+            AscendC::MulsSelSimpleSoftMax<T1, T2, 64, IS_ATTEN_MASK, IS_PSE, IS_DETER_OLD>(
             dstTensor, maxSumTensor, maxSumTensor[VECTOR_BASEM * MAX_SUM_REDUCE_AXIS_SIZE / sizeof(T2)], srcTensor, pseTensor, 
             attenMaskTensor, constInfo.scaleValue, constInfo.attenMaskMinValue, runInfo.commonRunInfo.halfS1RealSize,
             runInfo.commonRunInfo.s2RealSize);

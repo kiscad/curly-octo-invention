@@ -86,6 +86,14 @@
      pseSlopeN = 3
  };
  
+ enum class DeterSparseType : uint32_t {
+     NO_DETER = 0, // 非确定性
+     DETER_OLD = 1, // 确定性老实现方案
+     DETER_DENSE = 2,
+     DETER_CAUSAL = 3,
+     DETER_BAND = 4
+ };
+
  constexpr uint32_t CORE_LIST_NUM = 36;
  constexpr uint32_t ARRAY_LENGTH = 3;
  constexpr uint32_t DETER_LENGTH = 4;
@@ -177,6 +185,9 @@
  
      DtypeEnum inputDtype;
      bool isDeterministic = false;
+     uint32_t deterSparseType;
+     int64_t deterMaxRound = 0;
+     
      bool isBn2 = false;
      SplitAxisEnum splitAxis = SplitAxisEnum::BN2GS1S2;
  
@@ -202,6 +213,7 @@
      BlockNumListParamsRegbase *s1s2BNGS1S2BlockNumList_ = &tilingData->s1s2BNGS1S2BlockNumList;
      PreParamsRegbase *preTilingData_ = &tilingData->preTilingData;
      PostParamsRegbase *postTilingData_ = &tilingData->postTilingData;
+     DeterParamRegbase *deterParam = &tilingData->deterParam;
  
  protected:
      bool IsCapable() override;
@@ -216,6 +228,9 @@
      void DoSplit();
      virtual ge::graphStatus DoSparse();
      bool DoBn2s2Sparse();
+     uint32_t GetDeterSparseTilingKey();
+     void CalcleDeterParam();
+     void CalcleCausalDeterParam();
      void GetIsDeterArr();
      bool CheckExceedL2Cache();
      bool IsValid(int64_t blockIdx);

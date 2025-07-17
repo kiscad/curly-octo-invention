@@ -391,6 +391,15 @@
      void set_deterWorkSpaceOffset(uint64_t value) { deterWorkSpaceOffset = value; }
  };
  
+ class DeterParamRegbase {
+ public:
+     int64_t deterMaxRound;
+ 
+     int64_t get_deterMaxRound() const { return deterMaxRound; }
+ 
+     void set_deterMaxRound(int64_t value) { deterMaxRound = value; }
+ };
+
  class FlashAttentionScoreGradTilingDataUs1s2Bbn2gs1s2Regbase {
  public:
      FlashAttentionScoreGradS1S2BNGS1S2BaseParamsRegbase s1s2BNGS1S2BaseParams;
@@ -398,6 +407,7 @@
      BlockNumListParamsRegbase s1s2BNGS1S2BlockNumList;
      PreParamsRegbase preTilingData;
      PostParamsRegbase postTilingData;
+     DeterParamRegbase deterParam;
  };
  }  // namespace fag
  }  // namespace optiling

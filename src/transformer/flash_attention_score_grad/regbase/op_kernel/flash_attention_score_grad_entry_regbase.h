@@ -47,7 +47,7 @@
         TSCM<QuePosition::VECIN, 1, GROUP_TSCM_MASK> dsScm;                                                            \
         TSCM<QuePosition::VECIN, 1, GROUP_TSCM_MASK> pScm;                                                             \
         if constexpr (IsSameType<INPUT_TYPE, float8_e5m2_t>::value || IsSameType<INPUT_TYPE, float8_e4m3_t>::value ||  \
-                      IS_DETER) {                                                                                      \
+                      (IS_DETER) == DETER_OLD) {                                                                                      \
             pipeBase.InitBuffer(dsScm, 1,                                                                              \
                                 (uint32_t)s1TemplateType *(uint32_t)s2TemplateType * sizeof(INPUT_TYPE) * 2);          \
         } else {                                                                                                       \
@@ -59,9 +59,9 @@
         GlobalL0CArrayStatic                                                                                           \
             l0cArray[GET_L0C_BUF_NUM((uint32_t)s1TemplateType, (uint32_t)s2TemplateType, (uint32_t)dTemplateType)];    \
         gL0cArray = l0cArray;                                                                                          \
-        InitTSCMBuffer<INPUT_TYPE, s1TemplateType, s2TemplateType, dTemplateType, SPLIT_AXIS, IS_DETER>(&pipeBase,     \
+        InitTSCMBuffer<INPUT_TYPE, s1TemplateType, s2TemplateType, dTemplateType, SPLIT_AXIS, (IS_DETER) == DETER_OLD>(&pipeBase,     \
                                                                                                         gTscmArray);   \
-        InitL0CBuffer<INPUT_TYPE, s1TemplateType, s2TemplateType, dTemplateType, IS_DETER, IS_TND>(&pipeBase,          \
+        InitL0CBuffer<INPUT_TYPE, s1TemplateType, s2TemplateType, dTemplateType, (IS_DETER) == DETER_OLD, IS_TND>(&pipeBase,          \
                                                                                                    gL0cArray);         \
         REGIST_MATMUL_OBJ(&pipeBase, GetSysWorkSpacePtr(), op.mm1, (TCubeTiling *)nullptr, op.mm2,                     \
                           (TCubeTiling *)nullptr, op.mm3, (TCubeTiling *)nullptr);                                     \
@@ -124,9 +124,9 @@
         GlobalL0CArrayStatic                                                                                           \
             l0cArray[GET_L0C_BUF_NUM((uint32_t)s1TemplateType, (uint32_t)s2TemplateType, (uint32_t)dTemplateType)];    \
         gL0cArray = l0cArray;                                                                                          \
-        InitTSCMBuffer<INPUT_TYPE, s1TemplateType, s2TemplateType, dTemplateType, SPLIT_AXIS, IS_DETER>(&pipeBase,     \
+        InitTSCMBuffer<INPUT_TYPE, s1TemplateType, s2TemplateType, dTemplateType, SPLIT_AXIS, (IS_DETER) == DETER_OLD>(&pipeBase,     \
                                                                                                         gTscmArray);   \
-        InitL0CBuffer<INPUT_TYPE, s1TemplateType, s2TemplateType, dTemplateType, IS_DETER, IS_TND>(&pipeBase,          \
+        InitL0CBuffer<INPUT_TYPE, s1TemplateType, s2TemplateType, dTemplateType, (IS_DETER) == DETER_OLD, IS_TND>(&pipeBase,          \
                                                                                                    gL0cArray);         \
         REGIST_MATMUL_OBJ(&pipeBase, GetSysWorkSpacePtr(), op.mm1, (TCubeTiling *)nullptr, op.mm2,                     \
                           (TCubeTiling *)nullptr, op.mm3, (TCubeTiling *)nullptr);                                     \
@@ -177,7 +177,7 @@
         pipeIn.InitBuffer(pScm, 1, (uint32_t)s1TemplateType *(uint32_t)s2TemplateType * sizeof(INPUT_TYPE));           \
         GlobalTscmArrayStatic tscmArray[TSCM_BUF_NUM];                                                                 \
         gTscmArray = tscmArray;                                                                                        \
-        InitTSCMBuffer<INPUT_TYPE, s1TemplateType, s2TemplateType, dTemplateType, SPLIT_AXIS, IS_DETER>(&pipeIn,       \
+        InitTSCMBuffer<INPUT_TYPE, s1TemplateType, s2TemplateType, dTemplateType, SPLIT_AXIS, (IS_DETER) == DETER_OLD>(&pipeIn,       \
                                                                                                         gTscmArray);   \
         REGIST_MATMUL_OBJ(&pipeIn, GetSysWorkSpacePtr(), op.mm1, (TCubeTiling *)nullptr, op.mm2,                       \
                           (TCubeTiling *)nullptr, op.mm3, (TCubeTiling *)nullptr);                                     \
@@ -201,7 +201,7 @@
 
 // implementation of kernel function
 template<uint8_t splitAxis, uint8_t inputDType, bool isTnd, bool isDrop, bool isPse, bool isAttenMask, uint16_t s1TemplateType,
-    uint16_t s2TemplateType, uint16_t dTemplateType, bool isDeter, bool hasTail, bool isDNoEqual, uint8_t outDType, bool isRegbase>
+    uint16_t s2TemplateType, uint16_t dTemplateType, uint8_t deterType, bool hasTail, bool isDNoEqual, uint8_t outDType, bool isRegbase>
 inline __aicore__ void RegbaseFAG(__gm__ uint8_t *query, __gm__ uint8_t *key, __gm__ uint8_t *value, __gm__ uint8_t *dy,
                                 __gm__ uint8_t *pse_shift, __gm__ uint8_t *drop_mask, __gm__ uint8_t *padding_mask,
                                 __gm__ uint8_t *atten_mask, __gm__ uint8_t *softmax_max, __gm__ uint8_t *softmax_sum,
@@ -220,17 +220,17 @@ inline __aicore__ void RegbaseFAG(__gm__ uint8_t *query, __gm__ uint8_t *key, __
     #if (ORIG_DTYPE_QUERY == DT_FLOAT16)
         if constexpr (splitAxis == BN2GS1S2) {
             INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP16(
-                half, isAttenMask, isPse, isDrop, isTnd, hasTail, isDeter, isDNoEqual, BN2GS1S2, S1TemplateType(s1TemplateType), 
+                half, isAttenMask, isPse, isDrop, isTnd, hasTail, deterType, isDNoEqual, BN2GS1S2, S1TemplateType(s1TemplateType), 
                 S2TemplateType(s2TemplateType), DTemplateType(dTemplateType), half);
             return;
         } else if constexpr (splitAxis == BN2S2) {
             INVOKE_FAG_GENERAL_S1S2_BN2S2_REGBASE_IMPL_FP16(
-                half, isAttenMask, isPse, isDrop, isTnd, hasTail, isDeter, isDNoEqual, BN2S2, S1TemplateType(s1TemplateType), 
+                half, isAttenMask, isPse, isDrop, isTnd, hasTail, deterType, isDNoEqual, BN2S2, S1TemplateType(s1TemplateType), 
                 S2TemplateType(s2TemplateType), DTemplateType(dTemplateType), half);
             return;
         } else if constexpr (splitAxis == BN2) {
             INVOKE_FAG_GENERAL_S1S2_BN2_REGBASE_IMPL_FP16(
-                half, isAttenMask, isPse, isDrop, isTnd, hasTail, isDeter, isDNoEqual, BN2, S1TemplateType(s1TemplateType), 
+                half, isAttenMask, isPse, isDrop, isTnd, hasTail, deterType, isDNoEqual, BN2, S1TemplateType(s1TemplateType), 
                 S2TemplateType(s2TemplateType), DTemplateType(dTemplateType), half);
             return;
         }
@@ -239,17 +239,17 @@ inline __aicore__ void RegbaseFAG(__gm__ uint8_t *query, __gm__ uint8_t *key, __
     #if (ORIG_DTYPE_QUERY == DT_BF16)
         if constexpr (splitAxis == BN2GS1S2) {
             INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_BF16(
-                bfloat16_t, isAttenMask, isPse, isDrop, isTnd, hasTail, isDeter, isDNoEqual, BN2GS1S2, S1TemplateType(s1TemplateType), 
+                bfloat16_t, isAttenMask, isPse, isDrop, isTnd, hasTail, deterType, isDNoEqual, BN2GS1S2, S1TemplateType(s1TemplateType), 
                 S2TemplateType(s2TemplateType), DTemplateType(dTemplateType), bfloat16_t);
             return;
         } else if constexpr (splitAxis == BN2S2) {
             INVOKE_FAG_GENERAL_S1S2_BN2S2_REGBASE_IMPL_BF16(
-                bfloat16_t, isAttenMask, isPse, isDrop, isTnd, hasTail, isDeter, isDNoEqual, BN2S2, S1TemplateType(s1TemplateType), 
+                bfloat16_t, isAttenMask, isPse, isDrop, isTnd, hasTail, deterType, isDNoEqual, BN2S2, S1TemplateType(s1TemplateType), 
                 S2TemplateType(s2TemplateType), DTemplateType(dTemplateType), bfloat16_t);
             return;
         } else if constexpr (splitAxis == BN2) {
             INVOKE_FAG_GENERAL_S1S2_BN2_REGBASE_IMPL_BF16(
-                bfloat16_t, isAttenMask, isPse, isDrop, isTnd, hasTail, isDeter, isDNoEqual, BN2, S1TemplateType(s1TemplateType), 
+                bfloat16_t, isAttenMask, isPse, isDrop, isTnd, hasTail, deterType, isDNoEqual, BN2, S1TemplateType(s1TemplateType), 
                 S2TemplateType(s2TemplateType), DTemplateType(dTemplateType), bfloat16_t);
             return;
         }
@@ -258,17 +258,17 @@ inline __aicore__ void RegbaseFAG(__gm__ uint8_t *query, __gm__ uint8_t *key, __
     #if (ORIG_DTYPE_QUERY == DT_FLOAT)
         if constexpr (splitAxis == BN2GS1S2) {
             INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP32(
-                float, isAttenMask, isPse, isDrop, isTnd, hasTail, isDeter, isDNoEqual, BN2GS1S2, S1TemplateType(s1TemplateType), 
+                float, isAttenMask, isPse, isDrop, isTnd, hasTail, deterType, isDNoEqual, BN2GS1S2, S1TemplateType(s1TemplateType), 
                 S2TemplateType(s2TemplateType), DTemplateType(dTemplateType), float);
             return;
         } else if constexpr (splitAxis == BN2S2) {
             INVOKE_FAG_GENERAL_S1S2_BN2S2_REGBASE_IMPL_FP32(
-                float, isAttenMask, isPse, isDrop, isTnd, hasTail, isDeter, isDNoEqual, BN2S2, S1TemplateType(s1TemplateType), 
+                float, isAttenMask, isPse, isDrop, isTnd, hasTail, deterType, isDNoEqual, BN2S2, S1TemplateType(s1TemplateType), 
                 S2TemplateType(s2TemplateType), DTemplateType(dTemplateType), float);
             return;
         } else if constexpr (splitAxis == BN2) {
             INVOKE_FAG_GENERAL_S1S2_BN2_REGBASE_IMPL_FP32(
-                float, isAttenMask, isPse, isDrop, isTnd, hasTail, isDeter, isDNoEqual, BN2, S1TemplateType(s1TemplateType), 
+                float, isAttenMask, isPse, isDrop, isTnd, hasTail, deterType, isDNoEqual, BN2, S1TemplateType(s1TemplateType), 
                 S2TemplateType(s2TemplateType), DTemplateType(dTemplateType), float);
             return;
         }
@@ -277,12 +277,12 @@ inline __aicore__ void RegbaseFAG(__gm__ uint8_t *query, __gm__ uint8_t *key, __
     #if (ORIG_DTYPE_QUERY == DT_FLOAT8_E5M2)
         if constexpr (outDType == FLOAT16_PRECISION) {
             INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
-                float8_e5m2_t, isAttenMask, isPse, isDrop, isTnd, hasTail, isDeter, isDNoEqual, BN2GS1S2, S1TemplateType(s1TemplateType), 
+                float8_e5m2_t, isAttenMask, isPse, isDrop, isTnd, hasTail, deterType, isDNoEqual, BN2GS1S2, S1TemplateType(s1TemplateType), 
                 S2TemplateType(s2TemplateType), DTemplateType(dTemplateType), half);
             return;
         } else if constexpr (outDType == BFLOAT16) {
             INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
-                float8_e5m2_t, isAttenMask, isPse, isDrop, isTnd, hasTail, isDeter, isDNoEqual, BN2GS1S2, S1TemplateType(s1TemplateType), 
+                float8_e5m2_t, isAttenMask, isPse, isDrop, isTnd, hasTail, deterType, isDNoEqual, BN2GS1S2, S1TemplateType(s1TemplateType), 
                 S2TemplateType(s2TemplateType), DTemplateType(dTemplateType), bfloat16_t);
             return;
         }
@@ -291,12 +291,12 @@ inline __aicore__ void RegbaseFAG(__gm__ uint8_t *query, __gm__ uint8_t *key, __
     #if (ORIG_DTYPE_QUERY == DT_FLOAT8_E4M3FN)
         if constexpr (outDType == FLOAT16_PRECISION) {
             INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
-                float8_e4m3_t, isAttenMask, isPse, isDrop, isTnd, hasTail, isDeter, isDNoEqual, BN2GS1S2, S1TemplateType(s1TemplateType), 
+                float8_e4m3_t, isAttenMask, isPse, isDrop, isTnd, hasTail, deterType, isDNoEqual, BN2GS1S2, S1TemplateType(s1TemplateType), 
                 S2TemplateType(s2TemplateType), DTemplateType(dTemplateType), half);
             return;
         } else if constexpr (outDType == BFLOAT16) {
             INVOKE_FAG_GENERAL_S1S2_BN2GS1S2_REGBASE_IMPL_FP8(
-                float8_e4m3_t, isAttenMask, isPse, isDrop, isTnd, hasTail, isDeter, isDNoEqual, BN2GS1S2, S1TemplateType(s1TemplateType), 
+                float8_e4m3_t, isAttenMask, isPse, isDrop, isTnd, hasTail, deterType, isDNoEqual, BN2GS1S2, S1TemplateType(s1TemplateType), 
                 S2TemplateType(s2TemplateType), DTemplateType(dTemplateType), bfloat16_t);
             return;
         }

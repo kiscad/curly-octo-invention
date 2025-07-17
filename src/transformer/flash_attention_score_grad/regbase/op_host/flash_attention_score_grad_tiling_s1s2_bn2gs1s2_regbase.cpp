@@ -573,7 +573,6 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetShapeAttrsInfo(
     }
 
     fBaseParams.n1 = fBaseParams.n2 * fBaseParams.g;
-
     return ProcessOptionalInput();
 }
 
@@ -724,6 +723,8 @@ bool FlashAttentionScoreGradTilingUs1s2Bs2Regbase::DoBn2s2Sparse() {
 
 ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::DoSparse()
 {
+    fBaseParams.deterSparseType = GetDeterSparseTilingKey();
+    CalcleDeterParam();
     if (DoBn2s2Sparse() && fBaseParams.blockOuter >= fBaseParams.aicNum) {
         return ge::GRAPH_SUCCESS;
     }
@@ -767,7 +768,7 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::DoSparse()
     std::fill(std::begin(fBaseParams.dqIsNeedDeter), std::end(fBaseParams.dqIsNeedDeter), static_cast<uint64_t>(-1));
     std::fill(std::begin(fBaseParams.dkDvIsNeedDeter), std::end(fBaseParams.dkDvIsNeedDeter),
         static_cast<uint64_t>(-1));
-    if (fBaseParams.isDeterministic) {
+    if (fBaseParams.deterSparseType == static_cast<uint32_t>(DeterSparseType::DETER_OLD)) {
         GetIsDeterArr();
     }
     return ge::GRAPH_SUCCESS;
@@ -1058,6 +1059,100 @@ void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::JudgeIsNeedDeter(std::array<i
     }
 }
 
+uint32_t FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetDeterSparseTilingKey()
+{
+    if (!fBaseParams.isDeterministic) {
+        return static_cast<uint32_t>(DeterSparseType::NO_DETER);
+    }
+
+    if (fBaseParams.layoutType == INPUT_FROAMT_TND ||
+        (fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::RIGHT_DOWN_CAUSAL) &&
+         fBaseParams.s1Outer < fBaseParams.s2Outer) || fBaseParams.n1 != fBaseParams.n2) {
+        return static_cast<uint32_t>(DeterSparseType::DETER_OLD);
+    }
+
+    if (!fBaseParams.isSparse) {
+        return static_cast<uint32_t>(DeterSparseType::DETER_DENSE);
+    }
+ 
+    if (fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::LEFT_UP_CAUSAL) ||
+        fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::RIGHT_DOWN_CAUSAL) ||
+        (fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::NO_MASK) &&
+         fBaseParams.s1Token >= fBaseParams.s1 && fBaseParams.s2Token == 0)) {
+        return static_cast<uint32_t>(DeterSparseType::DETER_CAUSAL);
+    } else if (fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::BAND) ||
+               fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::NO_MASK)) {
+        return static_cast<uint32_t>(DeterSparseType::DETER_BAND);
+    }
+    return static_cast<uint32_t>(DeterSparseType::DETER_OLD);
+}
+
+void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::CalcleDeterParam()
+{
+    if (!fBaseParams.isDeterministic ||
+        fBaseParams.deterSparseType == static_cast<uint32_t>(DeterSparseType::DETER_OLD)) {
+        return;
+    }
+    CalcleCausalDeterParam();
+}
+
+void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::CalcleCausalDeterParam()
+{
+    if (fBaseParams.deterSparseType != static_cast<uint32_t>(DeterSparseType::DETER_CAUSAL) ||
+        fBaseParams.layoutType == INPUT_FROAMT_TND) {
+        return;
+    }
+
+    int64_t m = fBaseParams.s1Outer;
+    int64_t n = fBaseParams.s2Outer;
+    int64_t k = fBaseParams.aicNum;
+    int64_t b = fBaseParams.b * fBaseParams.n1;
+
+    if (fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::RIGHT_DOWN_CAUSAL) && m > n) {
+        m = n;
+    } else if (fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::NO_MASK) ||
+               fBaseParams.sparseMode == static_cast<uint32_t>(SparseMode::LEFT_UP_CAUSAL) && n > m) {
+        n = m;
+    }
+
+    int64_t sizeTri1 = n * m - n * (n - 1) / MULT_BASE;
+    int64_t b1 = b / k;
+    int64_t b2 = b % k;
+    int64_t rUpper = b1 * sizeTri1;
+    int64_t t = n / k;
+    int64_t ell = n % k;
+    int64_t t1 = n / (MULT_BASE * k);
+    int64_t t3 = t % MULT_BASE;
+    int64_t n1 = t * k;
+    int64_t sizeTri2 = n1 * m - n1 * (n1 - 1) / MULT_BASE;
+
+    rUpper += b2 * sizeTri2 / k;
+    if (b2 % MULT_BASE == 1) {
+        if (t3 == 1) {
+            int64_t m1 = m - t1 * MULT_BASE * k;
+            if (ell == 0) {
+                rUpper += m1;
+            } else {
+                rUpper += std::max(m1, MULT_BASE * m1 - MULT_BASE * k + 1);
+            }
+            b2 = b2 - 1;
+        } else {
+            rUpper += (MULT_BASE * m - n1 + 1) * t / MULT_BASE;
+        }
+    }
+
+    int64_t ell1, L;
+    if (ell % MULT_BASE == 0) {
+        ell1 = ell / MULT_BASE;
+        L = MULT_BASE * (m - n) + ell + 1;
+    } else {
+        ell1 = ell / MULT_BASE + 1;
+        L = MULT_BASE * (m - n) + ell;
+    }
+    rUpper += CeilDivideBy(ell1 * b2, k) * L;
+    fBaseParams.deterMaxRound = rUpper;
+}
+
 void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetIsDeterArr()
 {
     std::array<int64_t, CORE_LIST_NUM> dqOffset;
@@ -1323,7 +1418,7 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetWorkspaceSize()
             (workspaceSize + static_cast<size_t>(fBaseParams.dropMaskSize) + GM_ALIGN) / GM_ALIGN * GM_ALIGN;
     }
 
-    if (fBaseParams.isDeterministic) {
+    if (fBaseParams.deterSparseType == static_cast<uint32_t>(DeterSparseType::DETER_OLD)) {
         postTilingData_->set_deterGmOffset(workspaceSize);
         workspaceSize += (fBaseParams.s1Inner * S1CV_RATIO_DEFAULT + NUM_TWO * fBaseParams.s2Inner) * fBaseParams.sfmgdInner * fBaseParams.aicNum *
                          FP32_BYTES * NUM_TWO;
@@ -1380,11 +1475,11 @@ uint64_t FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetTilingKey() const
     OPS_LOG_I(context_, "splitAxis[%d], fBaseParams.inputDtype[%d], isTnd[%d], dropValue[%d], pseValue[%d], attenMaskCfg[%d], fBaseParams.s1TemplateType[%d], fBaseParams.s2TemplateType[%d], fBaseParams.dTemplateType[%u], fBaseParams.isDeterministic[%d], hasTail[%d], dNoEqual[%d], fBaseParams.outDtype[%d],isRegbasePlatformValue[%d]",
                     static_cast<int>(splitAxis), static_cast<int>(fBaseParams.inputDtype), isTnd, static_cast<int>(dropValue), static_cast<int>(pseValue), static_cast<int>(attenMaskCfg), 
                     static_cast<int>(fBaseParams.s1TemplateType), static_cast<int>(fBaseParams.s2TemplateType), static_cast<uint32_t>(fBaseParams.dTemplateType),
-                    fBaseParams.isDeterministic, hasTail, dNoEqual, static_cast<int>(fBaseParams.outDtype), static_cast<int>(isRegbasePlatformValue));
+                    fBaseParams.deterSparseType, hasTail, dNoEqual, static_cast<int>(fBaseParams.outDtype), static_cast<int>(isRegbasePlatformValue));
     
     uint64_t tilingKey = GET_TPL_TILING_KEY(0, static_cast<uint8_t>(splitAxis), static_cast<uint8_t>(fBaseParams.inputDtype), static_cast<uint8_t>(isTnd), static_cast<uint8_t>(dropValue), static_cast<uint8_t>(pseValue),
                                         static_cast<uint8_t>(attenMaskCfg), static_cast<uint16_t>(fBaseParams.s1TemplateType), static_cast<uint16_t>(fBaseParams.s2TemplateType), static_cast<uint16_t>(fBaseParams.dTemplateType),
-                                        static_cast<uint8_t>(fBaseParams.isDeterministic), static_cast<uint8_t>(hasTail), static_cast<uint8_t>(dNoEqual), static_cast<uint8_t>(fBaseParams.outDtype), static_cast<uint8_t>(isRegbasePlatformValue));
+                                        static_cast<uint8_t>(fBaseParams.deterSparseType), static_cast<uint8_t>(hasTail), static_cast<uint8_t>(dNoEqual), static_cast<uint8_t>(fBaseParams.outDtype), static_cast<uint8_t>(isRegbasePlatformValue));
 
     OPS_LOG_I(context_, "FAGTiling S1s2Bn2gs1s2 DoTiling success, tiling is %lu.", tilingKey);
     return tilingKey;
@@ -1845,6 +1940,7 @@ void FlashAttentionScoreGradTilingUs1s2Bs2Regbase::GetParseS1S2OuterInfo(int64_t
         fBaseParams.isBn2 = true;
         fBaseParams.isDeterministic = false;
         fBaseParams.splitAxis = SplitAxisEnum::BN2;
+        fBaseParams.deterSparseType = static_cast<uint32_t>(DeterSparseType::NO_DETER);
     }
 }
 
@@ -2658,6 +2754,7 @@ ge::graphStatus FlashAttentionScoreGradTilingUs1s2Bs2Regbase::SaveToTilingData()
     s1s2BNGS1S2SplitCoreParams_->set_noNeedDeter(fBaseParams.noNeedDeter);
     s1s2BNGS1S2SplitCoreParams_->set_dqIsNeedDeter(fBaseParams.dqIsNeedDeter);
     s1s2BNGS1S2SplitCoreParams_->set_dkDvIsNeedDeter(fBaseParams.dkDvIsNeedDeter);
+    deterParam->set_deterMaxRound(fBaseParams.deterMaxRound);
     return ge::GRAPH_SUCCESS;
 }
 

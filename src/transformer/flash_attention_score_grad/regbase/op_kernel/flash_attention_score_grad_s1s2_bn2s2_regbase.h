@@ -137,7 +137,7 @@ FlashAttentionScoreGradUs1s2Bbn2s2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>::I
             BroadcastSubMul<T2, static_cast<int32_t>(S2TemplateType::Aligned64), 0>(mm1ResQueInTensor, mm1ResQueInTensor, softmaxGradResTensor, mm2ResQueInTensor,
                                        runInfo.commonRunInfo.halfS1RealSize, runInfo.commonRunInfo.s2RealSize);
         } else { // 64~128的脏数据需要清零，避免后面的mm有脏数据参与计算
-            BroadcastSubMul<T2, static_cast<int32_t>(S2TemplateType::Aligned64), IS_DETER>(mm1ResQueInTensor, mm1ResQueInTensor, softmaxGradResTensor,
+            BroadcastSubMul<T2, static_cast<int32_t>(S2TemplateType::Aligned64), IS_DETER_OLD(DETER_SPARSE_TYPE)>(mm1ResQueInTensor, mm1ResQueInTensor, softmaxGradResTensor,
                                               mm2ResQueInTensor, runInfo.commonRunInfo.halfS1RealSize,
                                               runInfo.commonRunInfo.s2RealSize);
         }

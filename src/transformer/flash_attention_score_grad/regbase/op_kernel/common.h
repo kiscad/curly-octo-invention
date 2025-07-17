@@ -29,12 +29,12 @@ namespace commondef {
     ((S1_BASE) * (D_ALIGN) * 20 + (S1_BASE) * (S2_BASE) * 4)
 #define GET_L1_NO_PRELOAD_USED_SIZE(S1_BASE, D_ALIGN, S2_BASE) ((S1_BASE) * (D_ALIGN) * 16 + (S1_BASE) * (S2_BASE) * 4)
 // 是否开启自主管理L1
-#define IS_TSCM_REUSE(HEAD_DIM_ALIGN, T1, IS_DETER)                                                                              \
-    (((!IS_DETER && HEAD_DIM_ALIGN <= (uint32_t)DTemplateType::Aligned256) ||                                           \
-     (IS_DETER && HEAD_DIM_ALIGN <= (uint32_t)DTemplateType::Aligned192)) && (!IsSameType<T1, float>::value))
+#define IS_TSCM_REUSE(HEAD_DIM_ALIGN, T1, IS_DETER_OLD)                                                                              \
+    (((!(IS_DETER_OLD) && (HEAD_DIM_ALIGN) <= (uint32_t)DTemplateType::Aligned256) ||                                           \
+     ((IS_DETER_OLD) && (HEAD_DIM_ALIGN) <= (uint32_t)DTemplateType::Aligned192)) && (!IsSameType<T1, float>::value))
 // 是否开启L1 preload，限制条件为D <= 192，非BN2模板，非确定性计算，非TND
-#define IS_TSCM_PRELOAD(HEAD_DIM_ALIGN, T1, SPLIT_AXIS, IS_DETER, IS_TND)                                              \
-    (((HEAD_DIM_ALIGN) <= (uint32_t)DTemplateType::Aligned192) && (((SPLIT_AXIS) == 0) || ((SPLIT_AXIS) == 5)) && ((IS_DETER) == 0) &&    \
+#define IS_TSCM_PRELOAD(HEAD_DIM_ALIGN, T1, SPLIT_AXIS, IS_DETER_OLD, IS_TND)                                              \
+    (((HEAD_DIM_ALIGN) <= (uint32_t)DTemplateType::Aligned192) && (((SPLIT_AXIS) == 0) || ((SPLIT_AXIS) == 5)) && ((IS_DETER_OLD) == 0) &&    \
      (!IsSameType<T1, float>::value) && (IS_TND == 0))
 // 计算所需要的L0C空间大小
 #define GET_SHARED_C1_BUFFER_SZIE(CUBE_BASEM, CUBE_BASEN, HEAD_DIM_ALIGN)                                              \
@@ -59,8 +59,8 @@ constexpr uint32_t L0C_MAX_SIZE = 256 * 1024;
          ? 1                                                                                                           \
          : DK_DV_L0C_BUF_NUM + (int32_t)GET_MAX_REMAIN_L0C_NUM(CUBE_BASEM, CUBE_BASEN, HEAD_DIM_ALIGN))
 
-#define IS_L0C_REUSE(CUBE_BASEM, CUBE_BASEN, HEAD_DIM_ALIGN, IS_DETER, T1, IS_TND)                                     \
-    ((GET_L0C_BUF_NUM(CUBE_BASEM, CUBE_BASEN, HEAD_DIM_ALIGN) >= MIN_L0C_BUF_NUM) && (!IS_DETER) &&                    \
+#define IS_L0C_REUSE(CUBE_BASEM, CUBE_BASEN, HEAD_DIM_ALIGN, IS_DETER_OLD, T1, IS_TND)                                     \
+    ((GET_L0C_BUF_NUM(CUBE_BASEM, CUBE_BASEN, HEAD_DIM_ALIGN) >= MIN_L0C_BUF_NUM) && !(IS_DETER_OLD) &&                    \
      (!IsSameType<T1, float>::value) && (!IS_TND) &&                                                                   \
      (!(IsSameType<T1, float8_e5m2_t>::value || IsSameType<T1, float8_e4m3_t>::value)))
 
@@ -111,6 +111,15 @@ constexpr uint32_t PREFIX = 5;
 constexpr uint32_t PREFIX_COMPRESS = 6;
 constexpr uint32_t RIGHT_DOWN_CASUAL_BAND = 7;
 constexpr uint32_t BAND_LEFT_UP_CASUAL = 8;
+
+// deter sparse type
+// 非确定性
+constexpr uint8_t NO_DETER = 0;
+// 确定性老实现方案
+constexpr uint8_t DETER_OLD = 1;
+constexpr uint8_t DETER_DENSE = 2;
+constexpr uint8_t DETER_CAUSAL = 3;
+constexpr uint8_t DETER_BAND = 4;
 
 // shape type
 constexpr uint32_t attenMaskBN2GS1S2 = 0;
@@ -227,6 +236,8 @@ struct FagRunInfo {
     int64_t lastBatchTotalS1S2SizeAlign = 0;
     int64_t lastBatchTotalS1S2Size = 0;
     int64_t lastBatchTotalS2Size = 0;
+    // 只有确定性计算使用
+    bool completed = true;
 };
 
 constexpr SyncAllConfig syncAllConfigMte2ToMte2 = {PIPE_MTE2, PIPE_MTE2};
@@ -255,4 +266,14 @@ __aicore__ inline int64_t AlignTo16(int64_t num) { return (num + 15) >> 4 << 4; 
 __aicore__ inline int64_t AlignTo32(int64_t num) { return (num + 31) >> 5 << 5; }
 
 __aicore__ inline int64_t AlignTo64(int64_t num) { return (num + 63) >> 6 << 6; }
+
+__aicore__ constexpr bool IS_DETER_OLD(const uint8_t deterSparseType) 
+{
+    return deterSparseType == DETER_OLD;
+}
+ 
+__aicore__ constexpr bool IS_DETER(const uint8_t deterSparseType) 
+{
+    return deterSparseType != NO_DETER;
+}
 }

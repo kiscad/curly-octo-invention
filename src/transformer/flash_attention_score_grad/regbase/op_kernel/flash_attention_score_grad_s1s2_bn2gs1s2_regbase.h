@@ -26,22 +26,23 @@
 #include "vector_api/vf_cast_transdata_deconflict.h"
 #include "matmul_modules/matmul_config.h"
 #include "vector_api/vf_ds_abs_reduce_max.h"
+#include "deter.h"
 #include "regbase/dropmask.h"
 #include "flash_attention_score_grad_tiling_data_regbase.h"
 
 #define FAG_CLASS_TEMPLATE                                                                                             \
     template <typename T1, typename T2, const bool IS_ATTEN_MASK = 0, const bool IS_PSE = 0, const bool IS_DROP = 0,   \
-              const bool IS_TND = 0, const bool HAS_TAIL = 0, const bool IS_DETER = 0, const bool IS_D_NO_EQUAL = 0,   \
+              const bool IS_TND = 0, const bool HAS_TAIL = 0, const uint8_t DETER_SPARSE_TYPE = 0, const bool IS_D_NO_EQUAL = 0,   \
               const uint8_t SPLIT_AXIS = 0, S1TemplateType s1TemplateType = S1TemplateType::Aligned128,                \
               S2TemplateType s2TemplateType = S2TemplateType::Aligned128,                                              \
               DTemplateType dTemplateType = DTemplateType::Aligned128>
 #define FAG_FUNCTION_TEMPLATE                                                                                          \
     template <typename T1, typename T2, const bool IS_ATTEN_MASK, const bool IS_PSE, const bool IS_DROP,               \
-              const bool IS_TND, const bool HAS_TAIL, const bool IS_DETER, const bool IS_D_NO_EQUAL,                   \
+              const bool IS_TND, const bool HAS_TAIL, const uint8_t DETER_SPARSE_TYPE, const bool IS_D_NO_EQUAL,                   \
               const uint8_t SPLIT_AXIS, S1TemplateType s1TemplateType, S2TemplateType s2TemplateType,                  \
               DTemplateType dTemplateType>
 #define FAG_FUNCTION_PARAMS_TEMPLATE                                                                                   \
-    T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, IS_TND, HAS_TAIL, IS_DETER, IS_D_NO_EQUAL, SPLIT_AXIS, s1TemplateType,     \
+    T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DROP, IS_TND, HAS_TAIL, DETER_SPARSE_TYPE, IS_D_NO_EQUAL, SPLIT_AXIS, s1TemplateType,     \
         s2TemplateType, dTemplateType
 
 using namespace matmul;
@@ -81,6 +82,12 @@ public:
     __aicore__ inline void Process();
     __aicore__ inline void ProcessNormal();
     __aicore__ inline void ProcessDeter();
+    __aicore__ inline void ProcessDeterV2();
+    __aicore__ inline int64_t CalDeterMaxLoopNum();
+    __aicore__ inline void CalDeterIndex(uint32_t roundId, uint32_t maxLoopNum, int64_t &nextValidRoundId, int64_t &nextValidIndex);
+    __aicore__ inline int64_t CalDenseDeterIndex(uint32_t roundId);
+    __aicore__ inline int64_t CalCausalDeterIndex(uint32_t roundId);
+    __aicore__ inline int64_t CalBandDeterIndex(uint32_t roundId);
     __aicore__ inline bool IsValid(FagRunInfo &runInfo, int64_t index);
     __aicore__ inline void UpdateToken(FagRunInfo &runInfo, int64_t bIdx);
     __aicore__ inline bool CheckIsValidBlock(FagRunInfo &runInfo, int64_t baseIdx, int64_t s1oDimIdx,
@@ -168,11 +175,11 @@ public:
 
     // 开启c1Shared后，确保每一块L0C大小够用
     constexpr static uint32_t SHARED_C1_BUFFER_SZIE = GET_SHARED_C1_BUFFER_SZIE(CUBE_BASEM, CUBE_BASEN, HEAD_DIM_ALIGN);
-    constexpr static bool IS_TSCM_REUSE = IS_TSCM_REUSE(HEAD_DIM_ALIGN, T1, IS_DETER);
+    constexpr static bool IS_TSCM_REUSE = IS_TSCM_REUSE(HEAD_DIM_ALIGN, T1, IS_DETER_OLD(DETER_SPARSE_TYPE));
     constexpr static bool IS_L0DB =
         (HEAD_DIM_ALIGN <= (uint32_t)DTemplateType::Aligned128 && !IS_FP32_INPUT);
-    constexpr static bool IS_L0C_REUSE = IS_L0C_REUSE(CUBE_BASEM, CUBE_BASEN, HEAD_DIM_ALIGN, IS_DETER, T1, IS_TND);
-    constexpr static bool IS_TSCM_PRELOAD = IS_TSCM_PRELOAD(HEAD_DIM_ALIGN, T1, SPLIT_AXIS, IS_DETER, IS_TND);
+    constexpr static bool IS_L0C_REUSE = IS_L0C_REUSE(CUBE_BASEM, CUBE_BASEN, HEAD_DIM_ALIGN, IS_DETER_OLD(DETER_SPARSE_TYPE), T1, IS_TND);
+    constexpr static bool IS_TSCM_PRELOAD = IS_TSCM_PRELOAD(HEAD_DIM_ALIGN, T1, SPLIT_AXIS, IS_DETER_OLD(DETER_SPARSE_TYPE), IS_TND);
     constexpr static MatmulConfig MM1_CFG_SAMEAB =
         GetMm1Cfg<T1>(IS_ATTEN_MASK, IS_PSE, IS_DROP, HAS_TAIL, CUBE_BASEM, CUBE_BASEN, HEAD_DIM_ALIGN, IS_TSCM_REUSE,
                       IS_L0DB, IS_L0C_REUSE, SHARED_C1_BUFFER_SZIE, MM1_MAX_BASE_RATIO);
@@ -263,16 +270,17 @@ protected:
     AttenMaskInfo attenMaskInfo;
     PseInfo pseInfo;
     DropMaskInfo dropInfo;
+    BandInfo bandInfo;
 
     // deter ping pong flag
     int16_t deterPpFlag = 1;
     bool isFirstDeter = true;
-    typename std::conditional<IS_DETER, LoopInfo[36], std::nullptr_t>::type pos;
-    typename std::conditional<IS_DETER, int64_t[36], std::nullptr_t>::type dqOffset;
-    typename std::conditional<IS_DETER, int64_t[36], std::nullptr_t>::type dkOffset;
-    typename std::conditional<IS_DETER, int64_t[36], std::nullptr_t>::type dvOffset;
-    typename std::conditional<IS_DETER, bool[2], std::nullptr_t>::type dqIsNeedDeter;
-    typename std::conditional<IS_DETER, bool[2], std::nullptr_t>::type dkDvIsNeedDeter;
+    typename std::conditional<IS_DETER_OLD(DETER_SPARSE_TYPE), LoopInfo[36], std::nullptr_t>::type pos;
+    typename std::conditional<IS_DETER_OLD(DETER_SPARSE_TYPE), int64_t[36], std::nullptr_t>::type dqOffset;
+    typename std::conditional<IS_DETER_OLD(DETER_SPARSE_TYPE), int64_t[36], std::nullptr_t>::type dkOffset;
+    typename std::conditional<IS_DETER_OLD(DETER_SPARSE_TYPE), int64_t[36], std::nullptr_t>::type dvOffset;
+    typename std::conditional<IS_DETER_OLD(DETER_SPARSE_TYPE), bool[2], std::nullptr_t>::type dqIsNeedDeter;
+    typename std::conditional<IS_DETER_OLD(DETER_SPARSE_TYPE), bool[2], std::nullptr_t>::type dkDvIsNeedDeter;
 };
 
 FAG_FUNCTION_TEMPLATE
@@ -355,7 +363,7 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
         dqWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace + tilingData->postTilingData.dqWorkSpaceOffset / sizeof(T2));
         dkWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace + tilingData->postTilingData.dkWorkSpaceOffset / sizeof(T2));
         dvWorkSpaceGm.SetGlobalBuffer((__gm__ float *)workspace + tilingData->postTilingData.dvWorkSpaceOffset / sizeof(T2));
-        if constexpr (IS_DETER) {
+        if constexpr (IS_DETER_OLD(DETER_SPARSE_TYPE)) {
             deterGm.SetGlobalBuffer((__gm__ float *)workspace + tilingData->postTilingData.deterGmOffset / sizeof(T2));
             deterOffsetGm.SetGlobalBuffer((__gm__ int64_t *)workspace + tilingData->postTilingData.deterWorkSpaceOffset / sizeof(int64_t));
         }
@@ -367,7 +375,7 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
         dqWorkSpaceGm.SetGlobalBuffer((__gm__ T1 *)dq);
         dkWorkSpaceGm.SetGlobalBuffer((__gm__ T1 *)dk);
         dvWorkSpaceGm.SetGlobalBuffer((__gm__ T1 *)dv);
-        if constexpr (IS_DETER) {
+        if constexpr (IS_DETER_OLD(DETER_SPARSE_TYPE)) {
             deterGm.SetGlobalBuffer((__gm__ float *)workspace + tilingData->postTilingData.deterGmOffset / sizeof(T2));
             deterOffsetGm.SetGlobalBuffer((__gm__ int64_t *)workspace + tilingData->postTilingData.deterWorkSpaceOffset / sizeof(int64_t));
         }  
@@ -407,7 +415,7 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
         pipe->InitBuffer(dropMaskBuf, VECTOR_BASEM * VECTOR_BASEN * sizeof(uint8_t) / 8);          // 1k
         pipe->InitBuffer(dropmaskIndexVecBuf, VECTOR_BASEM * VECTOR_BASEN / 16 * sizeof(int32_t)); // 2k
     }
-    if constexpr (IS_DETER) {
+    if constexpr (IS_DETER_OLD(DETER_SPARSE_TYPE)) {
         pipe->InitBuffer(deterInOutQue, 1, DETER_DQ_UB_SIZE);
         pipe->InitBuffer(deterOffsetBuf, DETER_OFFSET_UB_SIZE); // 3k
     }
@@ -499,7 +507,7 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
     constInfo.gS1oS2o = constInfo.commonConstInfo.gSize * constInfo.s1Outer * constInfo.s2Outer;
     constInfo.s1oS2o = constInfo.s1Outer * constInfo.s2Outer;
 
-    if constexpr (IS_DETER) {
+    if constexpr (IS_DETER_OLD(DETER_SPARSE_TYPE)) {
         constInfo.deterConstInfo.noNeedDeter =
             static_cast<bool>(tilingData->s1s2BNGS1S2SplitCoreParams.noNeedDeter);
         constInfo.deterConstInfo.usedCubeCoreNum =
@@ -793,6 +801,222 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
 }
 
 FAG_FUNCTION_TEMPLATE
+__aicore__ inline int64_t
+FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>::CalCausalDeterIndex(uint32_t roundId)
+{
+    int64_t j = cBlockIdx + 1;
+    int64_t r = roundId + 1;
+    int64_t b = constInfo.bSize * constInfo.n2Size;
+    int64_t m = constInfo.s1Outer;
+    int64_t n = constInfo.s2Outer;
+    int64_t k = static_cast<int64_t>(tilingData->s1s2BNGS1S2BaseParams.coreNum / NUM_TWO);
+
+    if (constInfo.sparseMode == RIGHT_DOWN_CAUSAL && m < n) {
+        return -1;
+    }
+
+    int64_t mGap = 0;
+    if (constInfo.sparseMode == RIGHT_DOWN_CAUSAL && m > n) {
+        mGap = m - n;
+        m = n;
+    } else if ((constInfo.sparseMode == NO_MASK || constInfo.sparseMode == LEFT_UP_CAUSAL) && n > m) {
+        n = m;
+    }
+
+    int64_t coordinate[MULTI_BATCH_COORDINATE_SIZE];
+    CalCausalIndex(k, m, n, b, j, r, coordinate);
+    int64_t w = coordinate[MULTI_BATCH_COORDINATE_BATCH_INDEX];
+    if (w != -1) {
+        int64_t x = coordinate[MULTI_BATCH_COORDINATE_S1_INDEX] + mGap;
+        int64_t y = coordinate[MULTI_BATCH_COORDINATE_S2_INDEX];
+        return (w - 1) * constInfo.s1Outer * constInfo.s2Outer + (y - 1) * constInfo.s1Outer + x - 1;
+    } else {
+        return -1;
+    }
+}
+
+FAG_FUNCTION_TEMPLATE
+__aicore__ inline int64_t
+    FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>::CalDenseDeterIndex(
+        uint32_t roundId)
+{
+    int64_t j = cBlockIdx + 1;
+    int64_t r = roundId + 1;
+    int64_t b = constInfo.bSize * constInfo.n2Size;
+    int64_t m = constInfo.s1Outer;
+    int64_t n = constInfo.s2Outer;
+    int64_t k = static_cast<int64_t>(tilingData->s1s2BNGS1S2BaseParams.coreNum / NUM_TWO);
+    int64_t coordinate[MULTI_BATCH_COORDINATE_SIZE];
+    CalDenseIndex(k, m, n, b, j, r, coordinate);
+    int64_t w = coordinate[MULTI_BATCH_COORDINATE_BATCH_INDEX];
+    if (w != -1) {
+        int64_t x = coordinate[MULTI_BATCH_COORDINATE_S1_INDEX];
+        int64_t y = coordinate[MULTI_BATCH_COORDINATE_S2_INDEX];
+        return (w - 1) * constInfo.s1Outer * constInfo.s2Outer + (y - 1) * constInfo.s1Outer + x - 1;
+    } else {
+        return -1;
+    }
+}
+
+FAG_FUNCTION_TEMPLATE
+__aicore__ inline int64_t
+    FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>::CalBandDeterIndex(
+        uint32_t roundId)
+{
+    int64_t j = cBlockIdx + 1;
+    int64_t r = roundId + 1;
+    
+    int64_t coordinate[MULTI_BATCH_COORDINATE_SIZE];
+    CalBandIndex(bandInfo, j, r, coordinate);
+    int64_t w = coordinate[MULTI_BATCH_COORDINATE_BATCH_INDEX];
+    int64_t x = coordinate[MULTI_BATCH_COORDINATE_S1_INDEX];
+    int64_t y = coordinate[MULTI_BATCH_COORDINATE_S2_INDEX];
+    if (w == -1 || !(w <= bandInfo.b && x >= 1 && x <= bandInfo.m && y >= 1 && y <= bandInfo.n)) {
+        return -1;
+    }
+    return (w - 1) * constInfo.s1Outer * constInfo.s2Outer + (y - 1 + bandInfo.nOffset) * constInfo.s1Outer + (x - 1 + bandInfo.mOffset);
+}
+
+FAG_FUNCTION_TEMPLATE
+__aicore__ inline int64_t
+FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>::CalDeterMaxLoopNum()
+{
+    int64_t b = constInfo.bSize * constInfo.n2Size;
+    int64_t m = constInfo.s1Outer;
+    int64_t n = constInfo.s2Outer;
+    int64_t k = static_cast<int64_t>(tilingData->s1s2BNGS1S2BaseParams.coreNum / NUM_TWO);
+    int64_t loopMax = 0;
+    if constexpr (DETER_SPARSE_TYPE == DETER_CAUSAL) {
+        return tilingData->deterParam.deterMaxRound;
+    }
+
+    if constexpr (DETER_SPARSE_TYPE == DETER_DENSE) {
+        return Ceil<int64_t>(n * b, Min(k, m * b)) * m;
+    }
+
+    if constexpr (DETER_SPARSE_TYPE == DETER_BAND) {
+        int64_t p = Ceil<int64_t>(constInfo.s1Token, CUBE_BASEM) + 1;
+        int64_t q = Ceil<int64_t>(constInfo.s2Token, CUBE_BASEN) + 1;
+        p = p > constInfo.s1Outer ? constInfo.s1Outer : p;
+        q = q > constInfo.s2Outer ? constInfo.s2Outer : q;
+
+        int64_t acutalM, acutalN, actualP, actualQ;
+        int64_t mOffset, nOffset;
+        if (p < 0) {
+                acutalM = m;
+                acutalN = n + p;
+                actualP = 1;
+                actualQ = p + q;
+                mOffset = 0;
+                nOffset = -p;
+        } else if (q < 0) {
+                acutalM = m + q;
+                acutalN = n;
+                actualP = p + q;
+                actualQ = 1;
+                mOffset = -q;
+                nOffset = 0;
+        } else {
+                acutalM = m;
+                acutalN = n;
+                actualP = p;
+                actualQ = q;
+                mOffset = 0;
+                nOffset = 0;
+        }
+
+        if (actualP + actualQ > acutalM) {
+                loopMax = acutalM * Ceil<int64_t>(acutalN * b, Min(k, b * acutalM));
+        } else {
+                loopMax = Ceil<int64_t>(acutalN * b, k) * (actualP + actualQ - 1);
+        }
+        GenBandInfo(k, acutalM, acutalN, actualP, actualQ, b, bandInfo);
+        bandInfo.mOffset = mOffset;
+        bandInfo.nOffset = nOffset;
+        return loopMax;
+    }
+    return loopMax;
+}
+
+FAG_FUNCTION_TEMPLATE
+__aicore__ inline void
+    FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>::CalDeterIndex(
+        uint32_t roundId, uint32_t maxLoopNum, int64_t &nextValidRoundId, int64_t &nextValidIndex)
+{
+    if (roundId + 1 > maxLoopNum) {
+        nextValidIndex = -1;
+        nextValidRoundId = maxLoopNum;
+        return;
+    }
+
+    for (uint32_t currentRoundId = roundId; currentRoundId < maxLoopNum; currentRoundId++) {
+        if constexpr (DETER_SPARSE_TYPE == DETER_BAND) {
+            nextValidIndex = CalBandDeterIndex(currentRoundId);
+        } else if constexpr (DETER_SPARSE_TYPE == DETER_CAUSAL) {
+            nextValidIndex = CalCausalDeterIndex(currentRoundId);
+        } else {
+            nextValidIndex = CalDenseDeterIndex(currentRoundId);
+        }
+        if (nextValidIndex != -1) {
+            nextValidRoundId = currentRoundId;
+            return;
+        }
+    }
+    nextValidIndex = -1;
+    nextValidRoundId = maxLoopNum;
+}
+ 
+FAG_FUNCTION_TEMPLATE
+__aicore__ inline void
+    FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>::ProcessDeterV2()
+{
+    int64_t loopMax = CalDeterMaxLoopNum();
+    int64_t blockIdx = 0;
+    int64_t nextValidLoopIdx;
+    int64_t nextblockIdx;
+    CalDeterIndex(0, loopMax, nextValidLoopIdx, nextblockIdx);
+    int64_t taskId = 0;
+    FagRunInfo runInfos[2];  // for ping pongs
+ 
+    for (int64_t loopIdx = 0; loopIdx < loopMax + 1; loopIdx++) {
+        if (loopIdx >= nextValidLoopIdx) {
+            blockIdx = nextblockIdx;
+            CalDeterIndex(loopIdx + 1, loopMax, nextValidLoopIdx, nextblockIdx);
+        } else {
+            blockIdx = -1;
+        }
+ 
+        bool isValidBlock = (blockIdx >= 0 && IsValid(runInfos[taskId & 1], blockIdx));
+        if (!(runInfos[(taskId + 1) & 1].completed)) {
+            ProcessSoftmaxGrad(runInfos[(taskId + 1) & 1]);  // softmaxGrad
+            WaitMm1Mm2Result();
+        }
+        if (isValidBlock) {
+            SetRunInfo(runInfos[taskId & 1], taskId, blockIdx);
+            IterateMm1Mm2(runInfos[taskId & 1], nextblockIdx);
+            CopyInMaxSum<T2, VECTOR_BASEM>(
+                constInfo, runInfos[taskId & 1], maxSumQue[taskId & 1], softmaxMaxGm, softmaxSumGm);
+            runInfos[taskId & 1].completed = false;
+        }
+ 
+        if (!(runInfos[(taskId + 1) & 1].completed)) {
+            isLastLoop = blockIdx < 0 && nextblockIdx < 0;
+            ProcessReCompute(runInfos[(taskId + 1) & 1]);
+            IterateMm3Mm4Mm5(runInfos[(taskId + 1) & 1], blockIdx < 0 ? nextblockIdx : blockIdx);
+            runInfos[(taskId + 1) & 1].completed = true;
+        }
+ 
+        if (loopIdx > 0) {
+            SyncAll<true, syncAllConfigMte3ToMte3>();
+        }
+ 
+        if (isValidBlock) {
+            taskId++;
+        }
+    }
+}
+
+FAG_FUNCTION_TEMPLATE
 __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>::ProcessDeter()
 {
     // maxValidBBLen表示所有核中处理有效块最多的数量，需要做这么多次确定性计算
@@ -910,8 +1134,10 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
 FAG_FUNCTION_TEMPLATE
 __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>::Process()
 {
-    if constexpr (IS_DETER) {
+    if constexpr (IS_DETER_OLD(DETER_SPARSE_TYPE)) {
         ProcessDeter();
+    } else if constexpr (IS_DETER(DETER_SPARSE_TYPE)) {
+        ProcessDeterV2();
     } else {
         ProcessNormal();
     }
@@ -1373,7 +1599,7 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
     mm1.SetTensorB(keyGm[keyGmOffset], true);
     LocalTensor<T2> mm2ResQueInTensor = mm2ResBuf[runInfo.commonRunInfo.taskIdMod2].Get<T2>();
     mm1.template IterateAll<false>(mm2ResQueInTensor, 0, false, true);
-    if constexpr (IS_DETER) {
+    if constexpr (IS_DETER_OLD(DETER_SPARSE_TYPE)) {
         WriteOffsetToGM(queryGmOffset, keyGmOffset, valueGmOffset, computeBlockIdx, remainLoopNum);
     }
 }
@@ -1430,7 +1656,7 @@ FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>
     CopyInAttenMask<IS_ATTEN_MASK, VECTOR_BASEM, VECTOR_BASEN>(constInfo, runInfo, attenMaskInfo, attenMaskOrYInQue,
                                                                pseOrDyInQue, attenMaskU8Gm);
     CopyInPse<T1, T2, IS_PSE>(constInfo, runInfo, pseInfo, pseOrDyInQue, pseGm);
-    CalculatePseMulsSelSimpleSoftMax<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DETER, VECTOR_BASEM, VECTOR_BASEN>(
+    CalculatePseMulsSelSimpleSoftMax<T1, T2, IS_ATTEN_MASK, IS_PSE, IS_DETER_OLD(DETER_SPARSE_TYPE), VECTOR_BASEM, VECTOR_BASEN>(
         constInfo, runInfo, pseInfo, attenMaskInfo, maxSumQue[runInfo.commonRunInfo.taskIdMod2], attenMaskOrYInQue,
         pseOrDyInQue, mm2ResQueInTensor, mm2ResQueInTensor, pseSlope);
     if (dropInfo.dropMaskOuter) {
@@ -1469,12 +1695,12 @@ FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>
             BroadcastSubMul<T2, 64, 0>(mm1ResQueInTensor, mm1ResQueInTensor, softmaxGradResTensor, mm2ResQueInTensor,
                                         runInfo.commonRunInfo.halfS1RealSize, runInfo.commonRunInfo.s2RealSize);
         } else { // 64~128的脏数据需要清零，避免后面的mm有脏数据参与计算
-            BroadcastSubMul<T2, 64, IS_DETER>(mm1ResQueInTensor, mm1ResQueInTensor, softmaxGradResTensor, mm2ResQueInTensor,
+            BroadcastSubMul<T2, 64, IS_DETER_OLD(DETER_SPARSE_TYPE)>(mm1ResQueInTensor, mm1ResQueInTensor, softmaxGradResTensor, mm2ResQueInTensor,
                                         runInfo.commonRunInfo.halfS1RealSize, runInfo.commonRunInfo.s2RealSize);
         }
     }
 
-    if constexpr (IS_DETER && HAS_TAIL) { // 确定性计算尾块脏数据补零
+    if constexpr (IS_DETER_OLD(DETER_SPARSE_TYPE) && HAS_TAIL) { // 确定性计算尾块脏数据补零
         if (!constInfo.deterConstInfo.noNeedDeter) { 
             if (runInfo.commonRunInfo.halfS1RealSize != VECTOR_BASEM) {
                 Duplicate<T2>(mm1ResQueInTensor[runInfo.commonRunInfo.halfS1RealSize * VECTOR_BASEN], 0,
@@ -1545,7 +1771,7 @@ FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>
     // Matmal3 dq
     // left [B, N2, G, S1, s2] right [B, N2, 1, S2, D] output [B, N2, G, S1, D]
     ///////////////////////////////////////////////////////////////
-    if constexpr (IS_DETER) {
+    if constexpr (IS_DETER_OLD(DETER_SPARSE_TYPE)) {
         if (likely(constInfo.deterConstInfo.noNeedDeter)) {
             IterateMm3(runInfo, vecOutBuffer, queryGmOffset, keyGmOffset);
         } else {
@@ -1563,7 +1789,7 @@ FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>
     // Matmal4 dk
     // left [B, N2, G, S1, S2] right [B, N2, 1, S1, D] output [B, N2, G, S2, D]
     ///////////////////////////////////////////////////////////////
-    if constexpr (IS_DETER) {
+    if constexpr (IS_DETER_OLD(DETER_SPARSE_TYPE)) {
         if (likely(constInfo.deterConstInfo.noNeedDeter)) {
             IterateMm4(runInfo, vecOutBuffer, queryGmOffset, keyGmOffset, nextIndex, isNextS2IdxNoChange);
         } else {
@@ -1591,7 +1817,7 @@ FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FUNCTION_PARAMS_TEMPLATE>
     // Matmal5 dv
     // left [B, N2, G, S1, S2] right [B, N2, G, S1, D] output [B, N2, 1, S2, D]
     ///////////////////////////////////////////////////////////////
-    if constexpr (IS_DETER) {
+    if constexpr (IS_DETER_OLD(DETER_SPARSE_TYPE)) {
         if (likely(constInfo.deterConstInfo.noNeedDeter)) {
             IterateMm5(runInfo, vecOutBuffer1, dxGmOffset, valueGmOffset, nextIndex, isNextS2IdxNoChange);
         } else {
@@ -1775,7 +2001,7 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
         }
     }
     LocalTensor<T1> dsScmTensordq = dsScm.AllocTensor<T1>();
-    if constexpr (IS_DETER) {
+    if constexpr (IS_DETER_OLD(DETER_SPARSE_TYPE)) {
         if (dqIsNeedDeter[deterPpFlag]) {
             dsScmTensordq.SetAddrWithOffset(dsScmTensordq, CUBE_BASEM * CUBE_BASEN);
             CopyUB2L1(runInfo, dsScmTensordq, vecOutBuffer);
@@ -1911,7 +2137,7 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2gs1s2StaticRegbase<FAG_FU
     mm3.SetTensorB(dxGm[dxOrQueryGmOffset]); // sameB or norm
     if constexpr (!IS_L0C_REUSE) {
         mm3.SetSelfDefineData(flag);
-        if constexpr (IS_DETER) {
+        if constexpr (IS_DETER_OLD(DETER_SPARSE_TYPE)) {
             if (likely(constInfo.deterConstInfo.noNeedDeter)) {
                 mm3.template IterateAll<false>(dvWorkSpaceGm[keyOrValueGmOffset], true, false, true);
             } else {
