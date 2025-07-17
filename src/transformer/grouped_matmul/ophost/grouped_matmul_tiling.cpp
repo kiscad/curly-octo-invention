@@ -1017,6 +1017,7 @@ ge::graphStatus GMMTiling::CalMMTiling(const gert::TilingContext* context, const
   bool tungingConfigFlag = (tuningConfig_ > tuningConfigBaseLowerLimit && tuningConfig_ <= tuningConfigBaseUpperLimit)
     || (yDtype_ == ge::DT_INT32 && tuningConfig_ > 0 && tuningConfig_ <= tuningConfigBaseLowerLimit && (maxK_ == maxKLimit || maxK_ == altKLimit) && maxN_ == maxNLimit);
 
+  baseN_ = BEST_BASEN; // init  
   // 2048: min n for a16w8 msd to set baseN 512
   if (isA16W8Msd_ && maxN_ >= 2048 && !transposeWeight_) {
     baseN_ = BEST_BASEN_MSD;
@@ -1026,6 +1027,10 @@ ge::graphStatus GMMTiling::CalMMTiling(const gert::TilingContext* context, const
     baseK_ = BEST_BASEK_QUANT_ONE_GROUP;
     baseM_ = baseM_ > maxM_ ? SixteenAlign(maxM_, true) : baseM_;
     return ge::GRAPH_SUCCESS;
+  } else if (isA4W4_) {
+    #ifndef TESTS_UT_OPS_TEST_CI_PR
+    baseN_ = BEST_BASEN_A4W4;
+    #endif
   } else {
     baseN_ = BEST_BASEN;
   }

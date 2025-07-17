@@ -85,6 +85,27 @@ __aicore__ inline void DataCopyPad2D(const GlobalTensor<T> dst, const LocalTenso
     DataCopyPad(dst, src, params);
 }
 
+__aicore__ inline void MNBlockIdxCompute(MNConfig &mnConfig, const uint32_t curBlock,
+    const uint32_t count, const uint32_t thresholdM_dimN) {
+    if (mnConfig.blockDimM <= thresholdDimM || thresholdDimM == 1) {
+        mnConfig.mIdx = (curBlock - count) / mnConfig.blockDimN;
+        mnConfig.nIdx = (curBlock - count) % mnConfig.blockDimN;
+    } else {
+        uint32_t relativeBlock = curBlock - count;
+        uint32_t curThresholdM = relativeBlock >= AlignDown(mnConfig.blockDimM * mnConfig.blockDimN, thresholdM_dimN) ?
+            mnConfig.blockDimM % thresholdBlockNum : thresholdBlockNum;
+        uint32_t curThresholdM_thresholdN = curThresholdM * thresholdBlockNum;
+        uint32_t curThresholdN = relativeBlock % thresholdM_dimN >= AlignDown(curThresholdM * mnConfig.blockDimN,
+            curThresholdM_thresholdN) ? mnConfig.blockDimN % thresholdBlockNum : thresholdBlockNum;
+
+        uint32_t localRelativeBlock = relativeBlock % thresholdM_dimN % curThresholdM_thresholdN;
+        mnConfig.mIdx = localRelativeBlock % curThresholdM + relativeBlock / thresholdM_dimN * thresholdBlockNum;
+        mnConfig.nIdx = (localRelativeBlock + localRelativeBlock /
+            LeastCommonMultiple(curThresholdM, curThresholdN)) % curThresholdN + relativeBlock %
+            thresholdM_dimN / curThresholdM_thresholdN * thresholdBlockNum;
+    }
+}
+
 /** @brief GroupMatmul operator Class
 */
 template <typename ComputeType>
@@ -121,9 +142,6 @@ class GMMProcess {
     __aicore__ inline void SetMKN(const int32_t splitValue, const uint32_t groupIdx, MNConfig &mnConfig);
 
     __aicore__ inline void UpdateMnConfig(MNConfig &mnConfig);
-
-    __aicore__ inline void MNBlockIdxCompute(MNConfig &mnConfig, const uint32_t curBlock, const uint32_t count,
-                                             const uint32_t thresholdM_dimN);
 };
 
 template <typename ComputeType>
@@ -200,28 +218,6 @@ __aicore__ inline void GMMProcess<ComputeType>::UpdateMnConfig(MNConfig &mnConfi
     mnConfig.mAxisBaseOffset += mnConfig.m;
     mnConfig.xBaseOffset += mnConfig.m * mnConfig.k;
     mnConfig.yBaseOffset += mnConfig.m * mnConfig.n;
-}
-
-template <typename ComputeType>
-__aicore__ inline void GMMProcess<ComputeType>::MNBlockIdxCompute(MNConfig &mnConfig, const uint32_t curBlock,
-    const uint32_t count, const uint32_t thresholdM_dimN) {
-    if (mnConfig.blockDimM <= thresholdDimM || thresholdDimM == 1) {
-        mnConfig.mIdx = (curBlock - count) / mnConfig.blockDimN;
-        mnConfig.nIdx = (curBlock - count) % mnConfig.blockDimN;
-    } else {
-        uint32_t relativeBlock = curBlock - count;
-        uint32_t curThresholdM = relativeBlock >= AlignDown(mnConfig.blockDimM * mnConfig.blockDimN, thresholdM_dimN) ?
-            mnConfig.blockDimM % thresholdBlockNum : thresholdBlockNum;
-        uint32_t curThresholdM_thresholdN = curThresholdM * thresholdBlockNum;
-        uint32_t curThresholdN = relativeBlock % thresholdM_dimN >= AlignDown(curThresholdM * mnConfig.blockDimN,
-            curThresholdM_thresholdN) ? mnConfig.blockDimN % thresholdBlockNum : thresholdBlockNum;
-
-        uint32_t localRelativeBlock = relativeBlock % thresholdM_dimN % curThresholdM_thresholdN;
-        mnConfig.mIdx = localRelativeBlock % curThresholdM + relativeBlock / thresholdM_dimN * thresholdBlockNum;
-        mnConfig.nIdx = (localRelativeBlock + localRelativeBlock /
-            LeastCommonMultiple(curThresholdM, curThresholdN)) % curThresholdN + relativeBlock %
-            thresholdM_dimN / curThresholdM_thresholdN * thresholdBlockNum;
-    }
 }
 
 template <typename ComputeType>
@@ -310,7 +306,7 @@ public:
             uint32_t thresholdM_dimN = thresholdBlockNum * mnConfig.blockDimN;
 
             while (curBlock < curCount) {
-                this->MNBlockIdxCompute(mnConfig, curBlock, count, thresholdM_dimN);
+                MNBlockIdxCompute(mnConfig, curBlock, count, thresholdM_dimN);
                 this->computeOp.MMCompute(groupIdx, mnConfig, this->coreIdx);
                 this->computeOp.VectorCompute(mnConfig);
                 curBlock += this->gmmBaseParams->coreNum;

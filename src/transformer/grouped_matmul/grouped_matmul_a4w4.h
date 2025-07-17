@@ -44,19 +44,22 @@
  
  constexpr uint64_t SYNC_AIV_TO_AIC = 3;
  constexpr uint64_t SYNC_AIC_TO_AIV = 5;
- constexpr uint32_t BUFFER_NUM = 1;
+ constexpr uint32_t BUFFER_NUM = 2;
  constexpr int32_t PARALL_NUM = 4;
 
  template <typename T>
- __aicore__ inline void DataCopyPad2DA4W4(const GlobalTensor<T> dst, const LocalTensor<T> src, uint32_t dim1, uint32_t dim0,
-                                      uint32_t srcDim0, uint32_t dstDim0) {
-     DataCopyExtParams params;
-     params.blockCount = dim1;
-     params.blockLen = dim0 * sizeof(T);
-     params.srcStride = (srcDim0 - dim0) * sizeof(T) / 32;
-     params.dstStride = (dstDim0 - dim0) * sizeof(T);
-     DataCopyPad(dst, src, params);
- }
+__aicore__ inline void DataCopyPad2DA4W4(const LocalTensor<T> dst, const GlobalTensor<T> src, uint32_t dim1, uint32_t dim0,
+    uint32_t srcDim0) {
+    DataCopyExtParams params;
+    params.blockCount = dim1;
+    params.blockLen = dim0 * sizeof(T);
+    params.srcStride = (srcDim0 - dim0) * sizeof(T);
+    params.dstStride = 0;
+
+    DataCopyPadExtParams<T> padParams{true, 0, 0, 0};
+    DataCopyPad(dst, src, params, padParams);
+    return;
+}
  
  template <class mmType>
  class GMMA4W4Compute {
@@ -188,10 +191,10 @@
          mm.SetOrgShape(mnConfig.m, tiling->n, tiling->k);
          uint32_t curCount = preCount + mnConfig.blockDimN * mnConfig.blockDimM;
          uint32_t curBlock = coreIdx >= preCount ? coreIdx : coreIdx + tiling->coreNum;
- 
+         uint32_t thresholdM_dimN = thresholdBlockNum * mnConfig.blockDimN;
+
          while (curBlock < curCount) {
-             mnConfig.mIdx = (curBlock - preCount) / mnConfig.blockDimN;
-             mnConfig.nIdx = (curBlock - preCount) % mnConfig.blockDimN;
+             MNBlockIdxCompute(mnConfig, curBlock, preCount, thresholdM_dimN);
              MMCompute(groupIdx, mnConfig);
              if ASCEND_IS_AIV {
                 VectorCompute(groupIdx, mnConfig);
@@ -283,7 +286,7 @@ __aicore__ inline void GMMA4W4Compute<mmType>::VectorCompute(uint32_t groupIdx, 
     uint32_t nCount = 0;
     for (uint32_t offsetN = 0; offsetN < curCubeSingleN; offsetN += mnConfig.baseN) {
         if (unlikely(offsetN + mnConfig.baseN >= curCubeSingleN)) curVecBaseN = curCubeSingleN - offsetN; 
-        uint32_t alignBaseN = Ceil(curVecBaseN, uint32_t(8)) * 8;  //  8: num int32_t in 32B ub block
+        uint32_t alignBaseN = Ceil(curVecBaseN, uint32_t(16)) * 16;  //  16: fp16 num per 32B
         uint32_t curVecBaseM = vecBaseM;
         uint64_t mmOutOffset = mnConfig.workSpaceOffset + offsetN * mnConfig.baseM;
         uint32_t mCount = 0;
@@ -292,13 +295,13 @@ __aicore__ inline void GMMA4W4Compute<mmType>::VectorCompute(uint32_t groupIdx, 
             if (taskRation != 0 && vecCount_ % taskRation != subBlockIdx) { continue; }
             if (unlikely(offsetM + vecBaseM >= curCubeSingleM)) { curVecBaseM = curCubeSingleM - offsetM; }
             LocalTensor<cT::T> mmOutLocal = vecInQueue.AllocTensor<cT::T>();
-            DataCopyPad2D(mmOutLocal, mmOutGm[mmOutOffset + offsetM * curVecBaseN], curVecBaseM, curVecBaseN, curVecBaseN);
+            DataCopyPad2DA4W4(mmOutLocal, mmOutGm[mmOutOffset + offsetM * curVecBaseN], curVecBaseM, curVecBaseN, curVecBaseN);
             vecInQueue.EnQue(mmOutLocal);
             
             ComputeDequantAndActivate(mnConfig, curVecBaseM, alignBaseN, curVecBaseN, offsetM);
             LocalTensor<DTYPE_OUT> yLocal = vecOutQueue.DeQue<DTYPE_OUT>();
-            DataCopyPad2DA4W4(yGm[outOffset + offsetM * tiling->n + offsetN], yLocal,
-                        curVecBaseM, curVecBaseN, alignBaseN, tiling->n);
+            DataCopyPad2D(yGm[outOffset + offsetM * tiling->n + offsetN], yLocal,
+                          curVecBaseM, curVecBaseN, alignBaseN, tiling->n);
             vecOutQueue.FreeTensor(yLocal);
         }
     }

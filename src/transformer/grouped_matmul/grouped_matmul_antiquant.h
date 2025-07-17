@@ -143,7 +143,7 @@ __aicore__ inline void GMMAntiquantProcess<ComputeType>::Process() {
                 SetAntiquantMNConfig(singleWorkSpaceSize, curBlock, validCore, castConfig, mnConfig);
             } else {
                 mnConfig.workSpaceOffset = mnConfig.wBaseOffset;
-                this->MNBlockIdxCompute(mnConfig, curBlock, count, thresholdM_dimN);
+                MNBlockIdxCompute(mnConfig, curBlock, count, thresholdM_dimN);
             }
             this->computeOp.PreCompute(groupIdx, this->coreIdx, mnConfig, castConfig);
             this->computeOp.MMSync();
