@@ -5,6 +5,7 @@
 ## 支持的产品型号
 
 - Atlas A2 训练系列产品/Atlas 800I A2 推理产品
+- Atlas A3 训练系列产品/Atlas A3 推理系列产品
 - 昇腾910_95 AI处理器
 
 产品形态详细说明请参见[昇腾产品形态说明](https://www.hiascend.com/document/redirect/CannCommunityProductForm)。
@@ -74,7 +75,7 @@
 -   **参数说明**：
     -   x（aclTensor\*，计算输入）：为MOE的输入，即token特征输入，要求为一个2D的Tensor，shape为[numRows, h]，numRows代表Token个数，h代表每个Token的长度，数据类型支持FLOAT16、BFLOAT16、FLOAT32，[数据格式](common/数据格式.md)要求为ND，支持[非连续的Tensor](common/非连续的Tensor.md)。
     -   expertIdx （aclTensor\*，计算输入）：为每个Token对应的k个处理专家的序号，一般为aclnnMoeGatingTopKSoftmaxV2接口的输出。[数据格式](common/数据格式.md)要求为ND，支持[非连续的Tensor](common/非连续的Tensor.md)。在Drop/Pad场景下或者非Drop/Pad场景下且需要输出expertTokensCountOrCumsumOut时，要求值域范围是[0, expertNum - 1]， 其他场景要求大于等于0。
-        - Atlas A2 训练系列产品/Atlas 800I A2 推理产品：数据类型支持INT32，要求是一个2D的shape [numRows, k]。
+        - Atlas A2 训练系列产品/Atlas 800I A2 推理产品、Atlas A3 训练系列产品/Atlas A3 推理系列产品：数据类型支持INT32，要求是一个2D的shape [numRows, k]。
         - 昇腾910_95 AI处理器：数据类型支持INT32、INT64，要求是一个2D的shape [numRows, k]或者1D的shape [numRows, ]，当shape为1D时表示k=1。
     -   activeNum（int64\_t，计算输入）：表示是否为Active场景，该属性在dropPadMode为0时生效，值范围大于等于0；0表示Dropless场景，大于0时表示Active场景，约束所有专家共同处理tokens总量
     -   expertCapacity（int64\_t， 计算输入）：表示每个专家能够处理的tokens数，值范围大于等于0；Drop/Pad场景下值域范围\(0, numRows\]，此时各专家将超过capacity的tokens drop掉，不够capacity阈值时则pad全0 tokens；其他场景不关心该属性值。
