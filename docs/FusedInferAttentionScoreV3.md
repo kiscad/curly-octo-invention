@@ -276,6 +276,15 @@
             - inputLayout：BSH、BSND、BNSD、TND。
             - 支持actualSeqLengths、actualSeqLengthsKv参数。
 
+-   伪量化场景下KV为NZ格式时的参数约束如下：
+    - query的d仅支持128；
+    - inputLayout仅支持BSH、BSND、BNSD；
+    - 不支持配置queryRope和keyRope；
+    - 仅支持per-channel模式，query数据类型固定为BFLOAT16，key&value固定为INT8；
+    - 仅支持KV分离；
+    - 仅支持高性能模式；
+    - 当MTP等于0时，支持sparseMode=0且不传mask；当MTP大于0、小于16时，支持sparseMode=3且传入优化后的attenmask矩阵，attenmask矩阵shape建议传入（2048\*2048）。
+
 - **当Q_S大于1时**：
    -   query，key，value输入，功能使用限制如下：
         -   支持B轴小于等于65536。
