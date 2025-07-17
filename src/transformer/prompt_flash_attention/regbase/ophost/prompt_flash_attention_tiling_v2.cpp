@@ -941,6 +941,7 @@ bool PromptFlashAttentionTilingV2::CheckBlockTableShape(ContextParamsForPFATilin
         blockTableStr += std::to_string(blockTableShape->GetStorageShape().GetDim(i));
         blockTableStr += ",";
     }
+    blockTableStr.pop_back();
 
     OPS_ERR_IF(blockTableDim != 2, // PA BlockTable dim size
         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, 

@@ -2265,6 +2265,81 @@ TEST_F(Ts_Ifa_Ascend910_9591, case_pa_bnsd_big_batch_long_sequence)
     // ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
 }
 
+TEST_F(Ts_Ifa_Ascend910_9591, case_pa_invalid_blocksize)
+{
+    IfaCase cs;
+    cs.mParam.b = 2;
+    cs.mParam.n = 5;
+    cs.mParam.s = 2048;
+    cs.mParam.d = 128;
+    cs.mParam.layout = "BNSD";
+    cs.mParam.numHeads = 5;
+    cs.mParam.kvNumHeads = 1;
+    cs.mParam.scaleValue = 1.0f;
+    cs.mParam.blockSize = 0;
+    cs.mParam.actualSeqLength = std::vector<int64_t>(50, 16 * 1024);
+    cs.mParam.blocktable = {2, 16};
+    ge::DataType qDataType = ge::DataType::DT_INT4;
+    ge::DataType kvDataType = ge::DataType::DT_INT4;
+    ASSERT_TRUE(cs.Init());
+    cs.query = Tensor("query", {2, 5, 1, 128}, "BNSD", qDataType, ge::FORMAT_ND);
+    cs.key = Tensor("key", {2, 2048, 5, 128}, "BSND", kvDataType, ge::FORMAT_ND);
+    cs.value = Tensor("value", {2, 2048, 5, 128}, "BSND", kvDataType, ge::FORMAT_ND);
+    cs.mOpInfo.mExp.mSuccess = false;
+    ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
+}
+
+TEST_F(Ts_Ifa_Ascend910_9591, case_pa_invalid_blocktable)
+{
+    IfaCase cs;
+    cs.mParam.b = 4;
+    cs.mParam.n = 1;
+    cs.mParam.s = 16 * 1024;
+    cs.mParam.d = 512;
+    cs.mParam.layout = "BNSD";
+    cs.mParam.numHeads = 176;
+    cs.mParam.kvNumHeads = 16;
+    cs.mParam.scaleValue = 1.0f;
+    cs.mParam.blockSize = 448;
+    cs.mParam.actualSeqLength = std::vector<int64_t>(50, 24);
+    // cs.mParam.blocktable = {50};
+    ge::DataType qDataType = ge::DataType::DT_FLOAT16;
+    ge::DataType kvDataType = ge::DataType::DT_INT4;
+    ASSERT_TRUE(cs.Init());
+    cs.query = Tensor("query", {2, 176, 1, 64}, "BNSD", qDataType, ge::FORMAT_ND);
+    cs.key = Tensor("key", {2, 16, 448, 64}, "BSH", kvDataType, ge::FORMAT_ND);
+    cs.value = Tensor("value", {2, 16, 448, 64}, "BSH", kvDataType, ge::FORMAT_ND);
+    cs.antiquantScale = Tensor("antiquantScale", {2}, "BSH", qDataType, ge::FORMAT_ND);
+    cs.blocktable = Tensor("blocktable", {2}, "BSH", qDataType, ge::FORMAT_ND);
+    cs.mOpInfo.mExp.mSuccess = false;
+    ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
+}
+
+TEST_F(Ts_Ifa_Ascend910_9591, case_pa_kvshape_diff)
+{
+    IfaCase cs;
+    cs.mParam.b = 50;
+    cs.mParam.n = 8;
+    cs.mParam.s = 16 * 1024;
+    cs.mParam.d = 128;
+    cs.mParam.layout = "BSH";
+    cs.mParam.numHeads = 8;
+    cs.mParam.kvNumHeads = 1;
+    cs.mParam.scaleValue = 1.0f;
+    cs.mParam.blockSize = 128;
+    cs.mParam.actualSeqLength = std::vector<int64_t>(50, 16 * 1024);
+    cs.mParam.blocktable = {50, 129};
+    ge::DataType qDataType = ge::DataType::DT_INT4;
+    ge::DataType kvDataType = ge::DataType::DT_INT4;
+    ASSERT_TRUE(cs.Init());
+    cs.query = Tensor("query", {50, 1, 1024}, "BSH", qDataType, ge::FORMAT_ND);
+    cs.key = Tensor("key", {6450, 128, 128}, "BSH", kvDataType, ge::FORMAT_ND);
+    cs.value = Tensor("value", {6450, 1, 128}, "BSH", kvDataType, ge::FORMAT_ND);
+    cs.mOpInfo.mExp.mSuccess = false;
+    ASSERT_EQ(cs.Run(), cs.mOpInfo.mExp.mSuccess);
+}
+
+
 TEST_F(Ts_Ifa_Ascend310P3, case_atb_pa_fp16)
 {
     IfaCase cs;

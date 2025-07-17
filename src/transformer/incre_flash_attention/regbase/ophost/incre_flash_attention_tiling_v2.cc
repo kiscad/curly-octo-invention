@@ -300,6 +300,8 @@ ge::graphStatus IFATilingV2::ProcessBaseTensors() {
   if (!pageAttentionFlag_) {
     uint32_t kvBatch = context_->key.shape->GetStorageShape().GetDim(0);
     batchContinuousFlag_ = (batchSize_ == kvBatch);
+  } else if (CheckPABlockSize() != ge::GRAPH_SUCCESS) {
+    return ge::GRAPH_FAILED;
   }
 
   if (context_->softmaxLseFlag != nullptr) {
@@ -632,7 +634,14 @@ ge::graphStatus IFATilingV2::CheckLse()
 }
 
 ge::graphStatus IFATilingV2::CheckKvCache() {
+  if (ProcessBlockTable() != ge::GRAPH_SUCCESS) {
+    return ge::GRAPH_FAILED;
+  }
   maxBlockNumPerSeq_ = context_->blockTable.tensor->GetStorageShape().GetDim(1);
+  OPS_ERR_IF(maxBlockNumPerSeq_ <= 0,
+            OPS_LOG_E(context_->opName,
+                      "When Page Attention is enabled, maxBlockNumPerSeq should be larger than 0, actual is %u.", maxBlockNumPerSeq_),
+            return ge::GRAPH_FAILED);
   sMax_ = maxBlockNumPerSeq_ * blockSize_;
   seqSize_ = sMax_;
   uint32_t kDimNum = context_->key.shape->GetStorageShape().GetDimNum();
@@ -655,7 +664,20 @@ ge::graphStatus IFATilingV2::CheckKvCache() {
   return ge::GRAPH_SUCCESS;
 }
 
+std::string IFATilingV2::GetShapeStr(const gert::Shape &aShape) {
+  std::string shapeStr = "[";
+  for (size_t i = 0; i < aShape.GetDimNum(); ++i) {
+      shapeStr += std::to_string(aShape.GetDim(i)) + (i + 1 < aShape.GetDimNum() ? ", " : "");
+  }
+  return shapeStr + "]";
+}
+
 ge::graphStatus IFATilingV2::CheckKvCacheValue(uint32_t kDimNum) {
+  OPS_ERR_IF(!ShapeEqual(context_->key.shape->GetStorageShape(), context_->value.shape->GetStorageShape()),
+            OPS_LOG_E(context_->opName, "Key shape%s and value shape%s should be same.",
+                      GetShapeStr(context_->key.shape->GetStorageShape()).c_str(),
+                      GetShapeStr(context_->value.shape->GetStorageShape()).c_str()),
+            return ge::GRAPH_FAILED);
   if (kDimNum == 3U) { // BSH
     uint32_t blockSize = context_->key.shape->GetStorageShape().GetDim(1);
     uint32_t hOfKeyCache = context_->key.shape->GetStorageShape().GetDim(2);
@@ -880,7 +902,7 @@ ge::graphStatus IFATilingV2::ProcessOptionalTensors() {
       (ProcessPseShift() != ge::GRAPH_SUCCESS) ||
       (ProcessAttenMask() != ge::GRAPH_SUCCESS) || (ProcessAttenMaskSparsePFA() != ge::GRAPH_SUCCESS) ||
       (ProcessQuant2() != ge::GRAPH_SUCCESS) || (VerifyQuantScale2() != ge::GRAPH_SUCCESS) ||
-      (ProcessAntiQuant() != ge::GRAPH_SUCCESS) || (ProcessBlockTable() != ge::GRAPH_SUCCESS) ||
+      (ProcessAntiQuant() != ge::GRAPH_SUCCESS) ||
       (ProcessQPaddingSize() != ge::GRAPH_SUCCESS) || (ProcessKVPaddingSize() != ge::GRAPH_SUCCESS)) {
     return ge::GRAPH_FAILED;
   }
@@ -934,7 +956,7 @@ ge::graphStatus IFATilingV2::ProcessPseShift() {
              return ge::GRAPH_FAILED);
   OPS_ERR_IF(pseShiftS1_ < seqSize_,
     OPS_LOG_E(context_->opName, "The shape of pseShift is (%u, %u, %u, %u), pseShiftS[%u] shouldn't be less than sMax[%u]. "
-              "When page attention is enabled, sMax is maxBlockPerSeq * blockNum.",
+              "When page attention is enabled, sMax is the second dimension of blockTable * blockSize.",
               pseShiftBatch_, pseShiftN, pseShiftS0_, pseShiftS1_, pseShiftS1_, seqSize_),
               return GRAPH_FAILED);
 
@@ -1579,8 +1601,8 @@ ge::graphStatus IFATilingV2::CheckKVAntiQuantParaShapeLegal(const int64_t antiqu
                 return ge::GRAPH_FAILED);
     gert::Shape expectParamShape = gert::Shape({antiquantNum_, batchSize_, numKvHeads_, seqSize_, headDim_/32});
     OPS_ERR_IF(inputParaShape != expectParamShape,
-      OPS_LOG_E(context_->opName, "The shape of antiquant parameter[%ld, %ld, %ld, %ld, %ld] is not expect. "
-                "Expect [%u, %u, %u, %u, %u] when per_token_group mode.", inputParaShape.GetDim(0),
+      OPS_LOG_E(context_->opName, "The shape of antiquant parameter is [%ld, %ld, %ld, %ld, %ld], "
+                "but [%u, %u, %u, %u, %u] is expected when per_token_group mode.", inputParaShape.GetDim(0),
                 inputParaShape.GetDim(1), inputParaShape.GetDim(2), inputParaShape.GetDim(3),
                 inputParaShape.GetDim(4), antiquantNum_, batchSize_, numKvHeads_, seqSize_, headDim_/32),
       return ge::GRAPH_FAILED);
@@ -1888,10 +1910,6 @@ ge::graphStatus IFATilingV2::ProcessBlockTable() {
     OPS_LOG_E(context_->opName, "When input kvcache layout is BSH, the N * D of kvcache is %u, "
       "exceeds the maximum limit (%u) of the datacopy instruction.",
       numKvHeads_ * headDim_, COPYND2NZ_SRC_STRIDE_LIMITATION);
-    return ge::GRAPH_FAILED;
-  }
-
-  if (CheckPABlockSize() != ge::GRAPH_SUCCESS) {
     return ge::GRAPH_FAILED;
   }
 

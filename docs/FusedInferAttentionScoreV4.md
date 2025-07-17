@@ -361,10 +361,12 @@
             -  Atlas A2 训练系列产品/Atlas 800I A2 推理产品：不支持Q为BF16/FP16、KV为INT4（INT32）的场景。
       -   page attention场景下，必须传入actualSeqLengthsKv。
       -   page attention场景下，blockTable必须为二维，第一维长度需等于B，第二维长度不能小于maxBlockNumPerSeq（maxBlockNumPerSeq为每个batch中最大actualSeqLengthsKv对应的block数量）。
-      -   page attention的使能场景下，以下场景输入S需要大于等于maxBlockNumPerSeq * blockSize。
+      -   page attention的使能场景下，以下场景输入S需要大于等于blockTable的第二维 * blockSize。
           - 使能Attention mask，如mask shape为 \(B, 1, 1, S\)。
           - 使能pseShift，如pseShift shape为\(B, N, 1, S\)。
           - 使能伪量化per-token模式：输入参数antiquantScale和antiquantOffset的shape均为\(2, B, S\)。
+          - 使能per-tensor叠加per-head模式：两个参数的shape均为\(N\)，数据类型和query数据类型相同，当key、value数据类型为INT8时支持。
+          - 使能per-token-group模式：antiquantScale的shape为\(1, B, N, S, D/32\), 数据类型固定为FLOAT8_E8M0，不支持带antiquantOffset。当key、value数据类型为FLOAT4_E1M2、FLOAT4_E2M1时支持。
   -   kv左padding场景:
       -   Atlas A2 训练系列产品/Atlas 800I A2 推理产品：不支持Q为BF16/FP16、KV为INT4（INT32）的场景。
       -   kv左padding场景中kvCache的搬运起点计算公式为：KV_S - kvPaddingSize - actualSeqLengths。kvCache的搬运终点计算公式为：KV_S - kvPaddingSize。其中kvCache的搬运起点或终点小于0时，返回数据结果为全0。

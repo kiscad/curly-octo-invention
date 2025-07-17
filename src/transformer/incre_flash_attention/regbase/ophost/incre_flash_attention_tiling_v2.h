@@ -144,6 +144,7 @@ class IFATilingV2 {
   bool ShapeEqual(const gert::Shape &aShape, const gert::Shape &bShape);
   void AdjustPABmm1Tiling(uint32_t& bmm1BaseN);
   void AdjustPABmm2Tiling() const;
+  std::string GetShapeStr(const gert::Shape &aShape);
 
   ge::graphStatus Split();
   ge::graphStatus CalcInnerSize(uint32_t seqSize);
