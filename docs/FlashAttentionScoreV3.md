@@ -57,7 +57,7 @@
 
 每个算子分为[两段式接口](common/两段式接口.md)，必须先调用“aclnnFlashAttentionScoreV3GetWorkspaceSize”接口获取计算所需workspace大小以及包含了算子计算流程的执行器，再调用“aclnnFlashAttentionScoreV3”接口执行计算。
 
-* `aclnnStatus aclnnFlashAttentionScoreV3GetWorkspaceSize(const aclTensor *query, const aclTensor *key, const aclTensor *value, const aclTensor *realShiftOptional, const aclTensor *dropMaskOptional, const aclTensor *paddingMaskOptional, const aclTensor *attenMaskOptional, const aclTensor *dScaleQOptional, const aclTensor *dScaleKOptional, const aclTensor *dScaleVOptional, const aclIntArray *prefixOptional, const aclIntArray *actualSeqQLenOptional, const aclIntArray *actualSeqKvLenOptional, const aclIntArray *qStartIdxOptional, const aclIntArray *kvStartIdxOptional, double scaleValue, double keepProb, int64_t preTokens, int64_t nextTokens, int64_t seed, int64_t offset, int64_t headNum, char *inputLayout, int64_t innerPrecise, int64_t sparseMode, int64_t outDtype, int64_t pseType,int64_t seed, int64_t offset, aclTensor *softmaxMaxOut, aclTensor *softmaxSumOut, aclTensor *softmaxOutOut, aclTensor *attentionOutOut, uint64_t *workspaceSize, aclOpExecutor **executor)`
+* `aclnnStatus aclnnFlashAttentionScoreV3GetWorkspaceSize(const aclTensor *query, const aclTensor *key, const aclTensor *value, const aclTensor *realShiftOptional, const aclTensor *dropMaskOptional, const aclTensor *paddingMaskOptional, const aclTensor *attenMaskOptional, const aclTensor *queryRopeOptional, const aclTensor *keyRopeOptional, const aclTensor *dScaleQOptional, const aclTensor *dScaleKOptional, const aclTensor *dScaleVOptional, const aclIntArray *prefixOptional, const aclIntArray *actualSeqQLenOptional, const aclIntArray *actualSeqKvLenOptional, const aclIntArray *qStartIdxOptional, const aclIntArray *kvStartIdxOptional, double scaleValue, double keepProb, int64_t preTokens, int64_t nextTokens, int64_t seed, int64_t offset, int64_t headNum, char *inputLayout, int64_t innerPrecise, int64_t sparseMode, int64_t outDtype, int64_t pseType,int64_t seed, int64_t offset, aclTensor *softmaxMaxOut, aclTensor *softmaxSumOut, aclTensor *softmaxOutOut, aclTensor *attentionOutOut, uint64_t *workspaceSize, aclOpExecutor **executor)`
 * `aclnnStatus aclnnFlashAttentionScoreV3(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor, const aclrtStream stream)`
 
 **说明**：
@@ -76,6 +76,8 @@
   - dropMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的dropout，数据类型支持UINT8（标识8个1bit BOOL），[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。如不使用该参数可传入nullptr。
   - paddingMaskOptional（aclTensor\*，计算输入）：**预留参数，暂未使用**。
   - attenMaskOptional（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的atten_mask，数据类型支持BOOL、UINT8，[数据格式](common/数据格式.md)支持ND，输入shape类型需为\[B,N,S,S\]、\[B,1,S,S\]、\[1,1,S,S\]、\[S,S\]，varlen场景只支持SS格式，SS分别是maxSq和maxSkv；综合约束请见[约束说明](#约束说明)。如不使用该参数可传入nullptr。
+  - queryRopeOptional （aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持FLOAT16、BFLOAT16。数据类型与query的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
+  - keyRopeOptional （aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持FLOAT16、BFLOAT16。数据类型与key的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
   - dScaleQOptional （aclTensor\*，计算输入）：Device侧的aclTensor ，量化参数，图片中第一个MUL的结果按128分块乘以该系数，可选参数，数据类型支持FLOAT32， [数据格式](common/数据格式.md)支持ND；输入shape为\[B, N1, S1/128, 1\]。只在量化场景下生效。
   - dScaleKOptional （aclTensor\*，计算输入）：Device侧的aclTensor ，量化参数，图片中第一个MUL的结果按128分块乘以该系数，可选参数，数据类型支持FLOAT32， [数据格式](common/数据格式.md)支持ND；输入shape为\[B, N2, S2/128, 1\]。只在量化场景下生效。
   - dScaleVOptional （aclTensor\*，计算输入）：Device侧的aclTensor ，量化参数，图片中第二个MUL的结果按128分块乘以该系数，可选参数，数据类型支持FLOAT32， [数据格式](common/数据格式.md)支持ND；输入shape为\[B, N2, S2/128, 1\]。只在量化场景下生效。
@@ -150,6 +152,8 @@
 - 输入query、key、value的D：Head-Dim必须满足(qD == kD && kD >= vD)。
 - 输入query、key、value的input_layout必须一致。
 - 输入key/value的shape必须一致。
+- 输入queryRopeOptional与query的输入shape仅在D维度不同，其他shape参数应该相同
+- 输入keyRopeOptional与key的输入shape仅在D维度不同，其他shape参数应该相同
 - 关于数据shape的约束，以inputLayout的TND、BSND、BNSD为例（BSH、SBH下H=N\*D），其中：
     -   T(B*S)：取值范围为1\~1M。
     -   B：取值范围为1\~2M。带prefixOptional的时候B最大支持2K。
