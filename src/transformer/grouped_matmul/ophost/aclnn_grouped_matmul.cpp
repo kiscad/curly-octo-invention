@@ -72,7 +72,8 @@ namespace {
   static constexpr size_t WEIGHT_DIM_A8W4 = 3;
   static constexpr size_t OFFSET_DIM_A8W4 = 3;
   static constexpr size_t BIAS_DIM_A8W4 = 2;
-
+  static constexpr size_t PER_CHANNEL_SCALE_DIM = 2;
+  static constexpr size_t PER_GROUP_SCALE_DIM = 3;
   // The optional values of {k,n} for A8W4 are {{7168,4096}, {2048,7168}}
   constexpr size_t GMM_A8W4_K1 = 7168;
   constexpr size_t GMM_A8W4_N1 = 4096;
@@ -919,6 +920,69 @@ static aclnnStatus CheckA8W4QuantParams(const gmm::GroupedMatmulParams &gmmParam
   return ACLNN_SUCCESS;
 }
 
+static aclnnStatus CheckA4W4ParamsShape(const gmm::GroupedMatmulParams &gmmParams) {
+  const op::Shape &scaleShape = (*gmmParams.scaleOptional)[0]->GetViewShape();
+  int64_t scaleDimNum = scaleShape.GetDimNum();
+  CHECK_COND(scaleDimNum == PER_CHANNEL_SCALE_DIM || scaleDimNum == PER_GROUP_SCALE_DIM, ACLNN_ERR_PARAM_INVALID,
+             "GMM A4W4: scale dim only support 2/3 for perchannel/pergroup, but now is %ld.\n",
+             scaleDimNum);
+  int64_t n = scaleShape.GetDim(scaleDimNum - 1);
+  CHECK_COND((n % static_cast<int64_t>(8)) == 0, ACLNN_ERR_PARAM_INVALID, // 8 : A4W4 N need 8 agligned
+                 "A4W4 n axis should align with 16, but now is %ld", n);
+  if (scaleDimNum == PER_GROUP_SCALE_DIM) {
+    const op::Shape &inputShape = (*gmmParams.x)[0]->GetViewShape();
+    int64_t k = inputShape.GetDim(1);
+    int64_t kGroupNum =  scaleShape.GetDim(1);  // 1: pergroupe scale shape is [e, G, n]
+    CHECK_COND(kGroupNum != 0 && (k % kGroupNum) == 0, ACLNN_ERR_PARAM_INVALID, 
+                 "Pergroup A4W4: while scale shape is [e, G, n], x shape is [m,k], k needs to be divisible by G," 
+                 "but now k is %ld, G is %ld.\n", k, kGroupNum);
+    int64_t pergroupNum = static_cast<int64_t>(k / kGroupNum);
+    CHECK_COND((pergroupNum % 2) == 0, ACLNN_ERR_PARAM_INVALID, // 2: pergroupNum should be even number
+                "Pergroup A4W4: while scale shape is [e, G, n], x shape is [m,k]," 
+                "pergroup num(k/G) needs to be divisible by 2, but now pergroupNum is %ld.\n", pergroupNum);
+  }
+  
+  return ACLNN_SUCCESS;
+}
+
+static aclnnStatus CheckA4W4QuantParams(const gmm::GroupedMatmulParams &gmmParams) {
+  CHECK_COND(gmmParams.groupListType == 0 || gmmParams.groupListType == 1, ACLNN_ERR_PARAM_INVALID,
+    "GMM A4W4: groupListType only support 0 or 1, but now is %ld.", gmmParams.groupListType);
+  DataType yDtype = (*gmmParams.y)[0]->GetDataType();
+  CHECK_COND(yDtype == DataType::DT_FLOAT16 || yDtype == DataType::DT_BF16, ACLNN_ERR_PARAM_INVALID,
+             "GMM A4W4: output y dtype should be float16 or bfloat16, current dtype is %s.",
+             op::ToString(yDtype).GetString());
+  CHECK_COND(gmmParams.offsetOptional == nullptr, ACLNN_ERR_PARAM_INVALID,
+             "GMM A4W4: offset must be null.");
+  CHECK_COND(gmmParams.biasOptional == nullptr, ACLNN_ERR_PARAM_INVALID,
+             "GMM A4W4: bias must be null.");
+
+  CHECK_COND(gmmParams.scaleOptional != nullptr, ACLNN_ERR_PARAM_INVALID,
+             "GMM A4W4: scale must not be null.");
+  DataType scaleDtype = (*gmmParams.scaleOptional)[0]->GetDataType();
+  CHECK_COND(scaleDtype == DataType::DT_UINT64, ACLNN_ERR_PARAM_INVALID,
+             "GMM A4W4: scale dtype does not match with required dtype uint64, current dtype is %s.",
+             op::ToString(scaleDtype).GetString());
+
+  bool isPerTokenQuant = gmmParams.perTokenScaleOptional != nullptr;
+  if (isPerTokenQuant) {
+    DataType perTokenScaleDtype = (*gmmParams.perTokenScaleOptional)[0]->GetDataType();
+    CHECK_COND(perTokenScaleDtype == DataType::DT_FLOAT, ACLNN_ERR_PARAM_INVALID,
+               "GMM A4W4: perTokenScale dtype does not match with required dtype float32, current dtype is %s.",
+               op::ToString(perTokenScaleDtype).GetString());
+
+    CHECK_COND(CheckPerTokenScale(gmmParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
+               "GMM A4W4: Check perTokenScale failed!");
+  }
+  CHECK_COND(CheckA4W4ParamsShape(gmmParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID, "CheckA4W4ParamsShape failed.");
+  CHECK_COND(IsGmmAntiQuantEmpty(gmmParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
+             "GMM A4W4: Detected quant, but antiquant inputs is not empty!");
+  CHECK_COND(gmmParams.groupType == gmm::SPLIT_M && gmmParams.x->Size() == 1 && gmmParams.weight->Size() == 1
+             && gmmParams.y->Size() == 1, ACLNN_ERR_PARAM_INVALID,
+             "A4W4 only support split m, single x, single weight, single y.");
+  return ACLNN_SUCCESS;
+}
+
 static aclnnStatus CheckFunctionParams(const gmm::GroupedMatmulParams &gmmParams) {
   DataType weightDtype = (*gmmParams.weight)[0]->GetDataType();
   bool isNoActivation = gmmParams.activeType == GMMActType::GMM_ACT_TYPE_NONE;
@@ -935,6 +999,10 @@ static aclnnStatus CheckFunctionParams(const gmm::GroupedMatmulParams &gmmParams
   }
   if (gmmParams.xDtype == DataType::DT_INT8 && weightDtype == DataType::DT_INT4) {
     CHECK_COND(CheckA8W4QuantParams(gmmParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID, "CheckA8W4QuantParams failed.");
+    return ACLNN_SUCCESS;
+  }
+  if (gmmParams.xDtype == DataType::DT_INT4 && weightDtype == DataType::DT_INT4) {
+    CHECK_COND(CheckA4W4QuantParams(gmmParams) == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID, "CheckA4W4QuantParams failed.");
     return ACLNN_SUCCESS;
   }
   if ((gmmParams.xDtype == DataType::DT_BF16 || gmmParams.xDtype == DataType::DT_FLOAT16 ||
@@ -995,6 +1063,7 @@ static aclnnStatus SplitMSingleXSingleWeightSingleY(const gmm::GroupedMatmulPara
              "Dim num or format of tensor in tensor list x is invalid.");
   CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.weight, gmm::SPLIT_M_SINGLE_WEIGHT_DIM, "weight") == ACLNN_SUCCESS,
              ACLNN_ERR_PARAM_INVALID, "Dim num or format of tensor in tensor list weight is invalid.");
+
   CHECK_COND(CheckDimNumAndFormat(gmmParams, gmmParams.y, gmm::MIN_FM_DIM, "y") == ACLNN_SUCCESS, ACLNN_ERR_PARAM_INVALID,
              "Dim num or format of tensor in tensor list y is invalid.");
   // check shape, x(m,k), weight(b,k,n),  y(m,n)
@@ -1722,8 +1791,17 @@ static aclnnStatus ParamsWeightNzDtype(gmm::GroupedMatmulParams &params) {
                op::ToString(yDtype).GetString());
     return ACLNN_SUCCESS;
   }
+  if (x1Dtype == DataType::DT_INT4 && weightDtype == DataType::DT_INT4) {
+    CHECK_COND(yDtype == DataType::DT_FLOAT16 || yDtype == DataType::DT_BF16,
+               ACLNN_ERR_PARAM_INVALID,
+               "The dtypes of x[%s]-weight[%s]-y[%s] do not match with required dtype.The x-weight-y of the antiquant"
+               "case[A4W4] only supports the following combinations: INT4-INT4-BF16,INT4-INT4-Fp16",
+               op::ToString(x1Dtype).GetString(), op::ToString(weightDtype).GetString(),
+               op::ToString(yDtype).GetString());
+    return ACLNN_SUCCESS;
+  }
   OP_LOGE(ACLNN_ERR_PARAM_INVALID, "The dtypes of x[%s]-weight[%s] do not match with required dtype."
-          "Only supported x-weight: INT8-INT8,BF16-BF16,FP16-FP16,INT8-INT4",
+          "Only supported x-weight: INT8-INT8,BF16-BF16,FP16-FP16,INT8-INT4, INT4-INT4",
            op::ToString(x1Dtype).GetString(), op::ToString(weightDtype).GetString());
   return ACLNN_ERR_PARAM_INVALID;
 }
@@ -1741,9 +1819,10 @@ static aclnnStatus GetGMMResultByL0Api(gmm::GroupedMatmulParams &params, uint64_
   auto uniqueExecutor = CREATE_EXECUTOR();  // fixed writen style, create OpExecutor
   aclOpExecutor *executorPtr = uniqueExecutor.get();
   CHECK_RET(executorPtr != nullptr, ACLNN_ERR_INNER_CREATE_EXECUTOR);
-  CHECK_COND(gmm::BIAS_DTYPE.find(params.xDtype) != gmm::BIAS_DTYPE.cend(), ACLNN_ERR_PARAM_INVALID,
-             "GMM: Cannot find bias dtype match with xDtype[%s]", op::ToString(params.xDtype).GetString());
-
+  if (params.xDtype != DataType::DT_INT4) { // A4W4 has no bias
+    CHECK_COND(gmm::BIAS_DTYPE.find(params.xDtype) != gmm::BIAS_DTYPE.cend(), ACLNN_ERR_PARAM_INVALID,
+    "GMM: Cannot find bias dtype match with xDtype[%s]", op::ToString(params.xDtype).GetString());
+  }
   SetAntiQuantParamsTensorEmpty91095(params, executorPtr);
   SetParamsTensorEmpty(params, executorPtr);  // create empty tensorLists
 

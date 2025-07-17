@@ -95,7 +95,8 @@ const std::map<DataType, aclDataType> BIAS_DTYPE {
     {DataType::DT_FLOAT, aclDataType::ACL_FLOAT},
     {DataType::DT_FLOAT8_E4M3FN, aclDataType::ACL_FLOAT},
     {DataType::DT_FLOAT8_E5M2, aclDataType::ACL_FLOAT},
-    {DataType::DT_HIFLOAT8, aclDataType::ACL_FLOAT}
+    {DataType::DT_HIFLOAT8, aclDataType::ACL_FLOAT},
+    {DataType::DT_INT4, aclDataType::ACL_FLOAT16}
 };
 
 const std::map<DataType, std::string> DTYPE_STRING{
