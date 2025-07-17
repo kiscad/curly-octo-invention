@@ -1435,7 +1435,7 @@ ge::graphStatus MlaPrologTiling::CheckShape()
             (dequantScaleQNopeDim2 != MLA_PROLOG_SHAPE_NUM_1)),
             OPS_LOG_E(context_->opName, "shape of dequantScaleQNope should be [%u, %ld, %u], but is [%ld, %ld, %ld].",
                 tokenSize_, weightUkDim0, MLA_PROLOG_SHAPE_NUM_1,
-                dequantScaleQNopeDim0, dequantScaleQNopeDim0, dequantScaleQNopeDim2),
+                dequantScaleQNopeDim0, dequantScaleQNopeDim1, dequantScaleQNopeDim2),
                 return ge::GRAPH_FAILED);
     }
 
