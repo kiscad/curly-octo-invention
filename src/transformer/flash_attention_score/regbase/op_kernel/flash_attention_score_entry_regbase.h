@@ -15,8 +15,8 @@
 
 #ifndef FLASH_ATTENTION_SCORE_ENTRY_310_H_
 #define FLASH_ATTENTION_SCORE_ENTRY_310_H_
-#include "flash_attention_score_s1s2_const.h"
 #include "flash_attention_score_drop_mask_adapter_regbase.h"
+#include "flash_attention_score_train.h"
 #include "matmul_modules/fa_flag_data.h"
 
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
@@ -108,20 +108,20 @@ inline __aicore__ void flash_attention_score_regbase(__gm__ uint8_t *query, __gm
         if constexpr (dTemplateType > 256) {
             if constexpr (dvTemplateType > 256) {
                 constexpr uint64_t qkvSize = MAX(MAX(s1TemplateType, s2TemplateType) * (dTemplateType >> 2), s2TemplateType * (dvTemplateType >> 2)) * 4;
-                INVOKE_FA_OP_IMPL_FP32(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSize, float, float, ImplModeEnum(implMode),
+                INVOKE_FA_OP_IMPL_FP32(FlashAttentionScoreTrain, vec1ResultSize, qkvSize, float, float, ImplModeEnum(implMode),
                     layoutTypeEnum, S1TemplateType(s1TemplateType), S2TemplateType(s2TemplateType),
                     DTemplateType(dTemplateType), DTemplateType(dvTemplateType), PseTypeEnum(pseMode), hasAtten, hasDrop, hasRope, s2NonSplit);
                 return;
             }
             if constexpr (dvTemplateType <= 128) {
                 constexpr uint64_t qkvSize = MAX(MAX(s1TemplateType, s2TemplateType) * (dTemplateType >> 2), s2TemplateType * dvTemplateType) * 4;
-                INVOKE_FA_OP_IMPL_FP32(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSize, float, float, ImplModeEnum(implMode),
+                INVOKE_FA_OP_IMPL_FP32(FlashAttentionScoreTrain, vec1ResultSize, qkvSize, float, float, ImplModeEnum(implMode),
                     layoutTypeEnum, S1TemplateType(s1TemplateType), S2TemplateType(s2TemplateType),
                     DTemplateType(dTemplateType), DTemplateType(dvTemplateType), PseTypeEnum(pseMode), hasAtten, hasDrop, hasRope, s2NonSplit);
                 return;
             }
             constexpr uint64_t qkvSizeRsv = MAX(MAX(s1TemplateType, s2TemplateType) * (dTemplateType >> 2), (s2TemplateType >> 1) * dvTemplateType) * 4;
-            INVOKE_FA_OP_IMPL_FP32(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv, float, float, ImplModeEnum(implMode),
+            INVOKE_FA_OP_IMPL_FP32(FlashAttentionScoreTrain, vec1ResultSize, qkvSizeRsv, float, float, ImplModeEnum(implMode),
                 layoutTypeEnum, S1TemplateType(s1TemplateType), S2TemplateType(s2TemplateType),
                 DTemplateType(dTemplateType), DTemplateType(dvTemplateType), PseTypeEnum(pseMode), hasAtten, hasDrop, hasRope, s2NonSplit);
             return;
@@ -129,40 +129,40 @@ inline __aicore__ void flash_attention_score_regbase(__gm__ uint8_t *query, __gm
         if constexpr (dTemplateType <= 128)  {
             if constexpr (dvTemplateType > 256) {
                 constexpr uint64_t qkvSize = MAX(MAX(s1TemplateType, s2TemplateType) * dTemplateType, s2TemplateType * (dvTemplateType >> 2)) * 4;
-                INVOKE_FA_OP_IMPL_FP32(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSize, float, float, ImplModeEnum(implMode),
+                INVOKE_FA_OP_IMPL_FP32(FlashAttentionScoreTrain, vec1ResultSize, qkvSize, float, float, ImplModeEnum(implMode),
                     layoutTypeEnum, S1TemplateType(s1TemplateType), S2TemplateType(s2TemplateType),
                     DTemplateType(dTemplateType), DTemplateType(dvTemplateType), PseTypeEnum(pseMode), hasAtten, hasDrop, hasRope, s2NonSplit);
                 return;
             }
             if constexpr (dvTemplateType <= 128) {
                 constexpr uint64_t qkvSize = MAX(MAX(s1TemplateType, s2TemplateType) * dTemplateType, s2TemplateType * dvTemplateType) * 4;
-                INVOKE_FA_OP_IMPL_FP32(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSize, float, float, ImplModeEnum(implMode),
+                INVOKE_FA_OP_IMPL_FP32(FlashAttentionScoreTrain, vec1ResultSize, qkvSize, float, float, ImplModeEnum(implMode),
                     layoutTypeEnum, S1TemplateType(s1TemplateType), S2TemplateType(s2TemplateType),
                     DTemplateType(dTemplateType), DTemplateType(dvTemplateType), PseTypeEnum(pseMode), hasAtten, hasDrop, hasRope, s2NonSplit);
                 return;
             }
             constexpr uint64_t qkvSizeRsv = MAX(MAX(s1TemplateType, s2TemplateType) * dTemplateType, (s2TemplateType >> 1) * dvTemplateType) * 4;
-            INVOKE_FA_OP_IMPL_FP32(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv, float, float, ImplModeEnum(implMode),
+            INVOKE_FA_OP_IMPL_FP32(FlashAttentionScoreTrain, vec1ResultSize, qkvSizeRsv, float, float, ImplModeEnum(implMode),
                 layoutTypeEnum, S1TemplateType(s1TemplateType), S2TemplateType(s2TemplateType),
                 DTemplateType(dTemplateType), DTemplateType(dvTemplateType), PseTypeEnum(pseMode), hasAtten, hasDrop, hasRope, s2NonSplit);
             return;
         }
         if constexpr (dvTemplateType > 256) {
             constexpr uint64_t qkvSize = MAX(MAX(s1TemplateType, s2TemplateType) * (dTemplateType >> 1), s2TemplateType * (dvTemplateType >> 2)) * 4;
-            INVOKE_FA_OP_IMPL_FP32(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSize, float, float, ImplModeEnum(implMode),
+            INVOKE_FA_OP_IMPL_FP32(FlashAttentionScoreTrain, vec1ResultSize, qkvSize, float, float, ImplModeEnum(implMode),
                 layoutTypeEnum, S1TemplateType(s1TemplateType), S2TemplateType(s2TemplateType),
                 DTemplateType(dTemplateType), DTemplateType(dvTemplateType), PseTypeEnum(pseMode), hasAtten, hasDrop, hasRope, s2NonSplit);
             return;
         }
         if constexpr (dvTemplateType <= 128) {
             constexpr uint64_t qkvSize = MAX(MAX(s1TemplateType, s2TemplateType) * (dTemplateType >> 1), s2TemplateType * dvTemplateType) * 4;
-            INVOKE_FA_OP_IMPL_FP32(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSize, float, float, ImplModeEnum(implMode),
+            INVOKE_FA_OP_IMPL_FP32(FlashAttentionScoreTrain, vec1ResultSize, qkvSize, float, float, ImplModeEnum(implMode),
                 layoutTypeEnum, S1TemplateType(s1TemplateType), S2TemplateType(s2TemplateType),
                 DTemplateType(dTemplateType), DTemplateType(dvTemplateType), PseTypeEnum(pseMode), hasAtten, hasDrop, hasRope, s2NonSplit);
             return;
         }
         constexpr uint64_t qkvSizeRsv = MAX(MAX(s1TemplateType, s2TemplateType) * (dTemplateType >> 1), (s2TemplateType >> 1) * dvTemplateType) * 4;
-        INVOKE_FA_OP_IMPL_FP32(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv, float, float, ImplModeEnum(implMode),
+        INVOKE_FA_OP_IMPL_FP32(FlashAttentionScoreTrain, vec1ResultSize, qkvSizeRsv, float, float, ImplModeEnum(implMode),
             layoutTypeEnum, S1TemplateType(s1TemplateType), S2TemplateType(s2TemplateType),
             DTemplateType(dTemplateType), DTemplateType(dvTemplateType), PseTypeEnum(pseMode), hasAtten, hasDrop, hasRope, s2NonSplit);
         return;
@@ -172,20 +172,20 @@ inline __aicore__ void flash_attention_score_regbase(__gm__ uint8_t *query, __gm
         if constexpr (dTemplateType > 256) {
             if constexpr (dvTemplateType > 256) {
                 constexpr uint64_t qkvSize = MAX(MAX(s1TemplateType, s2TemplateType) * (dTemplateType >> 1), s2TemplateType * (dvTemplateType >> 1)) * 2;
-                INVOKE_FA_OP_IMPL_BF16(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSize,
+                INVOKE_FA_OP_IMPL_BF16(FlashAttentionScoreTrain, vec1ResultSize, qkvSize,
                     bfloat16_t, float, ImplModeEnum(implMode), layoutTypeEnum, S1TemplateType(s1TemplateType), S2TemplateType(s2TemplateType),
                     DTemplateType(dTemplateType), DTemplateType(dvTemplateType), PseTypeEnum(pseMode), hasAtten, hasDrop, hasRope, s2NonSplit);
                 return;
             }
             if constexpr (dvTemplateType > 128 && s2TemplateType == 256) {
                 constexpr uint64_t qkvSize = MAX(MAX(s1TemplateType, s2TemplateType) * (dTemplateType >> 1), (s2TemplateType >> 1) * dvTemplateType) * 2;
-                INVOKE_FA_OP_IMPL_BF16(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSize,
+                INVOKE_FA_OP_IMPL_BF16(FlashAttentionScoreTrain, vec1ResultSize, qkvSize,
                     bfloat16_t, float, ImplModeEnum(implMode), layoutTypeEnum, S1TemplateType(s1TemplateType), S2TemplateType(s2TemplateType),
                     DTemplateType(dTemplateType), DTemplateType(dvTemplateType), PseTypeEnum(pseMode), hasAtten, hasDrop, hasRope, s2NonSplit);
                 return;
             }
             constexpr uint64_t qkvSizeRsv = MAX(MAX(s1TemplateType, s2TemplateType) * (dTemplateType >> 1), s2TemplateType * dvTemplateType) * 2;
-            INVOKE_FA_OP_IMPL_BF16(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv,
+            INVOKE_FA_OP_IMPL_BF16(FlashAttentionScoreTrain, vec1ResultSize, qkvSizeRsv,
                 bfloat16_t, float, ImplModeEnum(implMode), layoutTypeEnum, S1TemplateType(s1TemplateType), S2TemplateType(s2TemplateType),
                 DTemplateType(dTemplateType), DTemplateType(dvTemplateType), PseTypeEnum(pseMode), hasAtten, hasDrop, hasRope, s2NonSplit);
             return;
@@ -193,19 +193,19 @@ inline __aicore__ void flash_attention_score_regbase(__gm__ uint8_t *query, __gm
         if constexpr (dTemplateType > 128 && s2TemplateType == 256) {
             if constexpr (dvTemplateType > 128) {
                 constexpr uint64_t qkvSize = MAX(MAX(s1TemplateType, static_cast<uint16_t>(s2TemplateType >> 1)) * dTemplateType, s2TemplateType * (dvTemplateType >> 1)) * 2;
-                INVOKE_FA_OP_IMPL_BF16(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSize,
+                INVOKE_FA_OP_IMPL_BF16(FlashAttentionScoreTrain, vec1ResultSize, qkvSize,
                     bfloat16_t, float, ImplModeEnum(implMode), layoutTypeEnum, S1TemplateType(s1TemplateType), S2TemplateType(s2TemplateType),
                     DTemplateType(dTemplateType), DTemplateType(dvTemplateType), PseTypeEnum(pseMode), hasAtten, hasDrop, hasRope, s2NonSplit);
                 return;
             }
             constexpr uint64_t qkvSizeRsv = MAX(MAX(s1TemplateType, static_cast<uint16_t>(s2TemplateType >> 1)) * dTemplateType, s2TemplateType * dvTemplateType) * 2;
-            INVOKE_FA_OP_IMPL_BF16(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv,
+            INVOKE_FA_OP_IMPL_BF16(FlashAttentionScoreTrain, vec1ResultSize, qkvSizeRsv,
                 bfloat16_t, float, ImplModeEnum(implMode), layoutTypeEnum, S1TemplateType(s1TemplateType), S2TemplateType(s2TemplateType),
                 DTemplateType(dTemplateType), DTemplateType(dvTemplateType), PseTypeEnum(pseMode), hasAtten, hasDrop, hasRope, s2NonSplit);
             return;
         }
         constexpr uint64_t qkvSizeRsv2 = MAX(MAX(s1TemplateType, s2TemplateType) * dTemplateType, s2TemplateType * dvTemplateType) * 2;
-        INVOKE_FA_OP_IMPL_BF16(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum(implMode),
+        INVOKE_FA_OP_IMPL_BF16(FlashAttentionScoreTrain, vec1ResultSize, qkvSizeRsv2, bfloat16_t, float, ImplModeEnum(implMode),
             layoutTypeEnum, S1TemplateType(s1TemplateType), S2TemplateType(s2TemplateType),
             DTemplateType(dTemplateType), DTemplateType(dvTemplateType), PseTypeEnum(pseMode), hasAtten, hasDrop, hasRope, s2NonSplit);
         return;
@@ -215,20 +215,20 @@ inline __aicore__ void flash_attention_score_regbase(__gm__ uint8_t *query, __gm
         if constexpr (dTemplateType > 256) {
             if constexpr (dvTemplateType > 256) {
                 constexpr uint64_t qkvSize = MAX(MAX(s1TemplateType, s2TemplateType) * (dTemplateType >> 1), s2TemplateType * (dvTemplateType >> 1)) * 2;
-                INVOKE_FA_OP_IMPL_FP16(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSize, half, float, ImplModeEnum(implMode),
+                INVOKE_FA_OP_IMPL_FP16(FlashAttentionScoreTrain, vec1ResultSize, qkvSize, half, float, ImplModeEnum(implMode),
                     layoutTypeEnum, S1TemplateType(s1TemplateType), S2TemplateType(s2TemplateType),
                     DTemplateType(dTemplateType), DTemplateType(dvTemplateType), PseTypeEnum(pseMode), hasAtten, hasDrop, hasRope, s2NonSplit);
                 return;
             }
             if constexpr (dvTemplateType > 128 && s2TemplateType == 256) {
                 constexpr uint64_t qkvSize = MAX(MAX(s1TemplateType, s2TemplateType) * (dTemplateType >> 1), (s2TemplateType >> 1) * dvTemplateType) * 2;
-                INVOKE_FA_OP_IMPL_FP16(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSize, half, float, ImplModeEnum(implMode),
+                INVOKE_FA_OP_IMPL_FP16(FlashAttentionScoreTrain, vec1ResultSize, qkvSize, half, float, ImplModeEnum(implMode),
                     layoutTypeEnum, S1TemplateType(s1TemplateType), S2TemplateType(s2TemplateType),
                     DTemplateType(dTemplateType), DTemplateType(dvTemplateType), PseTypeEnum(pseMode), hasAtten, hasDrop, hasRope, s2NonSplit);
                 return;
             }
             constexpr uint64_t qkvSizeRsv = MAX(MAX(s1TemplateType, s2TemplateType) * (dTemplateType >> 1), s2TemplateType * dvTemplateType) * 2;
-            INVOKE_FA_OP_IMPL_FP16(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv, half, float, ImplModeEnum(implMode),
+            INVOKE_FA_OP_IMPL_FP16(FlashAttentionScoreTrain, vec1ResultSize, qkvSizeRsv, half, float, ImplModeEnum(implMode),
                 layoutTypeEnum, S1TemplateType(s1TemplateType), S2TemplateType(s2TemplateType),
                 DTemplateType(dTemplateType), DTemplateType(dvTemplateType), PseTypeEnum(pseMode), hasAtten, hasDrop, hasRope, s2NonSplit);
             return;
@@ -236,19 +236,19 @@ inline __aicore__ void flash_attention_score_regbase(__gm__ uint8_t *query, __gm
         if constexpr (dTemplateType > 128 && s2TemplateType == 256) {
             if constexpr (dvTemplateType > 128) {
                 constexpr uint64_t qkvSize = MAX(MAX(s1TemplateType, static_cast<uint16_t>(s2TemplateType >> 1)) * dTemplateType, s2TemplateType * (dvTemplateType >> 1)) * 2;
-                INVOKE_FA_OP_IMPL_FP16(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSize, half, float, ImplModeEnum(implMode),
+                INVOKE_FA_OP_IMPL_FP16(FlashAttentionScoreTrain, vec1ResultSize, qkvSize, half, float, ImplModeEnum(implMode),
                     layoutTypeEnum, S1TemplateType(s1TemplateType), S2TemplateType(s2TemplateType),
                     DTemplateType(dTemplateType), DTemplateType(dvTemplateType), PseTypeEnum(pseMode), hasAtten, hasDrop, hasRope, s2NonSplit);
                 return;
             }
             constexpr uint64_t qkvSizeRsv = MAX(MAX(s1TemplateType, static_cast<uint16_t>(s2TemplateType >> 1)) * dTemplateType, s2TemplateType * dvTemplateType) * 2;
-            INVOKE_FA_OP_IMPL_FP16(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv, half, float, ImplModeEnum(implMode),
+            INVOKE_FA_OP_IMPL_FP16(FlashAttentionScoreTrain, vec1ResultSize, qkvSizeRsv, half, float, ImplModeEnum(implMode),
                 layoutTypeEnum, S1TemplateType(s1TemplateType), S2TemplateType(s2TemplateType),
                 DTemplateType(dTemplateType), DTemplateType(dvTemplateType), PseTypeEnum(pseMode), hasAtten, hasDrop, hasRope, s2NonSplit);
             return;
         }
         constexpr uint64_t qkvSizeRsv2 = MAX(MAX(s1TemplateType, s2TemplateType) * dTemplateType, s2TemplateType * dvTemplateType) * 2;
-        INVOKE_FA_OP_IMPL_FP16(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum(implMode),
+        INVOKE_FA_OP_IMPL_FP16(FlashAttentionScoreTrain, vec1ResultSize, qkvSizeRsv2, half, float, ImplModeEnum(implMode),
             layoutTypeEnum, S1TemplateType(s1TemplateType), S2TemplateType(s2TemplateType),
             DTemplateType(dTemplateType), DTemplateType(dvTemplateType), PseTypeEnum(pseMode), hasAtten, hasDrop, hasRope, s2NonSplit);
         return;
@@ -259,12 +259,12 @@ inline __aicore__ void flash_attention_score_regbase(__gm__ uint8_t *query, __gm
         constexpr uint64_t vec1ResultSize = s1TemplateType * s2TemplateType;
         constexpr uint64_t qkvSize = MAX(MAX(s1TemplateType, s2TemplateType) * dTemplateType, s2TemplateType * dvTemplateType);
         if constexpr (outDtype == 1) {
-            INVOKE_FA_OP_IMPL_FP8(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSize, float8_e5m2_t, float, ImplModeEnum(implMode),
+            INVOKE_FA_OP_IMPL_FP8(FlashAttentionScoreTrain, vec1ResultSize, qkvSize, float8_e5m2_t, float, ImplModeEnum(implMode),
                 layoutTypeEnum, S1TemplateType(s1TemplateType), S2TemplateType(s2TemplateType),
                 DTemplateType(dTemplateType), DTemplateType(dvTemplateType), PseTypeEnum(pseMode), hasAtten, hasDrop, hasRope, s2NonSplit, half);
             return;
         }
-        INVOKE_FA_OP_IMPL_FP8(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSize, float8_e5m2_t, float, ImplModeEnum(implMode),
+        INVOKE_FA_OP_IMPL_FP8(FlashAttentionScoreTrain, vec1ResultSize, qkvSize, float8_e5m2_t, float, ImplModeEnum(implMode),
             layoutTypeEnum, S1TemplateType(s1TemplateType), S2TemplateType(s2TemplateType),
             DTemplateType(dTemplateType), DTemplateType(dvTemplateType), PseTypeEnum(pseMode), hasAtten, hasDrop, hasRope, s2NonSplit, bfloat16_t);
         return;
@@ -273,12 +273,12 @@ inline __aicore__ void flash_attention_score_regbase(__gm__ uint8_t *query, __gm
         constexpr uint64_t vec1ResultSize = s1TemplateType * s2TemplateType;
         constexpr uint64_t qkvSize = MAX(MAX(s1TemplateType, s2TemplateType) * dTemplateType, s2TemplateType * dvTemplateType);
         if constexpr (outDtype == 1) {
-            INVOKE_FA_OP_IMPL_FP8(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSize, float8_e4m3_t, float, ImplModeEnum(implMode),
+            INVOKE_FA_OP_IMPL_FP8(FlashAttentionScoreTrain, vec1ResultSize, qkvSize, float8_e4m3_t, float, ImplModeEnum(implMode),
                 layoutTypeEnum, S1TemplateType(s1TemplateType), S2TemplateType(s2TemplateType),
                 DTemplateType(dTemplateType), DTemplateType(dvTemplateType), PseTypeEnum(pseMode), hasAtten, hasDrop, hasRope, s2NonSplit, half);
             return;
         }
-        INVOKE_FA_OP_IMPL_FP8(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSize, float8_e4m3_t, float, ImplModeEnum(implMode),
+        INVOKE_FA_OP_IMPL_FP8(FlashAttentionScoreTrain, vec1ResultSize, qkvSize, float8_e4m3_t, float, ImplModeEnum(implMode),
             layoutTypeEnum, S1TemplateType(s1TemplateType), S2TemplateType(s2TemplateType),
             DTemplateType(dTemplateType), DTemplateType(dvTemplateType), PseTypeEnum(pseMode), hasAtten, hasDrop, hasRope, s2NonSplit, bfloat16_t);
         return;
@@ -287,12 +287,12 @@ inline __aicore__ void flash_attention_score_regbase(__gm__ uint8_t *query, __gm
         constexpr uint64_t vec1ResultSize = s1TemplateType * s2TemplateType;
         constexpr uint64_t qkvSize = MAX(MAX(s1TemplateType, s2TemplateType) * dTemplateType, s2TemplateType * dvTemplateType);
         if constexpr (outDtype == 1) {
-            INVOKE_FA_OP_IMPL_FP8(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSize, hifloat8_t, float, ImplModeEnum(implMode),
+            INVOKE_FA_OP_IMPL_FP8(FlashAttentionScoreTrain, vec1ResultSize, qkvSize, hifloat8_t, float, ImplModeEnum(implMode),
                 layoutTypeEnum, S1TemplateType(s1TemplateType), S2TemplateType(s2TemplateType),
                 DTemplateType(dTemplateType), DTemplateType(dvTemplateType), PseTypeEnum(pseMode), hasAtten, hasDrop, hasRope, s2NonSplit, half);
             return;
         }
-        INVOKE_FA_OP_IMPL_FP8(FlashAttentionScoreS1s2Const, vec1ResultSize, qkvSize, hifloat8_t, float, ImplModeEnum(implMode),
+        INVOKE_FA_OP_IMPL_FP8(FlashAttentionScoreTrain, vec1ResultSize, qkvSize, hifloat8_t, float, ImplModeEnum(implMode),
             layoutTypeEnum, S1TemplateType(s1TemplateType), S2TemplateType(s2TemplateType),
             DTemplateType(dTemplateType), DTemplateType(dvTemplateType), PseTypeEnum(pseMode), hasAtten, hasDrop, hasRope, s2NonSplit, bfloat16_t);
         return;

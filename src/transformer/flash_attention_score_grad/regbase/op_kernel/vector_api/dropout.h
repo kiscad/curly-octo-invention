@@ -35,7 +35,7 @@ __aicore__ inline void CalculateDropout(FagConstInfo &constInfo, FagRunInfo &run
     if constexpr (IS_DROP) {
         static_assert(std::is_same<T2, float>::value, "DropOutVf API only support float type.");
         float divValue = 1.0;
-        divValue = divValue / dropInfo.keepProb;
+        divValue = divValue / constInfo.commonConstInfo.keepProb;
         const uint32_t dataSize = runInfo.commonRunInfo.halfS1RealSize * srcN;
         LocalTensor<uint8_t> dropTensor = dropMaskBuf.template Get<uint8_t>();
  

@@ -39,6 +39,8 @@ src/transformer/flash_attention_score/regbase/op_kernel/flash_attention_score_te
 src/transformer/flash_attention_score/regbase/op_kernel/infer_flash_attention_comm.h
 src/transformer/flash_attention_score/regbase/op_kernel/infer_flash_attention_kvcache.h
 src/transformer/flash_attention_score/regbase/op_kernel/infer_flash_attention_sparse.h
+src/transformer/flash_attention_score/regbase/op_kernel/flash_attention_score_train.h
+src/transformer/flash_attention_score/regbase/op_kernel/flash_attention_score_infer.h
 src/transformer/flash_attention_score/regbase/op_kernel/matmul_modules/fa_custom_matmul_policy.h
 src/transformer/flash_attention_score/regbase/op_kernel/matmul_modules/fa_flag_data.h
 src/transformer/flash_attention_score/regbase/op_kernel/matmul_modules/fa_policy_selector.h

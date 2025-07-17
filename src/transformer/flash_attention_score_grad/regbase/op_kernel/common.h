@@ -187,7 +187,6 @@ struct FagConstInfo {
     int64_t s1CvTail;
     int64_t s1Tail;
     int64_t s2Tail;
-    float keepProb;
     uint32_t sfmgMaxLoopSize;
     uint32_t dAlignToBlock;
     int64_t mm2Ka;

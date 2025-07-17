@@ -26,14 +26,32 @@ static constexpr bool IFA_MLA = false;
 // INPUT_T - means data type for input
 // T       - means data type when calc
 #define S1S2_TEMPLATE \
-    template <typename INPUT_T, typename T, ImplModeEnum implMode, LayOutTypeEnum layout, \
+    template <typename ChildClass, typename INPUT_T, typename T, ImplModeEnum implMode, LayOutTypeEnum layout, \
     S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType, \
     DTemplateType dVTemplateType, PseTypeEnum pseMode, bool hasAtten, bool hasDrop, bool hasRope, \
     bool s2NonSplit, typename OUTPUT_T, bool isInfer, bool isPa, bool isFd>
 
 #define S1S2_TEMPLATE_ARGS \
+    ChildClass, INPUT_T, T, implMode, layout, s1TemplateType, s2TemplateType, dTemplateType, dVTemplateType, \
+    pseMode, hasAtten, hasDrop, hasRope, s2NonSplit, OUTPUT_T, isInfer, isPa, isFd
+
+#define CHILD_SPEC_TEMPLATE \
+    template <typename INPUT_T, typename T, ImplModeEnum implMode, LayOutTypeEnum layout, \
+    S1TemplateType s1TemplateType, S2TemplateType s2TemplateType, DTemplateType dTemplateType, \
+    DTemplateType dVTemplateType, PseTypeEnum pseMode, bool hasAtten, bool hasDrop, bool hasRope, \
+    bool s2NonSplit, typename OUTPUT_T, bool isInfer, bool isPa, bool isFd>
+
+#define CHILD_SPEC_TEMPLATE_ARGS \
     INPUT_T, T, implMode, layout, s1TemplateType, s2TemplateType, dTemplateType, dVTemplateType, \
     pseMode, hasAtten, hasDrop, hasRope, s2NonSplit, OUTPUT_T, isInfer, isPa, isFd
+
+#define TRAIN_SPEC \
+    INPUT_T, T, implMode, layout, s1TemplateType, s2TemplateType, dTemplateType, dVTemplateType, \
+    pseMode, hasAtten, hasDrop, hasRope, s2NonSplit, OUTPUT_T, false, isPa, isFd
+
+#define INFER_SPEC \
+    INPUT_T, T, implMode, layout, s1TemplateType, s2TemplateType, dTemplateType, dVTemplateType, \
+    pseMode, hasAtten, hasDrop, hasRope, s2NonSplit, OUTPUT_T, true, isPa, isFd
 
 #define TEMPLATE_INTF \
     template <typename INPUT_T, typename T, ImplModeEnum implMode, LayOutTypeEnum layout, \

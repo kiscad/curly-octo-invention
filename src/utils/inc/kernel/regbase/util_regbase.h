@@ -299,6 +299,7 @@ struct ConstInfo<true> {
     uint32_t s2BaseSize;
     int64_t dSize;
     int64_t dSizeV;
+    int64_t dBasicBlock;
     int64_t dSizeRope;
     int64_t gSize; // g轴的大小
     int64_t n2Size;
@@ -340,18 +341,18 @@ struct ConstInfo<true> {
     int64_t bN2GDv;
     int64_t gS2;
 
-    int64_t s2BaseN2D;
+    int32_t s2BaseN2D;
+    int32_t s1BaseN2GD;
     int64_t s2BaseBN2D;
-    int64_t s1BaseN2GD;
     int64_t s1BaseBN2GD;
-    int64_t s1BaseD;
-    int64_t s2BaseD;
+    int32_t s1BaseD;
+    int32_t s2BaseD;
     int64_t s2BaseN2Dv;
     int64_t s2BaseBN2Dv;
     int64_t s1BaseN2GDv;
     int64_t s1BaseBN2GDv;
-    int64_t s1BaseDv;
-    int64_t s2BaseDv;
+    int32_t s1BaseDv;
+    int32_t s2BaseDv;
     int64_t s1OuterSize;
 
     // rope参数
@@ -381,7 +382,7 @@ struct ConstInfo<true> {
 
     uint32_t subBlockIdx;
     uint32_t layoutType;
-
+    float keepProb;
     float scaleValue;
 
     /* 推理新增 */
@@ -454,6 +455,7 @@ struct ConstInfo<false> {
     uint32_t s2BaseSize;
     int64_t dSize;
     int64_t dSizeV;
+    int64_t dBasicBlock;
     int64_t dSizeRope;
     int64_t gSize; // g轴的大小
     int64_t n2Size;
@@ -492,18 +494,18 @@ struct ConstInfo<false> {
     int64_t bN2GDv;
     int64_t gS2;
 
-    int64_t s2BaseN2D;
+    int32_t s2BaseN2D;
+    int32_t s1BaseN2GD;
     int64_t s2BaseBN2D;
-    int64_t s1BaseN2GD;
     int64_t s1BaseBN2GD;
-    int64_t s1BaseD;
-    int64_t s2BaseD;
+    int32_t s1BaseD;
+    int32_t s2BaseD;
     int64_t s2BaseN2Dv;
     int64_t s2BaseBN2Dv;
     int64_t s1BaseN2GDv;
     int64_t s1BaseBN2GDv;
-    int64_t s1BaseDv;
-    int64_t s2BaseDv;
+    int32_t s1BaseDv;
+    int32_t s2BaseDv;
     int64_t s1OuterSize;
 
     // rope参数
@@ -534,6 +536,7 @@ struct ConstInfo<false> {
     uint32_t subBlockIdx;
     uint32_t layoutType;
     float scaleValue;
+    float keepProb;
 };
 }
 

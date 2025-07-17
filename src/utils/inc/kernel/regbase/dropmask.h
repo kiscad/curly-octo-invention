@@ -40,7 +40,6 @@ constexpr static uint32_t OFFSET_32 = 32;
 struct DropMaskInfo {
     int64_t seed;
     int64_t offset;
-    float keepProb;
     uint8_t keepProbUint8;
     uint8_t dropMaskOuter;
     bool boolMode;

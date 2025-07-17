@@ -434,7 +434,7 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2StaticRegbase<FAG_FUNCTIO
 
     uint32_t tmp = 0xFF7FFFFF;
     constInfo.attenMaskMinValue = *((float *)&tmp);
-    constInfo.keepProb = tilingData->s1s2BNGS1S2BaseParams.keepProb;
+    constInfo.commonConstInfo.keepProb = tilingData->s1s2BNGS1S2BaseParams.keepProb;
 
     constInfo.sfmgMaxLoopSize =
         Ceil<uint32_t>(VECTOR_BASEM * VECTOR_BASEN, HEAD_DIM_ALIGN); // softmaxGrad每次最大能处理的m轴大小
@@ -471,7 +471,6 @@ __aicore__ inline void FlashAttentionScoreGradUs1s2Bbn2StaticRegbase<FAG_FUNCTIO
     if constexpr (IS_DROP) {
         dropInfo.seed = tilingData->s1s2BNGS1S2BaseParams.seed;
         dropInfo.offset = tilingData->s1s2BNGS1S2BaseParams.offset;
-        dropInfo.keepProb = tilingData->s1s2BNGS1S2BaseParams.keepProb;
         dropInfo.keepProbUint8 = static_cast<uint8_t>(tilingData->s1s2BNGS1S2BaseParams.keepProbUint8);
         dropInfo.dropMaskOuter = tilingData->s1s2BNGS1S2BaseParams.dropMaskOuter;
         dropInfo.boolMode = tilingData->preTilingData.dropoutIsDivisibleBy8 == 0 ? true : false;
