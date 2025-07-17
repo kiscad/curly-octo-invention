@@ -2480,7 +2480,7 @@ __aicore__ inline void IncreFlashAttentionAttenPreloadDD<IFAT>::CalcParams(uint3
     info.attenOutOffset = tensorACoreOffset;
     info.actualSingleProcessSInnerSize = singleProcessSInnerSize;
     if (info.s2Idx == info.curSInnerLoopTimes - 1) {
-        info.actualSingleProcessSInnerSize = singleProcessSInnerSizeTail;
+        info.actualSingleProcessSInnerSize = task.s2SizeTail;
     }
     if constexpr (KVINT4) {
         info.actualSingleProcessSInnerSizeAlign = Align((uint32_t)info.actualSingleProcessSInnerSize, (uint32_t)64L);
