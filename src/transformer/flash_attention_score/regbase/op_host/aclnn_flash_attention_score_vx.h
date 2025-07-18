@@ -18,10 +18,10 @@ extern "C" {
 #endif
 
 /**
- * @brief aclnnFlashAttentionScoreV3的第一段接口，根据具体的计算流程，计算workspace大小。
+ * @brief aclnnFlashAttentionScoreVX的第一段接口，根据具体的计算流程，计算workspace大小。
  * @domain aclnn_ops_infer
 */
-aclnnStatus aclnnFlashAttentionScoreV3GetWorkspaceSize(
+aclnnStatus aclnnFlashAttentionScoreVXGetWorkspaceSize(
     const aclTensor *query,
     const aclTensor *key,
     const aclTensor *value,
@@ -59,9 +59,9 @@ aclnnStatus aclnnFlashAttentionScoreV3GetWorkspaceSize(
     aclOpExecutor **executor);
 
 /**
- * @brief aclnnFlashAttentionScoreV3的第二段接口，用于执行计算。
+ * @brief aclnnFlashAttentionScoreVX的第二段接口，用于执行计算。
 */
-aclnnStatus aclnnFlashAttentionScoreV3(
+aclnnStatus aclnnFlashAttentionScoreVX(
     void *workspace,
     uint64_t workspaceSize,
     aclOpExecutor *executor,

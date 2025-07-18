@@ -8,7 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "aclnn_flash_attention_score_v3.h"
+#include "aclnn_flash_attention_score_vx.h"
 #include "../../ophost/flash_attention_score.h"
 #include "aclnn_kernels/contiguous.h"
 #include "aclnn_kernels/pad.h"
@@ -220,7 +220,7 @@ static aclnnStatus AnalysisAxis(FaTensorInput &faTensorInput, const char *inputL
     return ACLNN_SUCCESS;
 }
 
-static void SetShapeInfoForBshBsnd(int64_t alignedH1Size, FaShapeInfo &shapeInfo)
+static void SetShapeInfoForBshBsnd(FaShapeInfo &shapeInfo)
 {
     if (shapeInfo.needPad) {
         shapeInfo.needReshape = true;
@@ -239,7 +239,7 @@ static void SetShapeInfoForBshBsnd(int64_t alignedH1Size, FaShapeInfo &shapeInfo
     }
 }
 
-void SetShapeInfoForSbh(int64_t alignedH1Size, FaShapeInfo &shapeInfo)
+void SetShapeInfoForSbh(FaShapeInfo &shapeInfo)
 {
     if (shapeInfo.needPad) {
         shapeInfo.needReshape = true;
@@ -320,9 +320,9 @@ static aclnnStatus AnalysisInput(FaTensorInput &faTensorInput, char *inputLayout
 
     int64_t alignedH1Size = shapeInfo.axes.n1 * (shapeInfo.axes.d + shapeInfo.padNum);
     if (shapeInfo.inputLayout == InputLayout::BSH || shapeInfo.inputLayout == InputLayout::BSND) {
-        SetShapeInfoForBshBsnd(alignedH1Size, shapeInfo);
+        SetShapeInfoForBshBsnd(shapeInfo);
     } else if (shapeInfo.inputLayout == InputLayout::SBH) {
-        SetShapeInfoForSbh(alignedH1Size, shapeInfo);
+        SetShapeInfoForSbh(shapeInfo);
     }
 
     OP_LOGD("Analysis input success. Analysis result: [needReshape]: %d, [needPad]: %d, [padNum]: %lu,"
@@ -522,7 +522,7 @@ static aclnnStatus CheckFaParam(FaTensorInput &faTensorInput, const char *inputL
     return ACLNN_SUCCESS;
 }
 
-aclnnStatus aclnnFlashAttentionScoreV3GetWorkspaceSize(
+aclnnStatus aclnnFlashAttentionScoreVXGetWorkspaceSize(
     const aclTensor *query, const aclTensor *key, const aclTensor *value, const aclTensor *realShiftOptional,
     const aclTensor *dropMaskOptional, const aclTensor *paddingMaskOptional, const aclTensor *attenMaskOptional,
     const aclTensor *queryRopeOptional, const aclTensor *keyRopeOptional, const aclTensor *dScaleQOptional,
@@ -540,7 +540,7 @@ aclnnStatus aclnnFlashAttentionScoreV3GetWorkspaceSize(
     FaTensorOutput faTensorOutput = {softmaxMaxOut, softmaxSumOut, softmaxOutOut, attentionOutOut};
     CHECK_RET(CheckFaParam(faTensorInput, inputLayout,faTensorOutput, workspaceSize, executor) == ACLNN_SUCCESS,
               ACLNN_ERR_INNER_NULLPTR);
-    L2_DFX_PHASE_1(aclnnFlashAttentionScoreV3,
+    L2_DFX_PHASE_1(aclnnFlashAttentionScoreVX,
                    DFX_IN(faTensorInput.query, faTensorInput.key, faTensorInput.value, faTensorInput.realShiftOptional,
                           faTensorInput.dropMaskOptional, faTensorInput.paddingMaskOptional,
                           faTensorInput.attenMaskOptional, faTensorInput.queryRopeOptional,
@@ -611,10 +611,10 @@ aclnnStatus aclnnFlashAttentionScoreV3GetWorkspaceSize(
     return ACLNN_SUCCESS;
 }
 
-aclnnStatus aclnnFlashAttentionScoreV3(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor,
+aclnnStatus aclnnFlashAttentionScoreVX(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor,
                                              const aclrtStream stream)
 {
-    L2_DFX_PHASE_2(aclnnFlashAttentionScoreV3);
+    L2_DFX_PHASE_2(aclnnFlashAttentionScoreVX);
     // 固定写法，调用框架能力，完成计算
     return CommonOpExecutorRun(workspace, workspaceSize, executor, stream);
 }

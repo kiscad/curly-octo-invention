@@ -1,10 +1,9 @@
 声明：本文使用[Creative Commons License version 4.0](https://creativecommons.org/licenses/by/4.0/legalcode)许可协议，转载、引用或修改等操作请遵循此许可协议。
 
-# FlashAttentionScoreV3
+# FlashAttentionScoreVX
 
 ## 支持的产品型号
 
-- Atlas A2 训练系列产品
 - 昇腾910_95 AI处理器
 
 产品形态详细说明请参见[昇腾产品形态说明](https://www.hiascend.com/document/redirect/CannCommunityProductForm)。
@@ -16,12 +15,8 @@
     -   昇腾910_95 AI处理器：
         -   针对计算输入query、key、value，支持的数据类型相较于[FlashAttentionScoreV2](./FlashAttentionScoreV2.md)，新增支持数据类型FLOAT8_E5M2、FLOAT8_E4M3FN
         -   在keepProb小于1.0时，相较于[FlashAttentionScoreV2](./FlashAttentionScoreV2.md)，若没有外部传入的DropoutMask，则使用新增参数生成DropoutMask；若有外部传入的DropoutMask，则使用外部传入的DropoutMask
-    -   Atlas A2 训练系列产品：
-        -   针对计算输入query、key、value，支持的数据类型与[FlashAttentionScoreV2](./FlashAttentionScoreV2.md)相同
-        -   在keepProb小于1.0时，默认使用外部传入的DropoutMask，与[FlashAttentionScoreV2](./FlashAttentionScoreV2.md)实现相同
   - **该接口相较于[FlashAttentionVarLenScoreV2](./FlashAttentionVarLenScoreV2.md)接口，调整Dropout功能**：
     -   昇腾910_95 AI处理器：在keepProb小于1.0时，相较于[FlashAttentionVarLenScoreV2](./FlashAttentionVarLenScoreV2.md)，若没有外部传入的DropoutMask，则使用新增参数生成DropoutMask；若有外部传入的DropoutMask，则使用外部传入的DropoutMask
-    -   Atlas A2 训练系列产品：在keepProb小于1.0时，默认使用外部传入的DropoutMask，与[FlashAttentionVarLenScoreV2](./FlashAttentionVarLenScoreV2.md)实现相同
 
 - 计算公式：
 
@@ -36,28 +31,14 @@
 
 
 ## 实现原理
-图1 训练计算流程图
 
-![FA图](./fig/FlashAttentionScoreV3.png)
-
-按照flashAttention正向计算流程实现，整体计算流程如下：
-
-1. query与转置后的key做matmul计算后得到最初步的attention_score，然后乘以缩放系数scale_value后与位置编码pse相加。此时的结果通过atten_mask进行select操作，将atten_mask中为true的位置进行遮蔽，得到结果masked_attention_score，即atten_mask中为true的位置在select后结果为负的极小值，经过softmax计算之后变成0从而达到遮蔽效果。
-
-2. 为了实现FlashAttention加速算法，使用FlashSoftmax操作对masked_attention_score进行运算，用以代替原公式中的softmax运算，而后将结果与value做matmul运算。由于FlashSoftmax操作对masked_attention_score的Skv(输入key、value的sequence length)方向进行了切分，故实现过程中存在一个刷新流程，具体如下：
-    1. 每次FlashSoftmax计算只对切分后的一个SkvSplit（SkvSplit是针对Skv轴进行切分之后的序列长度的简称）进行操作，并从第二次循环开始记录exp，其中 i 表示Skv切分后的循环变量，针对exp的i是从1开始 ，exp的计算公式如下：
-       $$
-       exp[i] = e^{max_{i - 1} - max_{i}}
-       $$
-    2. 当i = 0时，计算出的MM[PV]结果直接保存到ub_attention_out[0]的ub中。
-    3. 从i = 1开始，需要增加Mul和Add操作，即将上一次的MM[PV]的结果和当前exp相乘，相乘完的结果和本次MM[PV]的结果相加得到的结果保存到ub_attention_out[1]的ub中。以此类推，遍历Skv计算完成。
-    4. 由于FlashSoftmax计算中的除sum被后移到输出attention_out之前，因此最后需要将ub中的ub_attention_out按行除以softmax_sum并将最终完整的结果保存到输出内存attention_out(Final)上。
+实现原理同[FlashAttentionScoreV2](./FlashAttentionScoreV2.md)。
 
 ## 算子执行接口
 
-每个算子分为[两段式接口](common/两段式接口.md)，必须先调用“aclnnFlashAttentionScoreV3GetWorkspaceSize”接口获取计算所需workspace大小以及包含了算子计算流程的执行器，再调用“aclnnFlashAttentionScoreV3”接口执行计算。
+每个算子分为[两段式接口](common/两段式接口.md)，必须先调用“aclnnFlashAttentionScoreVXGetWorkspaceSize”接口获取计算所需workspace大小以及包含了算子计算流程的执行器，再调用“aclnnFlashAttentionScoreVX”接口执行计算。
 
-* `aclnnStatus aclnnFlashAttentionScoreV3GetWorkspaceSize(const aclTensor *query, const aclTensor *key, const aclTensor *value, const aclTensor *realShiftOptional, const aclTensor *dropMaskOptional, const aclTensor *paddingMaskOptional, const aclTensor *attenMaskOptional, const aclTensor *queryRopeOptional, const aclTensor *keyRopeOptional, const aclTensor *dScaleQOptional, const aclTensor *dScaleKOptional, const aclTensor *dScaleVOptional, const aclIntArray *prefixOptional, const aclIntArray *actualSeqQLenOptional, const aclIntArray *actualSeqKvLenOptional, const aclIntArray *qStartIdxOptional, const aclIntArray *kvStartIdxOptional, double scaleValue, double keepProb, int64_t preTokens, int64_t nextTokens, int64_t seed, int64_t offset, int64_t headNum, char *inputLayout, int64_t innerPrecise, int64_t sparseMode, int64_t outDtype, int64_t pseType,int64_t seed, int64_t offset, aclTensor *softmaxMaxOut, aclTensor *softmaxSumOut, aclTensor *softmaxOutOut, aclTensor *attentionOutOut, uint64_t *workspaceSize, aclOpExecutor **executor)`
+* `aclnnStatus aclnnFlashAttentionScoreVXGetWorkspaceSize(const aclTensor *query, const aclTensor *key, const aclTensor *value, const aclTensor *realShiftOptional, const aclTensor *dropMaskOptional, const aclTensor *paddingMaskOptional, const aclTensor *attenMaskOptional, const aclTensor *queryRopeOptional, const aclTensor *keyRopeOptional, const aclTensor *dScaleQOptional, const aclTensor *dScaleKOptional, const aclTensor *dScaleVOptional, const aclIntArray *prefixOptional, const aclIntArray *actualSeqQLenOptional, const aclIntArray *actualSeqKvLenOptional, const aclIntArray *qStartIdxOptional, const aclIntArray *kvStartIdxOptional, double scaleValue, double keepProb, int64_t preTokens, int64_t nextTokens, int64_t seed, int64_t offset, int64_t headNum, char *inputLayout, int64_t innerPrecise, int64_t sparseMode, int64_t outDtype, int64_t pseType,int64_t seed, int64_t offset, aclTensor *softmaxMaxOut, aclTensor *softmaxSumOut, aclTensor *softmaxOutOut, aclTensor *attentionOutOut, uint64_t *workspaceSize, aclOpExecutor **executor)`
 * `aclnnStatus aclnnFlashAttentionScoreV3(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor, const aclrtStream stream)`
 
 **说明**：
@@ -66,7 +47,7 @@
 - 若开发者不使用算子执行接口的调用算子，也可以定义基于Ascend IR的算子描述文件，通过ATC工具编译获得算子om文件，然后加载模型文件执行算子，详细调用方法可参见《应用开发指南》的[单算子调用 > 单算子模型执行](https://hiascend.com/document/redirect/CannCommunityCppOpcall)章节。
 
 
-### aclnnFlashAttentionScoreV3GetWorkspaceSize
+### aclnnFlashAttentionScoreVXGetWorkspaceSize
 
 - **参数说明：**
   - query（aclTensor\*，计算输入）：Device侧的aclTensor，数据类型支持FLOAT8_E5M2、FLOAT8_E4M3FN、FLOAT16、BFLOAT16、FLOAT32。数据类型与key/value的数据类型一致，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#约束说明)。
@@ -111,11 +92,7 @@
     | 2           | 内部生成pse 先mul再add              | - |
     | 3           | 内部生成pse 先mul再add再sqrt         | - |
   - seed（int64\_t，计算输入）：Host侧的int64_t。数据类型支持INT64。
-
-    - Atlas A2 训练系列产品：该场景下参数不生效。
   - offset（int64\_t，计算输入）：Host侧的int64_t。数据类型支持INT64。keepProb小于1.0时，默认根据seed和offset生成DropoutMask。
-    - Atlas A2 训练系列产品：该场景下参数不生效。
-
   - softmaxMaxOut（aclTensor\*，计算输出）：Device侧的aclTensor，Softmax计算的Max中间结果，用于反向计算。数据类型支持FLOAT，输出的shape类型为[B,N,Sq,8]，[数据格式](common/数据格式.md)支持ND。
   - softmaxSumOut（aclTensor\*，计算输出）：Device侧的aclTensor，Softmax计算的Sum中间结果，用于反向计算。数据类型支持FLOAT，输出的shape类型为[B,N,Sq,8]，[数据格式](common/数据格式.md)支持ND。
   - softmaxOutOut（aclTensor\*，计算输出）：**预留参数，暂未使用**。
@@ -133,11 +110,11 @@
   - 返回161002（ACLNN_ERR_PARAM_INVALID）：query、key、value、realShiftOptional、dropMaskOptional、paddingMaskOptional、attenMaskOptional、softmaxMaxOut、softmaxSumOut、softmaxOutOut、attentionOutOut的数据类型和数据格式不在支持的范围内。
   ```
 
-### aclnnFlashAttentionScoreV3
+### aclnnFlashAttentionScoreVX
 
 -   **参数说明：**
     -   workspace（void\*，入参）：在Device侧申请的workspace内存地址。
-    -   workspaceSize（uint64\_t，入参）：在Device侧申请的workspace大小，由第一段接口aclnnFlashAttentionScoreV3GetWorkspaceSize获取。
+    -   workspaceSize（uint64\_t，入参）：在Device侧申请的workspace大小，由第一段接口aclnnFlashAttentionScoreVXGetWorkspaceSize获取。
     -   executor（aclOpExecutor\*，入参）：op执行器，包含了算子计算流程。
     -   stream（aclrtStream，入参）：指定执行任务的AscendCL stream流。
 
@@ -385,12 +362,12 @@ REG_OP(FlashAttentionScore)
     uint64_t workspaceSize = 0;
     aclOpExecutor* executor;
 
-    // 调用aclnnFlashAttentionScoreV3第一段接口
-    ret = aclnnFlashAttentionScoreV3GetWorkspaceSize(
+    // 调用aclnnFlashAttentionScoreVX第一段接口
+    ret = aclnnFlashAttentionScoreVXGetWorkspaceSize(
               q, k, v, pse, dropMask, padding, attenmask, dScaleQ, dScaleK, dScaleV, prefix, qStartIdx,
               kvStartIdx, scaleValue, keepProb, preTokens, nextTokens, headNum, layOut, innerPrecise,
               sparseMod, pseType, softmaxMax, softmaxSum, softmaxOut, attentionOut, &workspaceSize, &executor);
-    CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnFlashAttentionScoreV3GetWorkspaceSize failed. ERROR: %d\n", ret); return ret);
+    CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnFlashAttentionScoreVXGetWorkspaceSize failed. ERROR: %d\n", ret); return ret);
 
     // 根据第一段接口计算出的workspaceSize申请device内存
     void* workspaceAddr = nullptr;
@@ -399,9 +376,9 @@ REG_OP(FlashAttentionScore)
       CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("allocate workspace failed. ERROR: %d\n", ret); return ret);
     }
 
-    // 调用aclnnFlashAttentionScoreV3第二段接口
-    ret = aclnnFlashAttentionScoreV3(workspaceAddr, workspaceSize, executor, stream);
-    CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnFlashAttentionScoreV3 failed. ERROR: %d\n", ret); return ret);
+    // 调用aclnnFlashAttentionScoreVX第二段接口
+    ret = aclnnFlashAttentionScoreVX(workspaceAddr, workspaceSize, executor, stream);
+    CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnFlashAttentionScoreVX failed. ERROR: %d\n", ret); return ret);
 
     // 4. （固定写法）同步等待任务执行结束
     ret = aclrtSynchronizeStream(stream);

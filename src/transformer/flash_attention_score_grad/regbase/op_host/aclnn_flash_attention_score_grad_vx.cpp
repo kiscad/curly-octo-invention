@@ -8,7 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "aclnn_flash_attention_score_grad_v3.h"
+#include "aclnn_flash_attention_score_grad_vx.h"
 #include "../../ophost/flash_attention_score_grad.h"
 #include "aclnn/aclnn_base.h"
 #include "aclnn_kernels/cast.h"
@@ -893,7 +893,7 @@ static aclnnStatus PostFlashAttentionScoreGrad(std::array<const aclTensor *, l0o
     return ACLNN_SUCCESS;
 }
 
-static aclnnStatus FlashAttentionScoreGradV3GetWorkspace(
+static aclnnStatus FlashAttentionScoreGradVXGetWorkspace(
     const aclTensor *query, const aclTensor *key, const aclTensor *value, const aclTensor *dy,
     const aclTensor *pseShiftOptional, const aclTensor *dropMaskOptional, const aclTensor *paddingMaskOptional,
     const aclTensor *attenMaskOptional, const aclTensor *softmaxMaxOptional, const aclTensor *softmaxSumOptional,
@@ -907,7 +907,7 @@ static aclnnStatus FlashAttentionScoreGradV3GetWorkspace(
     char *inputLayout, int64_t innerPrecise, int64_t sparseMode, int64_t outDtypeOptional, int64_t pseType,
     int64_t seed, int64_t offset, const aclTensor *dqOut, const aclTensor *dkOut, const aclTensor *dvOut,
     const aclTensor *dqRopeOut, const aclTensor *dkRopeOut,
-    const aclTensor *dpseOut, uint64_t *workspaceSize, aclOpExecutor *executor) {
+    const aclTensor *dpseOut, aclOpExecutor *executor) {
     // 获取基本参数
     FagInShapeInfo fagShape;
     FagShapeCollection shapeCollect = {query, key, value, dy, attentionInOptional,
@@ -985,7 +985,7 @@ static aclnnStatus FlashAttentionScoreGradV3GetWorkspace(
     return ACLNN_SUCCESS;
 }
 
-aclnnStatus aclnnFlashAttentionScoreGradV3GetWorkspaceSize(
+aclnnStatus aclnnFlashAttentionScoreGradVXGetWorkspaceSize(
     const aclTensor *query, const aclTensor *keyIn, const aclTensor *value, const aclTensor *dy,
     const aclTensor *pseShiftOptional, const aclTensor *dropMaskOptional, const aclTensor *paddingMaskOptional,
     const aclTensor *attenMaskOptional, const aclTensor *softmaxMaxOptional, const aclTensor *softmaxSumOptional,
@@ -1002,7 +1002,7 @@ aclnnStatus aclnnFlashAttentionScoreGradV3GetWorkspaceSize(
     const aclTensor *dqRopeOut, const aclTensor *dkRopeOut, const aclTensor *dpseOut,
     uint64_t *workspaceSize, aclOpExecutor **executor) 
 {
-    L2_DFX_PHASE_1(aclnnFlashAttentionScoreGradV3,
+    L2_DFX_PHASE_1(aclnnFlashAttentionScoreGradVX,
         DFX_IN(query, keyIn, value, dy, pseShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional,
                softmaxMaxOptional, softmaxSumOptional, softmaxInOptional, attentionInOptional, queryRopeOptional,
                keyRopeOptional, dScaleQOptional, dScaleKOptional, dScaleVOptional, dScaleDyOptional, dScaleOOptional,
@@ -1040,14 +1040,14 @@ aclnnStatus aclnnFlashAttentionScoreGradV3GetWorkspaceSize(
     }
  
     // calculate fag
-    auto ret = FlashAttentionScoreGradV3GetWorkspace(
+    auto ret = FlashAttentionScoreGradVXGetWorkspace(
         query, keyIn, value, dy, pseShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional,
         softmaxMaxOptional, softmaxSumOptional, softmaxInOptional, attentionInOptional, queryRopeOptional,
         keyRopeOptional, dScaleQOptional, dScaleKOptional, dScaleVOptional, dScaleDyOptional, dScaleOOptional,
         prefixOptional, actualSeqQLenOptional, actualSeqKvLenOptional, qStartIdxOptional, kvStartIdxOptional,
         scaleValueOptional, keepProbOptional, preTokensOptional, nextTokensOptional, headNum, inputLayout,
         innerPreciseOptional, sparseModeOptional, outDtypeOptional, pseTypeOptional, seed, offset, dqOut, dkOut,
-        dvOut, dqRopeOut, dkRopeOut, dpseOut, workspaceSize, uniqueExecutor.get());
+        dvOut, dqRopeOut, dkRopeOut, dpseOut, uniqueExecutor.get());
     CHECK_RET(ret == ACLNN_SUCCESS, ret);
  
     // 固定写法，获取计算过程中需要使用的workspace大小
@@ -1056,9 +1056,9 @@ aclnnStatus aclnnFlashAttentionScoreGradV3GetWorkspaceSize(
     return ACLNN_SUCCESS;
 }
  
-aclnnStatus aclnnFlashAttentionScoreGradV3(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor,
+aclnnStatus aclnnFlashAttentionScoreGradVX(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor,
                                                     const aclrtStream stream) {
-    L2_DFX_PHASE_2(aclnnFlashAttentionScoreGradV3);
+    L2_DFX_PHASE_2(aclnnFlashAttentionScoreGradVX);
     return CommonOpExecutorRun(workspace, workspaceSize, executor, stream);
 }
 }  // namespace

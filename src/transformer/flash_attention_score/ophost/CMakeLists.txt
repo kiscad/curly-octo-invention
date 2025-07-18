@@ -21,19 +21,19 @@ target_sources(op_host_aclnnInner PRIVATE
 target_sources(opapi PRIVATE
         flash_attention_score.cpp
         aclnn_flash_attention_score.cpp
-        ../regbase/op_host/aclnn_flash_attention_score_v3.cpp
+        ../regbase/op_host/aclnn_flash_attention_score_vx.cpp
 )
 if (NOT BUILD_OPEN_PROJECT)
     target_sources(aclnn_ops_train PRIVATE
             flash_attention_score.cpp
             aclnn_flash_attention_score.cpp
-            ../regbase/op_host/aclnn_flash_attention_score_v3.cpp
+            ../regbase/op_host/aclnn_flash_attention_score_vx.cpp
     )
 
     target_sources(aclnn_ops_infer PRIVATE
             flash_attention_score.cpp
             aclnn_flash_attention_score.cpp
-            ../regbase/op_host/aclnn_flash_attention_score_v3.cpp
+            ../regbase/op_host/aclnn_flash_attention_score_vx.cpp
     )
 endif ()
 
@@ -56,6 +56,6 @@ target_sources(opsproto PRIVATE
 
 install(FILES
         ${CMAKE_CURRENT_SOURCE_DIR}/aclnn_flash_attention_score.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/../regbase/op_host/aclnn_flash_attention_score_v3.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/../regbase/op_host/aclnn_flash_attention_score_vx.h
         DESTINATION ${ACLNN_INC_INSTALL_DIR} OPTIONAL
 )

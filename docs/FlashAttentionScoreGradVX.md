@@ -1,19 +1,17 @@
 声明：本文使用[Creative Commons License version 4.0](https://creativecommons.org/licenses/by/4.0/legalcode)许可协议，转载、引用或修改等操作请遵循此许可协议。
-# FlashAttentionScoreGradV3
+# FlashAttentionScoreGradVX
 
 
 ## 支持的产品型号
-- Atlas A2 训练系列产品
 - 昇腾910_95 AI处理器
 
 产品形态详细说明请参见[昇腾产品形态说明](https://www.hiascend.com/document/redirect/CannCommunityProductForm)。
 
 ## 功能说明
 
-- 算子功能：训练场景下计算注意力的反向输出，即[FlashAttentionScoreV3](./FlashAttentionScoreV3.md)的反向计算。**该接口query、key、value参数支持多个长度相等或者长度不相等的sequence**
+- 算子功能：训练场景下计算注意力的反向输出，即[FlashAttentionScoreVX](./FlashAttentionScoreVX.md)的反向计算。**该接口query、key、value参数支持多个长度相等或者长度不相等的sequence**
   - **该接口合并了[FlashAttentionScoreGradV2](./FlashAttentionScoreGradV2.md)接口和[FlashAttentionUnpaddingScoreGradV2](./FlashAttentionUnpaddingScoreGradV2.md)接口，并调整了Dropout功能**：
     -   昇腾910_95 AI处理器：keepProb小于1.0时，若没有外部传入的DropoutMask，则使用新增参数生成DropoutMask；若有外部传入的DropoutMask，则使用外部传入的DropoutMask
-    -   Atlas A2 训练系列产品：keepProb小于1.0时，默认使用外部传入的DropoutMask，忽略seed和offset
   
 - 计算公式：
   - pseType=1时，与[FlashAttentionScoreGrad](./FlashAttentionScoreGrad.md)计算公式相同
@@ -58,17 +56,17 @@
 
 ## 算子执行接口
 
-每个算子分为[两段式接口](common/两段式接口.md)，必须先调用“aclnnFlashAttentionScoreGradV3GetWorkspaceSize”接口获取计算所需workspace大小以及包含了算子计算流程的执行器，再调用“aclnnFlashAttentionScoreGradV3”接口执行计算。
+每个算子分为[两段式接口](common/两段式接口.md)，必须先调用“aclnnFlashAttentionScoreGradVXGetWorkspaceSize”接口获取计算所需workspace大小以及包含了算子计算流程的执行器，再调用“aclnnFlashAttentionScoreGradVX”接口执行计算。
 
-* `aclnnStatus aclnnFlashAttentionScoreGradV3GetWorkspaceSize(const aclTensor *query, const aclTensor *keyIn, const aclTensor *value, const aclTensor *dy, const aclTensor *pseShiftOptional, const aclTensor *dropMaskOptional, const aclTensor *paddingMaskOptional, const aclTensor *attenMaskOptional, const aclTensor *softmaxMaxOptional, const aclTensor *softmaxSumOptional, const aclTensor *softmaxInOptional, const aclTensor *attentionInOptional, const aclTensor *dScaleQOptional, const aclTensor *dScaleKOptional, const aclTensor *dScaleVOptional, const aclTensor *dScaleDyOptional, const aclTensor *dScaleOOptional, const aclIntArray *prefixOptional, const aclIntArray *actualSeqQLenOptional, const aclIntArray *actualSeqKvLenOptional, const aclIntArray *qStartIdxOptional, const aclIntArray *kvStartIdxOptional, double scaleValueOptional, double keepProbOptional, int64_t preTokensOptional, int64_t nextTokensOptional, int64_t headNum, char *inputLayout, int64_t innerPreciseOptional, int64_t sparseModeOptional, int64_t pseTypeOptional,int64_t seedOptional, int64_t offsetOptional, int64_t outDtypeOptional, aclTensor *dqOut, aclTensor *dkOut, aclTensor *dvOut, aclTensor *dpseOut, uint64_t *workspaceSize, aclOpExecutor **executor)`
-* `aclnnStatus aclnnFlashAttentionScoreGradV3(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor, aclrtStream stream)`
+* `aclnnStatus aclnnFlashAttentionScoreGradVXGetWorkspaceSize(const aclTensor *query, const aclTensor *keyIn, const aclTensor *value, const aclTensor *dy, const aclTensor *pseShiftOptional, const aclTensor *dropMaskOptional, const aclTensor *paddingMaskOptional, const aclTensor *attenMaskOptional, const aclTensor *softmaxMaxOptional, const aclTensor *softmaxSumOptional, const aclTensor *softmaxInOptional, const aclTensor *attentionInOptional, const aclTensor *dScaleQOptional, const aclTensor *dScaleKOptional, const aclTensor *dScaleVOptional, const aclTensor *dScaleDyOptional, const aclTensor *dScaleOOptional, const aclIntArray *prefixOptional, const aclIntArray *actualSeqQLenOptional, const aclIntArray *actualSeqKvLenOptional, const aclIntArray *qStartIdxOptional, const aclIntArray *kvStartIdxOptional, double scaleValueOptional, double keepProbOptional, int64_t preTokensOptional, int64_t nextTokensOptional, int64_t headNum, char *inputLayout, int64_t innerPreciseOptional, int64_t sparseModeOptional, int64_t pseTypeOptional,int64_t seedOptional, int64_t offsetOptional, int64_t outDtypeOptional, aclTensor *dqOut, aclTensor *dkOut, aclTensor *dvOut, aclTensor *dpseOut, uint64_t *workspaceSize, aclOpExecutor **executor)`
+* `aclnnStatus aclnnFlashAttentionScoreGradVX(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor, aclrtStream stream)`
 
 **说明**：
 
 - 算子执行接口对外屏蔽了算子内部实现逻辑以及不同代际NPU的差异，且开发者无需编译算子，实现了算子的精简调用。
 - 若开发者不使用算子执行接口的调用算子，也可以定义基于Ascend IR的算子描述文件，通过ATC工具编译获得算子om文件，然后加载模型文件执行算子，详细调用方法可参见《应用开发指南》的[单算子调用 > 单算子模型执行](https://hiascend.com/document/redirect/CannCommunityCppOpcall)章节。
 
-### aclnnFlashAttentionScoreGradV3GetWorkspaceSize
+### aclnnFlashAttentionScoreGradVXGetWorkspaceSize
 
 >**说明：**
 >query、keyIn、value数据排布格式支持从多种维度解读，其中T (Total S Length) 表示所有batch对应的S的总长、B（Batch）表示输入样本批量大小、S（Seq-Length）表示输入样本序列长度、H（Head-Size）表示隐藏层的大小、N（Head-Num）表示多头数、d（Head-Dim）表示隐藏层最小的单元尺寸，且满足d=H/N。
@@ -76,19 +74,15 @@
 - **参数说明：**
   - query（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入Q，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#1)。
     -   昇腾910_95 AI处理器：数据类型支持FLOAT8_E5M2、FLOAT8_E4M3FN、FLOAT16、BFLOAT16、FLOAT32
-    -   Atlas A2 训练系列产品：数据类型支持FLOAT16、BFLOAT16、FLOAT32
 
   - keyIn（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入K，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#1)。
     -   昇腾910_95 AI处理器：数据类型支持FLOAT8_E5M2、FLOAT8_E4M3FN、FLOAT16、BFLOAT16、FLOAT32
-    -   Atlas A2 训练系列产品：数据类型支持FLOAT16、BFLOAT16、FLOAT32
 
   - value（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入V，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#1)。
     -   昇腾910_95 AI处理器：数据类型支持FLOAT8_E5M2、FLOAT8_E4M3FN、FLOAT16、BFLOAT16、FLOAT32
-    -   Atlas A2 训练系列产品：数据类型支持FLOAT16、BFLOAT16、FLOAT32
 
   - dy（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入dY，[数据格式](common/数据格式.md)支持ND；综合约束请见[约束说明](#1)。
     -   昇腾910_95 AI处理器：数据类型支持FLOAT8_E5M2、FLOAT8_E4M3FN、FLOAT16、BFLOAT16、FLOAT32
-    -   Atlas A2 训练系列产品：数据类型支持FLOAT16、BFLOAT16、FLOAT32
 
   - pseShiftOptional（aclTensor\*，计算输入）：Device侧的aclTensor，公式中的输入pse，可选参数，表示位置编码，数据类型支持FLOAT16、BFLOAT16、FLOAT32，[数据格式](common/数据格式.md)支持ND，支持shape范围为\[B,N,H,S\]、\[1,N,H,S\]，H固定为1024；alibi位置编码场景，preTokens和nextTokens必须配置下三角；如果psetype为2或3的时候，数据类型需为FLOAT32, 对应shape支持范围是\[B,N],\[N]。
 
@@ -114,7 +108,6 @@
 
   - attentionInOptional（aclTensor\*，计算输入）：Device侧的aclTensor，注意力正向计算的最终输出，数据类型和shape与query一致，[数据格式](common/数据格式.md)支持ND。
     -   昇腾910_95 AI处理器：数据类型支持FLOAT8_E5M2、FLOAT8_E4M3FN、FLOAT16、BFLOAT16、FLOAT32
-    -   Atlas A2 训练系列产品：数据类型支持FLOAT16、BFLOAT16、FLOAT32
 
   - dScaleQOptional（aclTensor\*，计算输入）：Device侧的aclTensor，可选参数，是query输入的反量化参数，数据类型支持FLOAT32，数据类型为[B,N2,G,S1/128,1]，[数据格式](common/数据格式.md)支持ND。
 
@@ -174,39 +167,29 @@
 
   - seedOptional（int64\_t，计算输入）：Host侧的整型。数据类型支持INT64。keepProbOptional小于1.0时，根据seedOptional和offsetOptional生成DropoutMask。
     
-    - Atlas A2 训练系列产品：该场景下参数不生效。
-    
   - offsetOptional（int64\_t，计算输入）：Host侧的整型。数据类型支持INT64。
   
-    - Atlas A2 训练系列产品：该场景下参数不生效。
-  
   - outDtypeOptional（int64\_t，计算输入）：Host侧的整型。值为0表示dqOut等输出是FLOAT16类型，值为1表示dqOut等输出是BFLOAT16格式。
-  
-    - Atlas A2 训练系列产品：该场景下参数不生效。
     
   - dqOut（aclTensor\*，计算输出）：Device侧的aclTensor，公式中的dQ，表示query的梯度，[数据格式](common/数据格式.md)支持ND。
     -   昇腾910_95 AI处理器：数据类型支持FLOAT16、BFLOAT16、FLOAT32
       -   如果query数据类型为FLOAT8_E5M2或FLOAT8_E4M3FN，则数据类型根据outDtypeOptional决定
         -   如果query数据类型为FLOAT16或BFLOAT16或FLOAT32，则数据类型与query数据类型一致
-    -   Atlas A2 训练系列产品：数据类型支持FLOAT16、BFLOAT16、FLOAT32
   
   - dkOut（aclTensor\*，计算输出）：Device侧的aclTensor，公式中的dK，表示keyIn的梯度，[数据格式](common/数据格式.md)支持ND。
     -   昇腾910_95 AI处理器：数据类型支持FLOAT16、BFLOAT16、FLOAT32
       -   如果query数据类型为FLOAT8_E5M2或FLOAT8_E4M3FN，则数据类型根据outDtypeOptional决定
         -   如果query数据类型为FLOAT16或BFLOAT16或FLOAT32，则数据类型与query数据类型一致
-    -   Atlas A2 训练系列产品：数据类型支持FLOAT16、BFLOAT16、FLOAT32
   
   - dvOut（aclTensor\*，计算输出）：Device侧的aclTensor，公式中的dV，表示value的梯度，[数据格式](common/数据格式.md)支持ND。
     -   昇腾910_95 AI处理器：数据类型支持FLOAT16、BFLOAT16、FLOAT32
       -   如果query数据类型为FLOAT8_E5M2或FLOAT8_E4M3FN，则数据类型根据outDtypeOptional决定
         -   如果query数据类型为FLOAT16或BFLOAT16或FLOAT32，则数据类型与query数据类型一致
-    -   Atlas A2 训练系列产品：数据类型支持FLOAT16、BFLOAT16、FLOAT32
   
   - dpseOut（aclTensor\*，计算输出）：Device侧的aclTensor，公式中的d\(pse\)，表示pse的梯度，[数据格式](common/数据格式.md)支持ND，**预留参数暂未使用，调用时该参数需传空**。但在pseShiftOptional不为空时，shape和数据类型与pseShiftOptional一致。
     -   昇腾910_95 AI处理器：数据类型支持FLOAT16、BFLOAT16、FLOAT32
       -   如果query数据类型为FLOAT8_E5M2或FLOAT8_E4M3FN，则数据类型根据outDtypeOptional决定
       -   如果query数据类型为FLOAT16或BFLOAT16或FLOAT32，则数据类型与query数据类型一致
-    -   Atlas A2 训练系列产品：数据类型支持FLOAT16、BFLOAT16、FLOAT32
   
   - workspaceSize（uint64\_t\*，出参）：返回用户需要在Device侧申请的workspace大小。
   
@@ -222,11 +205,11 @@
      - 返回161002（ACLNN_ERR_PARAM_INVALID）：query、keyIn、value、dy、pseShiftOptional、dropMaskOptional、paddingMaskOptional、attenMaskOptional、softmaxMaxOptional、softmaxSumOptional、softmaxInOptional、attentionInOptional、dqOut、dkOut、dvOut的数据类型和数据格式不在支持的范围内。
      ```
 
-### aclnnFlashAttentionScoreGradV3
+### aclnnFlashAttentionScoreGradVX
 
 -   **参数说明：**
     -   workspace（void\*，入参）：在Device侧申请的workspace内存地址。
-    -   workspaceSize（uint64\_t，入参）：在Device侧申请的workspace大小，由第一段接口aclnnFlashAttentionScoreGradV3GetWorkspaceSize获取。
+    -   workspaceSize（uint64\_t，入参）：在Device侧申请的workspace大小，由第一段接口aclnnFlashAttentionScoreGradVXGetWorkspaceSize获取。
     -   executor（aclOpExecutor\*，入参）：op执行器，包含了算子计算流程。
     -   stream（aclrtStream，入参）：指定执行任务的AscendCL stream流。
 
@@ -509,13 +492,13 @@ REG_OP(FlashAttentionScoreGrad)
     uint64_t workspaceSize = 0;
     aclOpExecutor* executor;
     
-    // 调用aclnnFlashAttentionScoreGradV3第一段接口
-    ret = aclnnFlashAttentionScoreGradV3GetWorkspaceSize(q, k, v, dx, pse, dropMask, padding,
+    // 调用aclnnFlashAttentionScoreGradVX第一段接口
+    ret = aclnnFlashAttentionScoreGradVXGetWorkspaceSize(q, k, v, dx, pse, dropMask, padding,
               attenmask, softmaxMax, softmaxSum, softmaxIn, attentionIn, dScaleQ, dScaleK, dScaleV,
               dScaleDy, dScaleO, prefix, acSeqQLen, acSeqKvLen, qStartIdx, kvStartIdx,
               scaleValue, keepProb, preTokens, nextTokens, headNum, layOut, innerPrecise, sparseMod, pseType,
               0, 0, 0, dq, dk, dv, dpse, &workspaceSize, &executor);
-    CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnFlashAttentionScoreGradV3GetWorkspaceSize failed. ERROR: %d\n", ret); return ret);
+    CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnFlashAttentionScoreGradVXGetWorkspaceSize failed. ERROR: %d\n", ret); return ret);
     
     // 根据第一段接口计算出的workspaceSize申请device内存
     void* workspaceAddr = nullptr;
@@ -525,8 +508,8 @@ REG_OP(FlashAttentionScoreGrad)
     }
     
     // 调用aclnnFlashAttentionScoreGrad第二段接口
-    ret = aclnnFlashAttentionScoreGradV3(workspaceAddr, workspaceSize, executor, stream);
-    CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnFlashAttentionScoreGradV3 failed. ERROR: %d\n", ret); return ret);
+    ret = aclnnFlashAttentionScoreGradVX(workspaceAddr, workspaceSize, executor, stream);
+    CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclnnFlashAttentionScoreGradVX failed. ERROR: %d\n", ret); return ret);
     
     // 4. （固定写法）同步等待任务执行结束
     ret = aclrtSynchronizeStream(stream);

@@ -17,10 +17,10 @@
 extern "C" {
 #endif
 /**
- * @brief aclnnFlashAttentionScoreGradV3的第一段接口，根据具体的计算流程，计算workspace大小。
+ * @brief aclnnFlashAttentionScoreGradVX的第一段接口，根据具体的计算流程，计算workspace大小。
  * @domain aclnn_ops_train
 */
-aclnnStatus aclnnFlashAttentionScoreGradV3GetWorkspaceSize(
+aclnnStatus aclnnFlashAttentionScoreGradVXGetWorkspaceSize(
     const aclTensor *query, const aclTensor *keyIn, const aclTensor *value, const aclTensor *dy,
     const aclTensor *pseShiftOptional, const aclTensor *dropMaskOptional, const aclTensor *paddingMaskOptional,
     const aclTensor *attenMaskOptional, const aclTensor *softmaxMaxOptional, const aclTensor *softmaxSumOptional,
@@ -38,9 +38,9 @@ aclnnStatus aclnnFlashAttentionScoreGradV3GetWorkspaceSize(
     uint64_t *workspaceSize, aclOpExecutor **executor);
  
 /**
- * @brief aclnnFlashAttentionScoreGradV3的第二段接口，用于执行计算。
+ * @brief aclnnFlashAttentionScoreGradVX的第二段接口，用于执行计算。
 */
-aclnnStatus aclnnFlashAttentionScoreGradV3(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor,
+aclnnStatus aclnnFlashAttentionScoreGradVX(void *workspace, uint64_t workspaceSize, aclOpExecutor *executor,
                                                     const aclrtStream stream);
 
 #ifdef __cplusplus
