@@ -1,0 +1,13 @@
+approvers:
+- crystalhu
+- yu-xinjie62
+
+reviewers:
+- crystalhu
+- yu-xinjie62
+
+files:
+  "nsa_compress_attention_def.cpp":
+    approvers:
+      - crystalhu
+      - yu-xinjie62

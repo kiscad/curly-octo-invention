@@ -1,0 +1,18 @@
+approvers:
+- crystalhu
+- yu-xinjie62
+
+reviewers:
+- xu-chengyang
+- crystalhu
+- yu-xinjie62
+
+files:
+  "aclnn_nsa_selected_attention_grad.h":
+    approvers:
+      - crystalhu
+      - yu-xinjie62
+  "nsa_selected_attention_grad_def.cpp":
+    approvers:
+      - crystalhu
+      - yu-xinjie62

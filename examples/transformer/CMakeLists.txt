@@ -1,0 +1,64 @@
+# Copyright (c) 2024 Huawei Technologies Co., Ltd.
+# This file is a part of the CANN Open Software.
+# Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ======================================================================================================================
+
+set(EXAMPLES_TRANSFORMER_SCRIPTS ${CMAKE_CURRENT_SOURCE_DIR}/scripts)
+
+# 获取 SocName
+get_filename_component(_define_py ${OPS_ADV_CMAKE_DIR}/scripts/examples/get_soc_info.py REALPATH)
+execute_process(
+        COMMAND ${HI_PYTHON} ${_define_py} "-i=soc_name"
+        RESULT_VARIABLE _Rst
+        OUTPUT_VARIABLE _SocName
+        ERROR_QUIET
+)
+if (_RST)
+    message(WARNING "Can't get socName")
+else ()
+    if ("${_SocName}x" STREQUAL "x")
+        set(_SocName "Unknown")
+    endif ()
+    string(TOLOWER ${_SocName} _SocName)
+endif ()
+message(STATUS "SocName=${_SocName}")
+
+# 添加示例工程
+if (_SocName MATCHES ascend910b*)
+    add_subdirectory(flash_attention_score)
+    add_subdirectory(nsa_compress_attention_infer)
+    add_subdirectory(flash_attention_score_grad)
+    add_subdirectory(fused_infer_attention_score)
+    add_subdirectory(grouped_matmul)
+    add_subdirectory(moe_init_routing_v2)
+    add_subdirectory(mla_prolog)
+    add_subdirectory(mla_prolog_v2)
+    add_subdirectory(nsa_compress_with_cache)
+    add_subdirectory(nsa_compress)
+    add_subdirectory(nsa_compress_grad)
+    add_subdirectory(nsa_select_attention_infer)
+    add_subdirectory(nsa_selected_attention)
+    add_subdirectory(nsa_selected_attention_grad)
+else()
+    message(STATUS "FlashAttentionScore don't support SocName(${_SocName}), skip.")
+    message(STATUS "FlashAttentionScoreGrad don't support SocName(${_SocName}), skip.")
+    message(STATUS "FusedInferAttentionScore don't support SocName(${_SocName}), skip.")
+    message(STATUS "GroupedMatmul don't support SocName(${_SocName}), skip.")
+    message(STATUS "MoeInitRoutingV2 don't support SocName(${_SocName}), skip.")
+    message(STATUS "NsaCompress don't support SocName(${_SocName}), skip.")
+    message(STATUS "MlaProlog don't support SocName(${_SocName}), skip.")
+    message(STATUS "MlaPrologV2 don't support SocName(${_SocName}), skip.")
+    message(STATUS "NsaCompressWithCache don't support SocName(${_SocName}), skip.")
+    message(STATUS "NsaCompressGrad don't support SocName(${_SocName}), skip.")
+    message(STATUS "NsaSelectAttentionInfer don't support SocName(${_SocName}), skip.")
+    message(STATUS "NsaSelectedAttention don't support SocName(${_SocName}), skip.")
+    message(STATUS "NsaSelectedAttentionGrad don't support SocName(${_SocName}), skip.")
+endif()
+
+add_subdirectory(ffn)
+add_subdirectory(incre_flash_attention)
+add_subdirectory(prompt_flash_attention)
