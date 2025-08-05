@@ -1,0 +1,318 @@
+# Flash Attention Score 现代化构建配置
+# 支持 C++17 标准和现代 CMake 最佳实践
+
+cmake_minimum_required(VERSION 3.15)
+
+# 项目配置
+project(FlashAttentionScore
+    VERSION 2.0.0
+    DESCRIPTION "现代化的 Flash Attention Score 实现"
+    LANGUAGES CXX
+)
+
+# C++ 标准设置
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+# 编译器特定设置
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    # GCC/Clang 优化选项
+    set(CMAKE_CXX_FLAGS_RELEASE "-O3 -DNDEBUG -march=native")
+    set(CMAKE_CXX_FLAGS_DEBUG "-O0 -g -Wall -Wextra -Wpedantic")
+    
+    # 现代 C++ 警告
+    add_compile_options(
+        -Wall -Wextra -Wpedantic
+        -Wconversion -Wsign-conversion
+        -Wold-style-cast -Wcast-qual
+        -Wunused -Wunreachable-code
+        -Wformat=2 -Wmissing-include-dirs
+    )
+    
+    # C++17 特定警告
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+        add_compile_options(-Wc++17-extensions)
+    endif()
+    
+elseif(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+    # MSVC 设置
+    add_compile_options(/W4 /permissive-)
+    add_compile_definitions(_CRT_SECURE_NO_WARNINGS)
+endif()
+
+# 构建类型默认设置
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+
+# 现代化源文件组织
+set(FLASH_ATTENTION_HEADERS
+    flash_attention_score_types.h
+    flash_attention_interface.h
+    flash_attention_tiling_modern.h
+    flash_attention_score.h
+)
+
+set(FLASH_ATTENTION_SOURCES
+    # 核心实现文件
+    flash_attention_score.cpp
+    aclnn_flash_attention_score.cpp
+    
+    # 现代化实现文件
+    flash_attention_interface.cpp
+    flash_attention_tiling_modern.cpp
+    flash_attention_migration_example.cpp
+    
+    # 原有文件（逐步迁移）
+    flash_attention_score_def.cpp
+    flash_attention_score_proto.cpp
+    flash_attention_score_tiling.cpp
+    flash_attention_score_tiling_common.cpp
+    flash_attention_score_tiling_general.cpp
+)
+
+# 主要库目标
+add_library(flash_attention_score STATIC
+    ${FLASH_ATTENTION_HEADERS}
+    ${FLASH_ATTENTION_SOURCES}
+)
+
+# 现代化别名
+add_library(FlashAttention::Score ALIAS flash_attention_score)
+
+# 包含目录
+target_include_directories(flash_attention_score
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
+        $<INSTALL_INTERFACE:include>
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
+# 编译定义
+target_compile_definitions(flash_attention_score
+    PUBLIC
+        FLASH_ATTENTION_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
+        FLASH_ATTENTION_VERSION_MINOR=${PROJECT_VERSION_MINOR}
+        FLASH_ATTENTION_VERSION_PATCH=${PROJECT_VERSION_PATCH}
+    PRIVATE
+        $<$<CONFIG:Debug>:FLASH_ATTENTION_DEBUG>
+        $<$<CONFIG:Release>:FLASH_ATTENTION_RELEASE>
+)
+
+# 链接库依赖
+# target_link_libraries(flash_attention_score
+#     PUBLIC
+#         # ACL 相关库
+#         ${ACL_LIBRARIES}
+#     PRIVATE
+#         # 内部依赖
+# )
+
+# 编译特性要求
+target_compile_features(flash_attention_score
+    PUBLIC
+        cxx_std_17
+    PRIVATE
+        cxx_constexpr
+        cxx_auto_type
+        cxx_nullptr
+        cxx_range_for
+        cxx_structured_bindings
+)
+
+# 代码检查和格式化目标
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    # 查找代码格式化工具
+    find_program(CLANG_FORMAT_EXE
+        NAMES clang-format clang-format-12 clang-format-11
+        DOC "clang-format executable"
+    )
+    
+    if(CLANG_FORMAT_EXE)
+        # 代码格式化目标
+        add_custom_target(format
+            COMMAND ${CLANG_FORMAT_EXE}
+                -i
+                -style=file
+                ${FLASH_ATTENTION_HEADERS}
+                ${FLASH_ATTENTION_SOURCES}
+            WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+            COMMENT "格式化源代码"
+        )
+    endif()
+    
+    # 查找静态分析工具
+    find_program(CLANG_TIDY_EXE
+        NAMES clang-tidy clang-tidy-12 clang-tidy-11
+        DOC "clang-tidy executable"
+    )
+    
+    if(CLANG_TIDY_EXE)
+        # 静态分析
+        set_target_properties(flash_attention_score
+            PROPERTIES
+                CXX_CLANG_TIDY "${CLANG_TIDY_EXE};-checks=*"
+        )
+    endif()
+endif()
+
+# 测试目标
+option(FLASH_ATTENTION_BUILD_TESTS "构建测试" OFF)
+if(FLASH_ATTENTION_BUILD_TESTS)
+    enable_testing()
+    
+    # 单元测试库
+    add_library(flash_attention_test_utils STATIC
+        test/test_utils.cpp
+        test/mock_acl.cpp
+    )
+    
+    target_link_libraries(flash_attention_test_utils
+        PUBLIC flash_attention_score
+    )
+    
+    # 基本接口测试
+    add_executable(test_basic_interface
+        test/test_basic_interface.cpp
+    )
+    target_link_libraries(test_basic_interface
+        PRIVATE flash_attention_test_utils
+    )
+    add_test(NAME BasicInterface COMMAND test_basic_interface)
+    
+    # 现代化接口测试
+    add_executable(test_modern_interface
+        test/test_modern_interface.cpp
+    )
+    target_link_libraries(test_modern_interface
+        PRIVATE flash_attention_test_utils
+    )
+    add_test(NAME ModernInterface COMMAND test_modern_interface)
+    
+    # 分块系统测试
+    add_executable(test_tiling_system
+        test/test_tiling_system.cpp
+    )
+    target_link_libraries(test_tiling_system
+        PRIVATE flash_attention_test_utils
+    )
+    add_test(NAME TilingSystem COMMAND test_tiling_system)
+    
+    # 性能基准测试
+    add_executable(benchmark_flash_attention
+        benchmark/benchmark_main.cpp
+        benchmark/benchmark_implementations.cpp
+    )
+    target_link_libraries(benchmark_flash_attention
+        PRIVATE flash_attention_score
+    )
+endif()
+
+# 示例程序
+option(FLASH_ATTENTION_BUILD_EXAMPLES "构建示例程序" OFF)
+if(FLASH_ATTENTION_BUILD_EXAMPLES)
+    # 迁移示例
+    add_executable(example_migration
+        examples/migration_example.cpp
+    )
+    target_link_libraries(example_migration
+        PRIVATE flash_attention_score
+    )
+    
+    # 性能优化示例
+    add_executable(example_performance
+        examples/performance_example.cpp
+    )
+    target_link_libraries(example_performance
+        PRIVATE flash_attention_score
+    )
+    
+    # 高级特性示例
+    add_executable(example_advanced
+        examples/advanced_features.cpp
+    )
+    target_link_libraries(example_advanced
+        PRIVATE flash_attention_score
+    )
+endif()
+
+# 安装配置
+include(GNUInstallDirs)
+
+# 安装头文件
+install(FILES ${FLASH_ATTENTION_HEADERS}
+    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/flash_attention
+    COMPONENT Development
+)
+
+# 安装库文件
+install(TARGETS flash_attention_score
+    EXPORT FlashAttentionTargets
+    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+    INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+)
+
+# 导出目标配置
+install(EXPORT FlashAttentionTargets
+    FILE FlashAttentionTargets.cmake
+    NAMESPACE FlashAttention::
+    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/FlashAttention
+)
+
+# 创建配置文件
+include(CMakePackageConfigHelpers)
+
+configure_package_config_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/FlashAttentionConfig.cmake.in"
+    "${CMAKE_CURRENT_BINARY_DIR}/FlashAttentionConfig.cmake"
+    INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/FlashAttention
+)
+
+write_basic_package_version_file(
+    "${CMAKE_CURRENT_BINARY_DIR}/FlashAttentionConfigVersion.cmake"
+    VERSION ${PROJECT_VERSION}
+    COMPATIBILITY SameMajorVersion
+)
+
+install(FILES
+    "${CMAKE_CURRENT_BINARY_DIR}/FlashAttentionConfig.cmake"
+    "${CMAKE_CURRENT_BINARY_DIR}/FlashAttentionConfigVersion.cmake"
+    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/FlashAttention
+)
+
+# 打包配置
+set(CPACK_PACKAGE_NAME "FlashAttentionScore")
+set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY ${PROJECT_DESCRIPTION})
+set(CPACK_PACKAGE_VENDOR "Huawei Technologies Co., Ltd.")
+set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
+set(CPACK_RESOURCE_FILE_README "${CMAKE_CURRENT_SOURCE_DIR}/README.md")
+
+include(CPack)
+
+# 显示配置摘要
+message(STATUS "=== Flash Attention Score 构建配置 ===")
+message(STATUS "版本: ${PROJECT_VERSION}")
+message(STATUS "构建类型: ${CMAKE_BUILD_TYPE}")
+message(STATUS "C++ 标准: C++${CMAKE_CXX_STANDARD}")
+message(STATUS "编译器: ${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}")
+message(STATUS "构建测试: ${FLASH_ATTENTION_BUILD_TESTS}")
+message(STATUS "构建示例: ${FLASH_ATTENTION_BUILD_EXAMPLES}")
+
+if(CLANG_FORMAT_EXE)
+    message(STATUS "代码格式化: 可用 (${CLANG_FORMAT_EXE})")
+else()
+    message(STATUS "代码格式化: 不可用")
+endif()
+
+if(CLANG_TIDY_EXE)
+    message(STATUS "静态分析: 可用 (${CLANG_TIDY_EXE})")
+else()
+    message(STATUS "静态分析: 不可用")
+endif()
+
+message(STATUS "===========================================") 
